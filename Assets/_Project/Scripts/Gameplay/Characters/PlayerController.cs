@@ -1,0 +1,156 @@
+using ProjectJ.Core.Combat;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace ProjectJ.Gameplay
+{
+    /// <summary>
+    /// Player movement + auto-combat:
+    /// - Joystick/WASD moves camera-relative; manual movement cancels auto-chase.
+    /// - With no input, auto-targets the nearest enemy within AutoChaseRange, walks into range and basic-attacks.
+    /// </summary>
+    [RequireComponent(typeof(CharacterController), typeof(Combatant))]
+    public sealed class PlayerController : MonoBehaviour
+    {
+        public float AutoChaseRange = 7f;
+        public float RespawnDelay = 3f;
+
+        private CharacterController _body;
+        private Combatant _self;
+        private InputAction _move;
+        private CooldownTimer _attackTimer;
+        private Vector3 _spawnPoint;
+        private float _lockedUntil, _respawnAt = -1f;
+
+        public Combatant Self => _self;
+        public Combatant CurrentTarget { get; private set; }
+
+        /// <summary>Blocks movement/auto-attack while a skill animation (e.g. dash) runs.</summary>
+        public void LockFor(float seconds) => _lockedUntil = Mathf.Max(_lockedUntil, Time.time + seconds);
+        public bool IsLocked => Time.time < _lockedUntil;
+
+        /// <summary>Test/automation hook: overrides stick input when non-null.</summary>
+        public Vector2? InputOverride { get; set; }
+
+        private void Awake()
+        {
+            _body = GetComponent<CharacterController>();
+            _self = GetComponent<Combatant>();
+            _spawnPoint = transform.position;
+
+            _move = new InputAction("Move", InputActionType.Value);
+            _move.AddBinding("<Gamepad>/leftStick"); // also driven by the on-screen joystick
+            _move.AddCompositeBinding("2DVector")
+                .With("Up", "<Keyboard>/w").With("Down", "<Keyboard>/s")
+                .With("Left", "<Keyboard>/a").With("Right", "<Keyboard>/d");
+            _move.AddCompositeBinding("2DVector")
+                .With("Up", "<Keyboard>/upArrow").With("Down", "<Keyboard>/downArrow")
+                .With("Left", "<Keyboard>/leftArrow").With("Right", "<Keyboard>/rightArrow");
+        }
+
+        private void Start() => _attackTimer = new CooldownTimer(_self.Stats.AttackInterval);
+
+        private void OnEnable()
+        {
+            _move.Enable();
+            _self.Died += OnDied;
+        }
+
+        private void OnDisable()
+        {
+            _move.Disable();
+            _self.Died -= OnDied;
+        }
+
+        private void OnDestroy() => _move.Dispose();
+
+        private void OnDied()
+        {
+            _respawnAt = Time.time + RespawnDelay;
+            _self.IsMoving = false;
+            CurrentTarget = null;
+        }
+
+        private void Update()
+        {
+            if (_self.IsDead)
+            {
+                if (_respawnAt >= 0f && Time.time >= _respawnAt) Respawn();
+                return;
+            }
+            if (IsLocked) return;
+
+            Vector2 input = InputOverride ?? _move.ReadValue<Vector2>();
+            if (input.sqrMagnitude > 0.01f)
+            {
+                CameraFacing.GroundAxes(out var right, out var forward);
+                Vector3 dir = right * input.x + forward * input.y;
+                if (dir.sqrMagnitude > 1f) dir.Normalize();
+                MoveTowards(dir, Mathf.Clamp01(input.magnitude));
+                CurrentTarget = null;
+                return;
+            }
+
+            AutoCombat();
+        }
+
+        private void AutoCombat()
+        {
+            if (CurrentTarget == null || CurrentTarget.IsDead ||
+                CombatantRegistry.FlatDistance(transform.position, CurrentTarget.transform.position) > AutoChaseRange)
+            {
+                CurrentTarget = CombatantRegistry.FindNearestEnemy(_self, AutoChaseRange);
+            }
+
+            if (CurrentTarget == null)
+            {
+                Idle();
+                return;
+            }
+
+            Vector3 toTarget = CombatService.FlatDirection(transform.position, CurrentTarget.transform.position);
+            float distance = CombatantRegistry.FlatDistance(transform.position, CurrentTarget.transform.position);
+            if (distance > _self.Stats.AttackRange)
+            {
+                MoveTowards(toTarget, 1f);
+                return;
+            }
+
+            Idle();
+            if (toTarget != Vector3.zero) _self.Facing = toTarget;
+            _attackTimer.Duration = _self.Stats.AttackInterval;
+            if (_attackTimer.TryTrigger(Time.time))
+            {
+                _self.NotifyAttacked();
+                CombatService.Hit(_self, CurrentTarget, 1f);
+            }
+        }
+
+        private void MoveTowards(Vector3 direction, float speedFactor)
+        {
+            if (direction == Vector3.zero)
+            {
+                Idle();
+                return;
+            }
+            _self.Facing = direction;
+            _self.IsMoving = true;
+            _body.SimpleMove(direction * (_self.Stats.MoveSpeed * speedFactor));
+        }
+
+        private void Idle()
+        {
+            _self.IsMoving = false;
+            _body.SimpleMove(Vector3.zero); // keep gravity applied
+        }
+
+        private void Respawn()
+        {
+            _respawnAt = -1f;
+            _body.enabled = false;
+            transform.position = _spawnPoint;
+            _body.enabled = true;
+            _self.Revive();
+        }
+    }
+}

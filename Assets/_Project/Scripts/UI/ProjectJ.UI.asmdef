@@ -1,6 +1,6 @@
 {
     "name": "ProjectJ.UI",
     "rootNamespace": "ProjectJ.UI",
-    "references": ["ProjectJ.Core", "ProjectJ.Gameplay", "Unity.InputSystem"],
+    "references": ["ProjectJ.Core", "ProjectJ.Gameplay", "Unity.InputSystem", "UnityEngine.UI"],
     "autoReferenced": true
 }

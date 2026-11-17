@@ -1,7 +1,7 @@
 {
     "name": "ProjectJ.Editor",
     "rootNamespace": "ProjectJ.EditorTools",
-    "references": ["ProjectJ.Core", "ProjectJ.Gameplay"],
+    "references": ["ProjectJ.Core", "ProjectJ.Gameplay", "ProjectJ.UI", "Unity.InputSystem", "UnityEngine.UI"],
     "includePlatforms": ["Editor"],
     "autoReferenced": true
 }
