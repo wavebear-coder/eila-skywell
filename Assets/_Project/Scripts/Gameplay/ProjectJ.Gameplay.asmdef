@@ -1,0 +1,6 @@
+{
+    "name": "ProjectJ.Gameplay",
+    "rootNamespace": "ProjectJ.Gameplay",
+    "references": ["ProjectJ.Core", "Unity.InputSystem"],
+    "autoReferenced": true
+}

@@ -1,0 +1,6 @@
+{
+    "name": "ProjectJ.Core",
+    "rootNamespace": "ProjectJ.Core",
+    "references": [],
+    "autoReferenced": true
+}

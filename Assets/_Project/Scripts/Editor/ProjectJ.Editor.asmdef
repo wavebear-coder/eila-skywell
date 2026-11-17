@@ -1,0 +1,7 @@
+{
+    "name": "ProjectJ.Editor",
+    "rootNamespace": "ProjectJ.EditorTools",
+    "references": ["ProjectJ.Core", "ProjectJ.Gameplay"],
+    "includePlatforms": ["Editor"],
+    "autoReferenced": true
+}
