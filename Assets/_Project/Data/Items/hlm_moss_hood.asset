@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0f7238e7913344c6db1f44cffdfcf0d5, type: 3}
+  m_Name: hlm_moss_hood
+  m_EditorClassIdentifier: ProjectJ.Gameplay::ProjectJ.Gameplay.ItemData
+  Id: hlm_moss_hood
+  DisplayName: "\uC774\uB07C \uB450\uAC74"
+  ShortName: "\uB450\uAC74"
+  SlotType: 2
+  MainStat: 2
+  MainBase: 30
+  MainPerLevel: 8
+  OptionPool: 090000000a0000000100000008000000i

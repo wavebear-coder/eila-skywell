@@ -19,6 +19,8 @@ namespace ProjectJ.EditorTools
         public const string ScenePath = "Assets/_Project/Scenes/Prototype.unity";
         private const string ClassesDir = "Assets/_Project/Data/Classes";
         private const string MonstersDir = "Assets/_Project/Data/Monsters";
+        private const string ItemsDir = "Assets/_Project/Data/Items";
+        private const string LootDir = "Assets/_Project/Data/Loot";
         private const string MaterialsDir = "Assets/_Project/Art/Environment";
 
         [MenuItem("ProjectJ/Build Prototype Scene", priority = 1)]
@@ -37,8 +39,19 @@ namespace ProjectJ.EditorTools
         {
             var classes = new ClassData[DefaultContent.AllClasses.Length];
             for (int i = 0; i < classes.Length; i++) classes[i] = LoadOrCreateClass(DefaultContent.AllClasses[i]);
-            var monsterData = LoadOrCreate($"{MonstersDir}/MossBlob.asset", DefaultContent.CreateMossBlob);
-            var outerMonsterData = LoadOrCreate($"{MonstersDir}/Thornshell.asset", DefaultContent.CreateThornshell);
+            var defaultItems = DefaultContent.CreateItems();
+            var items = new ItemData[defaultItems.Length];
+            for (int i = 0; i < items.Length; i++)
+            {
+                var item = defaultItems[i];
+                items[i] = LoadOrCreate($"{ItemsDir}/{item.Id}.asset", () => item);
+            }
+            var mossLoot = LoadOrCreate($"{LootDir}/loot_moss_blob.asset", () => DefaultContent.CreateMossLoot(items));
+            var thornLoot = LoadOrCreate($"{LootDir}/loot_thornshell.asset", () => DefaultContent.CreateThornshellLoot(items));
+            var monsterData = LoadOrCreate($"{MonstersDir}/MossBlob.asset", () => DefaultContent.CreateMossBlob(items));
+            var outerMonsterData = LoadOrCreate($"{MonstersDir}/Thornshell.asset", () => DefaultContent.CreateThornshell(items));
+            AssignLoot(monsterData, mossLoot);
+            AssignLoot(outerMonsterData, thornLoot);
 
             var groundMat = LoadOrCreateMaterial("Ground", new Color(0.46f, 0.55f, 0.36f));
             var rockMat = LoadOrCreateMaterial("Rock", new Color(0.52f, 0.5f, 0.48f));
@@ -82,6 +95,7 @@ namespace ProjectJ.EditorTools
             // Game
             var boot = new GameObject("PrototypeBootstrap").AddComponent<PrototypeBootstrap>();
             boot.Classes = classes;
+            boot.Items = items;
             boot.StartingClass = ClassId.BladeDancer;
             boot.RememberLastClass = true;
             boot.MonsterData = monsterData;
@@ -120,6 +134,14 @@ namespace ProjectJ.EditorTools
                 def.Skills[i] = LoadOrCreate($"{dir}/Skills/{skill.Id}.asset", () => skill);
             }
             return LoadOrCreate(classPath, () => def);
+        }
+
+        /// <summary>Monsters created before Phase 3 have no loot reference; fill it without touching tuned values.</summary>
+        private static void AssignLoot(CharacterData monster, LootTableData loot)
+        {
+            if (monster.LootTable != null && AssetDatabase.Contains(monster.LootTable)) return;
+            monster.LootTable = loot;
+            EditorUtility.SetDirty(monster);
         }
 
         private static void ScatterProps(Transform parent, Material rockMat, Material shardMat)

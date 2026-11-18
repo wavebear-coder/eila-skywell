@@ -1,0 +1,71 @@
+using System;
+
+namespace ProjectJ.Core.Items
+{
+    public enum EquipResult
+    {
+        Success,
+        NotFound,
+        LevelTooLow,
+        InventoryFull,
+        WrongSlot,
+    }
+
+    /// <summary>One character's 9 equipment positions. Equip/unequip move items to and from the shared bag.</summary>
+    [Serializable]
+    public sealed class EquipmentSet
+    {
+        public const int SlotCount = 9;
+
+        public ItemInstance[] Slots = new ItemInstance[SlotCount];
+
+        [field: NonSerialized] public event Action Changed;
+
+        public ItemInstance this[EquipSlot slot] => Slots[(int)slot];
+
+        public StatBonus ComputeBonus()
+        {
+            var bonus = new StatBonus();
+            foreach (var item in Slots) item?.AddTo(ref bonus);
+            return bonus;
+        }
+
+        /// <summary>Where an item would go: its slot, or for rings the first empty ring slot (else Ring1).</summary>
+        public static EquipSlot TargetSlot(ItemSlotType type, EquipmentSet current)
+        {
+            if (type != ItemSlotType.Ring) return (EquipSlot)(int)type;
+            if (current?[EquipSlot.Ring1] == null) return EquipSlot.Ring1;
+            if (current[EquipSlot.Ring2] == null) return EquipSlot.Ring2;
+            return EquipSlot.Ring1;
+        }
+
+        /// <summary>Moves an item from the bag into its slot; the item it replaces goes back to the bag.</summary>
+        public EquipResult Equip(Inventory bag, long uid, int characterLevel, EquipSlot? slot = null)
+        {
+            var item = bag?.Find(uid);
+            if (item == null) return EquipResult.NotFound;
+            if (characterLevel < item.RequiredLevel) return EquipResult.LevelTooLow;
+            var target = slot ?? TargetSlot(item.SlotType, this);
+            if (!ItemStats.Fits(item.SlotType, target)) return EquipResult.WrongSlot;
+
+            bag.Items.Remove(item);
+            var previous = Slots[(int)target];
+            Slots[(int)target] = item;
+            if (previous != null) bag.Items.Add(previous); // never overflows: one in, one out
+            bag.NotifyChanged();
+            Changed?.Invoke();
+            return EquipResult.Success;
+        }
+
+        public EquipResult Unequip(Inventory bag, EquipSlot slot)
+        {
+            var item = Slots[(int)slot];
+            if (item == null) return EquipResult.NotFound;
+            if (bag.IsFull) return EquipResult.InventoryFull;
+            Slots[(int)slot] = null;
+            bag.TryAdd(item);
+            Changed?.Invoke();
+            return EquipResult.Success;
+        }
+    }
+}

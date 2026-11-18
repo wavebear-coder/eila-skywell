@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Text;
 using ProjectJ.Gameplay;
 using UnityEngine;
@@ -46,6 +47,12 @@ namespace ProjectJ.UI
         private Text _nameText, _hpText, _expText, _mechanicText, _autoText, _statButtonText;
         private StatPanel _statPanel;
         private ClassPanel _classPanel;
+        private InventoryPanel _inventoryPanel;
+
+        private const int ToastLines = 5;
+        private const float ToastLife = 3.5f;
+        private readonly List<(string text, Color color, float born)> _toasts = new List<(string, Color, float)>();
+        private Text[] _toastTexts;
 
         private PlayerController _controller;
         private SkillCaster _caster;
@@ -67,13 +74,55 @@ namespace ProjectJ.UI
             Anchor(_mechanicText.rectTransform, new Vector2(1f, 0f), MechanicPos, new Vector2(320f, 60f));
             AddOutline(_mechanicText);
             _mechanicText.supportRichText = true;
+            BuildToasts();
             _statPanel = new StatPanel(_canvas);
             _classPanel = new ClassPanel(_canvas);
+            _inventoryPanel = new InventoryPanel(_canvas);
+            _inventoryPanel.Message += Toast;
+        }
+
+        /// <summary>Short message in the left-side feed (loot, failed actions).</summary>
+        public void Toast(string text, Color color)
+        {
+            _toasts.Add((text, color, Time.time));
+            if (_toasts.Count > ToastLines) _toasts.RemoveAt(0);
+        }
+
+        private void BuildToasts()
+        {
+            _toastTexts = new Text[ToastLines];
+            for (int i = 0; i < ToastLines; i++)
+            {
+                var t = NewText($"Toast{i}", _canvas, 26, TextAnchor.MiddleLeft);
+                Anchor(t.rectTransform, new Vector2(0f, 1f), new Vector2(40f + 300f, -260f - i * 36f), new Vector2(600f, 34f));
+                AddOutline(t);
+                _toastTexts[i] = t;
+            }
+        }
+
+        private void UpdateToasts()
+        {
+            _toasts.RemoveAll(t => Time.time - t.born > ToastLife);
+            for (int i = 0; i < ToastLines; i++)
+            {
+                var label = _toastTexts[i];
+                if (i >= _toasts.Count)
+                {
+                    label.text = "";
+                    continue;
+                }
+                var (text, color, born) = _toasts[i];
+                float age = Time.time - born;
+                color.a = age < ToastLife - 0.8f ? 1f : Mathf.Clamp01((ToastLife - age) / 0.8f);
+                label.text = text;
+                label.color = color;
+            }
         }
 
         private void OnEnable()
         {
             PrototypeBootstrap.PlayerSpawned += Bind;
+            LootPickup.Collected += Toast;
             GameSettings.AutoCombatChanged += RefreshAutoCombatToggle;
             RefreshAutoCombatToggle(GameSettings.AutoCombat);
         }
@@ -81,6 +130,7 @@ namespace ProjectJ.UI
         private void OnDisable()
         {
             PrototypeBootstrap.PlayerSpawned -= Bind;
+            LootPickup.Collected -= Toast;
             GameSettings.AutoCombatChanged -= RefreshAutoCombatToggle;
         }
 
@@ -102,6 +152,9 @@ namespace ProjectJ.UI
             _statPanel.Bind(_progression);
             _statPanel.Refresh();
             if (_classPanel.IsOpen) _classPanel.SetOpen(true); // rebuild cards for the new current class
+            var boot = PrototypeBootstrap.Instance;
+            _inventoryPanel.Bind(boot != null ? boot.Bag : null, _progression);
+            if (_progression != null) _progression.Changed += _inventoryPanel.Refresh;
             if (_progression != null) _progression.Changed += _statPanel.Refresh;
             BuildSkillButtons();
         }
@@ -109,7 +162,11 @@ namespace ProjectJ.UI
         private void Unbind()
         {
             if (_caster != null) _caster.CastAttempted -= OnCastAttempted;
-            if (_progression != null) _progression.Changed -= _statPanel.Refresh;
+            if (_progression != null)
+            {
+                _progression.Changed -= _statPanel.Refresh;
+                _progression.Changed -= _inventoryPanel.Refresh;
+            }
             _caster = null;
             _progression = null;
             _player = null;
@@ -133,6 +190,7 @@ namespace ProjectJ.UI
 
         private void Update()
         {
+            UpdateToasts();
             if (_player == null) return;
 
             _attackBg.color = _controller.IsAttackHeld ? AttackPressedColor : AttackIdleColor;
@@ -310,6 +368,10 @@ namespace ProjectJ.UI
             var cls = NewButton(_canvas, "ClassButton", "직업", 28, new Color(0.15f, 0.17f, 0.22f, 0.85f),
                 () => _classPanel.SetOpen(!_classPanel.IsOpen));
             Anchor(cls.background.rectTransform, new Vector2(0f, 1f), new Vector2(40f + 75f + 165f, -150f), new Vector2(150f, 58f));
+
+            var bag = NewButton(_canvas, "BagButton", "가방", 28, new Color(0.15f, 0.17f, 0.22f, 0.85f),
+                () => _inventoryPanel.SetOpen(!_inventoryPanel.IsOpen));
+            Anchor(bag.background.rectTransform, new Vector2(0f, 1f), new Vector2(40f + 75f + 330f, -150f), new Vector2(150f, 58f));
         }
 
         private void BuildAttackButton()

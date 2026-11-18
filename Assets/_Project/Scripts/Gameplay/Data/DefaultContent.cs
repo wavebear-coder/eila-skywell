@@ -1,5 +1,6 @@
 using ProjectJ.Core.Combat;
 using ProjectJ.Core.Growth;
+using ProjectJ.Core.Items;
 using UnityEngine;
 
 namespace ProjectJ.Gameplay
@@ -123,27 +124,97 @@ namespace ProjectJ.Gameplay
 
         // ---------- monsters ----------
 
-        public static CharacterData CreateMossBlob()
+        public static CharacterData CreateMossBlob(ItemData[] items = null)
         {
             var d = Body("MossBlob", "이끼방울", hp: 120f, atk: 9f, def: 5f, crit: 0.05f, critMult: 1.5f,
                 move: 2.85f, range: 1.3f, interval: 1.4f, new Color(0.42f, 0.72f, 0.36f), 0.8f);
             d.Level = 1;
             d.ExpReward = 15;
+            d.LootTable = CreateMossLoot(items ?? CreateItems());
             d.AggroRange = 6f;
             d.LeashRange = 12f;
             return d;
         }
 
         /// <summary>Tougher outer-ring monster (Lv.5) so growth has a next target.</summary>
-        public static CharacterData CreateThornshell()
+        public static CharacterData CreateThornshell(ItemData[] items = null)
         {
             var d = Body("Thornshell", "가시껍질", hp: 420f, atk: 22f, def: 18f, crit: 0.05f, critMult: 1.5f,
                 move: 2.6f, range: 1.4f, interval: 1.6f, new Color(0.78f, 0.5f, 0.3f), 1.05f);
             d.Level = 5;
             d.ExpReward = 70;
+            d.LootTable = CreateThornshellLoot(items ?? CreateItems());
             d.AggroRange = 6f;
             d.LeashRange = 12f;
             return d;
+        }
+
+        // ---------- items & loot (GDD §7) ----------
+
+        public static ItemData[] CreateItems() => new[]
+        {
+            Item("wpn_shard_blade", "파편날", "파편", ItemSlotType.Weapon, ItemStat.Attack, 8f, 2f,
+                ItemStat.Strength, ItemStat.Agility, ItemStat.CritPct, ItemStat.AttackSpeedPct, ItemStat.Attack),
+            Item("wpn_star_rod", "별가지 지팡이", "별가", ItemSlotType.Weapon, ItemStat.Attack, 7f, 1.8f,
+                ItemStat.Intelligence, ItemStat.Spirit, ItemStat.CritPct, ItemStat.Luck),
+            Item("off_tide_shield", "물결 방패", "물결", ItemSlotType.Offhand, ItemStat.Defense, 6f, 1.2f,
+                ItemStat.Vitality, ItemStat.MaxHealth, ItemStat.Defense, ItemStat.Strength),
+            Item("hlm_moss_hood", "이끼 두건", "두건", ItemSlotType.Helmet, ItemStat.MaxHealth, 30f, 8f,
+                ItemStat.Vitality, ItemStat.Spirit, ItemStat.Defense, ItemStat.Intelligence),
+            Item("arm_pilgrim_coat", "순례자 외투", "외투", ItemSlotType.Armor, ItemStat.Defense, 8f, 1.6f,
+                ItemStat.Vitality, ItemStat.MaxHealth, ItemStat.Strength, ItemStat.Spirit),
+            Item("glv_wind_gloves", "바람결 장갑", "장갑", ItemSlotType.Gloves, ItemStat.Attack, 3f, 0.8f,
+                ItemStat.Agility, ItemStat.AttackSpeedPct, ItemStat.CritPct, ItemStat.Strength),
+            Item("bts_trail_boots", "길잡이 장화", "장화", ItemSlotType.Boots, ItemStat.MoveSpeedPct, 3f, 0.05f,
+                ItemStat.Agility, ItemStat.MoveSpeedPct, ItemStat.Defense, ItemStat.Vitality),
+            Item("nck_spring_drop", "샘물방울 목걸이", "목걸", ItemSlotType.Necklace, ItemStat.MaxHealth, 20f, 6f,
+                ItemStat.Intelligence, ItemStat.Spirit, ItemStat.Luck, ItemStat.MaxHealth),
+            Item("rng_ember_ring", "잔불 반지", "반지", ItemSlotType.Ring, ItemStat.CritPct, 1.5f, 0.05f,
+                ItemStat.Strength, ItemStat.Agility, ItemStat.Intelligence, ItemStat.Luck, ItemStat.Attack),
+        };
+
+        /// <summary>Lv.1 field: 22% item chance, mostly 바랜/단단한.</summary>
+        public static LootTableData CreateMossLoot(ItemData[] items) =>
+            Loot("loot_moss_blob", items, itemChance: 0.22f, grades: new[] { 70f, 22f, 7f, 1f, 0f },
+                goldMin: 3, goldMax: 8, shardChance: 0.3f, shardMin: 1, shardMax: 2);
+
+        /// <summary>Lv.5 outer ring: 40% item chance, better grades, more currency.</summary>
+        public static LootTableData CreateThornshellLoot(ItemData[] items) =>
+            Loot("loot_thornshell", items, itemChance: 0.4f, grades: new[] { 45f, 32f, 17f, 5f, 1f },
+                goldMin: 12, goldMax: 25, shardChance: 0.6f, shardMin: 2, shardMax: 4);
+
+        private static ItemData Item(string id, string name, string shortName, ItemSlotType slot, ItemStat main,
+            float mainBase, float perLevel, params ItemStat[] pool)
+        {
+            var d = ScriptableObject.CreateInstance<ItemData>();
+            d.name = id;
+            d.Id = id;
+            d.DisplayName = name;
+            d.ShortName = shortName;
+            d.SlotType = slot;
+            d.MainStat = main;
+            d.MainBase = mainBase;
+            d.MainPerLevel = perLevel;
+            d.OptionPool = pool;
+            return d;
+        }
+
+        private static LootTableData Loot(string assetName, ItemData[] items, float itemChance, float[] grades,
+            int goldMin, int goldMax, float shardChance, int shardMin, int shardMax)
+        {
+            var t = ScriptableObject.CreateInstance<LootTableData>();
+            t.name = assetName;
+            t.ItemRolls = 1;
+            t.ItemChance = itemChance;
+            t.GradeWeights = grades;
+            t.GoldMin = goldMin;
+            t.GoldMax = goldMax;
+            t.ShardChance = shardChance;
+            t.ShardMin = shardMin;
+            t.ShardMax = shardMax;
+            t.Entries = new LootTableData.Entry[items.Length];
+            for (int i = 0; i < items.Length; i++) t.Entries[i] = new LootTableData.Entry { Item = items[i], Weight = 1f };
+            return t;
         }
 
         // ---------- builders ----------

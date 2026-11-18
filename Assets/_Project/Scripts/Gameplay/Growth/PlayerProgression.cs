@@ -1,5 +1,6 @@
 using System;
 using ProjectJ.Core.Growth;
+using ProjectJ.Core.Items;
 using UnityEngine;
 
 namespace ProjectJ.Gameplay
@@ -21,7 +22,11 @@ namespace ProjectJ.Gameplay
         public ClassData Class { get; private set; }
         public CharacterProgress Progress { get; private set; } = new CharacterProgress();
         public ClassGrowthProfile Profile { get; private set; }
+        /// <summary>Primary stats from growth only (base + level + allocated points).</summary>
         public PrimaryStats Primary { get; private set; }
+        /// <summary>Primary stats including equipment.</summary>
+        public PrimaryStats TotalPrimary { get; private set; }
+        public EquipmentSet Equipment { get; private set; } = new EquipmentSet();
         public int Level => Progress.Level;
 
         private void Awake() => _self = GetComponent<Combatant>();
@@ -29,11 +34,14 @@ namespace ProjectJ.Gameplay
         private void OnEnable() => Combatant.AnyDied += OnAnyDied;
         private void OnDisable() => Combatant.AnyDied -= OnAnyDied;
 
-        public void Setup(ClassData classData, CharacterProgress progress)
+        public void Setup(ClassData classData, CharacterProgress progress, EquipmentSet equipment = null)
         {
             if (_self == null) _self = GetComponent<Combatant>();
+            if (Equipment != null) Equipment.Changed -= OnEquipmentChanged;
             Class = classData;
             Progress = progress ?? new CharacterProgress();
+            Equipment = equipment ?? new EquipmentSet();
+            Equipment.Changed += OnEquipmentChanged;
             Profile = classData.ToProfile();
             Recalculate();
             _self.HealToFull();
@@ -68,13 +76,26 @@ namespace ProjectJ.Gameplay
             Changed?.Invoke();
         }
 
+        private void OnDestroy()
+        {
+            if (Equipment != null) Equipment.Changed -= OnEquipmentChanged;
+        }
+
+        private void OnEquipmentChanged()
+        {
+            Recalculate();
+            Changed?.Invoke();
+        }
+
         public bool IsUnlocked(SkillData skill) => skill != null && Progress.Level >= skill.UnlockLevel;
 
         private void Recalculate()
         {
             Primary = StatFormula.PrimaryAt(Profile, Progress.Level, Progress.Allocated);
-            _self.SetStats(StatFormula.Derive(Profile, Progress.Level, Primary));
-            _self.HealPower = StatFormula.HealPower(Primary);
+            var bonus = Equipment.ComputeBonus();
+            TotalPrimary = Primary + bonus.Primary;
+            _self.SetStats(StatFormula.Derive(Profile, Progress.Level, Primary, bonus));
+            _self.HealPower = StatFormula.HealPower(TotalPrimary);
         }
 
         private void OnAnyDied(Combatant victim, Combatant killer)

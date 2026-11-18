@@ -14,6 +14,7 @@ namespace ProjectJ.Gameplay
         [Min(1)] public int Level = 1;
         [Tooltip("EXP granted to the killer before level-gap scaling.")]
         [Min(0)] public int ExpReward = 15;
+        public LootTableData LootTable;
         public float AggroRange = 6f;
         public float LeashRange = 12f;
 

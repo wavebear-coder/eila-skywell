@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using ProjectJ.Core.Growth;
+using ProjectJ.Core.Items;
 using UnityEngine;
 
 namespace ProjectJ.Gameplay
@@ -22,6 +23,10 @@ namespace ProjectJ.Gameplay
         [Tooltip("Start as the class chosen last time (PlayerPrefs).")]
         public bool RememberLastClass;
 
+        [Header("Items")]
+        [Tooltip("Item definitions available to loot rules. Empty = defaults.")]
+        public ItemData[] Items;
+
         [Header("Monsters")]
         public CharacterData MonsterData;
         [Min(0)] public int MonsterCount = 6;
@@ -30,6 +35,11 @@ namespace ProjectJ.Gameplay
         public Vector3 PlayerSpawn = Vector3.zero;
 
         private readonly Dictionary<ClassId, CharacterProgress> _progress = new Dictionary<ClassId, CharacterProgress>();
+        private readonly Dictionary<ClassId, EquipmentSet> _equipment = new Dictionary<ClassId, EquipmentSet>();
+
+        /// <summary>Account-wide bag and currencies (shared by all classes).</summary>
+        public Inventory Bag { get; } = new Inventory();
+        public LootDropper Loot { get; private set; }
 
         public MonsterSpawner Spawner { get; private set; }
         public MonsterSpawner OuterSpawner { get; private set; }
@@ -53,7 +63,11 @@ namespace ProjectJ.Gameplay
         private void Start()
         {
             if (Classes == null || Classes.Length == 0) Classes = DefaultContent.CreateAllClasses();
-            if (MonsterData == null) MonsterData = DefaultContent.CreateMossBlob();
+            if (Items == null || Items.Length == 0) Items = DefaultContent.CreateItems();
+            ItemCatalog.Register(Items);
+            if (MonsterData == null) MonsterData = DefaultContent.CreateMossBlob(Items);
+            Loot = gameObject.AddComponent<LootDropper>();
+            Loot.Bag = Bag;
 
             if (FindAnyObjectByType<DamageNumberSpawner>() == null)
                 new GameObject("DamageNumbers").AddComponent<DamageNumberSpawner>();
@@ -79,6 +93,13 @@ namespace ProjectJ.Gameplay
             return p;
         }
 
+        /// <summary>Each class wears its own equipment; the bag is shared.</summary>
+        public EquipmentSet EquipmentOf(ClassId id)
+        {
+            if (!_equipment.TryGetValue(id, out var e)) _equipment[id] = e = new EquipmentSet();
+            return e;
+        }
+
         /// <summary>Replaces the player with another class at the same spot. No-op if already that class.</summary>
         public void SwitchClass(ClassId id)
         {
@@ -101,7 +122,7 @@ namespace ProjectJ.Gameplay
             var body = data.Body != null ? data.Body : DefaultContent.CreateClass(data.Id).Body;
             var player = CharacterFactory.Create(body, Team.Player, position, "Player");
             var progression = player.gameObject.AddComponent<PlayerProgression>();
-            progression.Setup(data, ProgressOf(data.Id));
+            progression.Setup(data, ProgressOf(data.Id), EquipmentOf(data.Id));
             var controller = player.gameObject.AddComponent<PlayerController>();
             controller.Configure(data);
             var caster = player.gameObject.AddComponent<SkillCaster>();

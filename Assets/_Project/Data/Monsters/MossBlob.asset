@@ -22,6 +22,9 @@ MonoBehaviour:
     MoveSpeed: 2.85
     AttackRange: 1.3
     AttackInterval: 1.4
+  Level: 1
+  ExpReward: 15
+  LootTable: {fileID: 11400000, guid: a7cd9f38bb88946918b9fbd2f7ab238a, type: 2}
   AggroRange: 6
   LeashRange: 12
   Sprites: {fileID: 0}

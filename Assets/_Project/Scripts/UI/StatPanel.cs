@@ -75,10 +75,14 @@ namespace ProjectJ.UI
             if (!IsOpen || _progression == null) return;
             var progress = _progression.Progress;
             _title.text = $"{_progression.Class.DisplayName} Lv.{progress.Level}   남은 포인트 {progress.FreePoints}";
-            var primary = _progression.Primary;
+            var primary = _progression.TotalPrimary;
+            var fromGear = _progression.TotalPrimary + _progression.Primary * -1f;
             for (int i = 0; i < Rows.Length; i++)
             {
-                _values[i].text = Mathf.RoundToInt(primary[Rows[i].stat]).ToString();
+                int gear = Mathf.RoundToInt(fromGear[Rows[i].stat]);
+                _values[i].text = gear > 0
+                    ? $"{Mathf.RoundToInt(primary[Rows[i].stat])} <size=22><color=#7CFF9A>(+{gear})</color></size>"
+                    : Mathf.RoundToInt(primary[Rows[i].stat]).ToString();
                 _plus[i].interactable = progress.FreePoints > 0;
             }
 

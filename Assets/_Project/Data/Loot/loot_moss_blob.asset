@@ -1,0 +1,46 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1388a97dc413f44fd8a7815442ee2529, type: 3}
+  m_Name: loot_moss_blob
+  m_EditorClassIdentifier: ProjectJ.Gameplay::ProjectJ.Gameplay.LootTableData
+  ItemRolls: 1
+  ItemChance: 0.22
+  Entries:
+  - Item: {fileID: 11400000, guid: 375cdcdb2d21f41a08fe7752e97215d5, type: 2}
+    Weight: 1
+  - Item: {fileID: 11400000, guid: 9338f219b6d1d429fb021072f071ddd8, type: 2}
+    Weight: 1
+  - Item: {fileID: 11400000, guid: ab415506f8b014611836b3f2e143df92, type: 2}
+    Weight: 1
+  - Item: {fileID: 11400000, guid: ad8a1a4f96fdb4a7b871f7c3e9019b59, type: 2}
+    Weight: 1
+  - Item: {fileID: 11400000, guid: 1d155bea6298e47f2acb84da3ecb9ee0, type: 2}
+    Weight: 1
+  - Item: {fileID: 11400000, guid: 8214e187963f04943a0f3282117b722a, type: 2}
+    Weight: 1
+  - Item: {fileID: 11400000, guid: bddc999ad47b44152b4f1ba677c3a9b0, type: 2}
+    Weight: 1
+  - Item: {fileID: 11400000, guid: 2c6d67ecbc6ea4b3689b29df64fe6877, type: 2}
+    Weight: 1
+  - Item: {fileID: 11400000, guid: a5c9183e468ab480eb6822527432c4e2, type: 2}
+    Weight: 1
+  GradeWeights:
+  - 70
+  - 22
+  - 7
+  - 1
+  - 0
+  GoldMin: 3
+  GoldMax: 8
+  ShardChance: 0.3
+  ShardMin: 1
+  ShardMax: 2

@@ -24,6 +24,7 @@ MonoBehaviour:
     AttackInterval: 1.6
   Level: 5
   ExpReward: 70
+  LootTable: {fileID: 11400000, guid: 58941f543f5804eb1b213bf2c384f91b, type: 2}
   AggroRange: 6
   LeashRange: 12
   Sprites: {fileID: 0}

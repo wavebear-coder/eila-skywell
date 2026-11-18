@@ -42,6 +42,10 @@ namespace ProjectJ.Core.Growth
             return s;
         }
 
+        /// <summary>Growth + equipment: item primary stats feed the formula, then flat/percent item stats are added.</summary>
+        public static CombatStats Derive(in ClassGrowthProfile profile, int level, PrimaryStats primary, Items.StatBonus equipment) =>
+            equipment.ApplyTo(Derive(profile, level, primary + equipment.Primary));
+
         /// <summary>Multiplier applied to heals cast by the character.</summary>
         public static float HealPower(PrimaryStats primary) => 1f + Math.Max(0f, primary.Spirit) * HealPowerPerSpirit;
     }
