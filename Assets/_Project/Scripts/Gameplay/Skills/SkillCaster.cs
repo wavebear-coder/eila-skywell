@@ -19,10 +19,10 @@ namespace ProjectJ.Gameplay
     }
 
     /// <summary>
-    /// Casts the player's skill slots (UI buttons or keys 1–3), runs the shape logic and owns the class
-    /// mechanic state: combo (칼날무희), guard gauge (방벽수), stars (별자리술사), traps (추적자), wells (샘지기).
+    /// Casts a character's skill slots (player: UI buttons or keys 1–3; companions: AI), runs the shape logic and
+    /// owns the class mechanic state: combo (칼날무희), guard gauge (방벽수), stars (별자리술사), traps (추적자), wells (샘지기).
     /// </summary>
-    [RequireComponent(typeof(Combatant), typeof(PlayerController))]
+    [RequireComponent(typeof(Combatant))]
     public sealed class SkillCaster : MonoBehaviour
     {
         private const float DashDuration = 0.15f;
@@ -37,10 +37,13 @@ namespace ProjectJ.Gameplay
         private SkillData[] _skills = Array.Empty<SkillData>();
         private CooldownTimer[] _cooldowns = Array.Empty<CooldownTimer>();
         private Combatant _self;
-        private PlayerController _player;
+        private ICasterHost _host;
         private PlayerProgression _progression;
         private CharacterController _body;
         private StarField _stars;
+
+        /// <summary>Only the player's caster reads the keyboard.</summary>
+        public bool ReadKeyboard = true;
 
         public ComboTracker Combo { get; } = new ComboTracker();
         public GuardGauge Guard { get; } = new GuardGauge();
@@ -86,7 +89,7 @@ namespace ProjectJ.Gameplay
         private void Awake()
         {
             _self = GetComponent<Combatant>();
-            _player = GetComponent<PlayerController>();
+            _host = GetComponent<ICasterHost>();
             _progression = GetComponent<PlayerProgression>();
             _body = GetComponent<CharacterController>();
             _stars = gameObject.AddComponent<StarField>();
@@ -108,6 +111,7 @@ namespace ProjectJ.Gameplay
 
         private void Update()
         {
+            if (!ReadKeyboard) return;
             var kb = Keyboard.current;
             if (kb == null) return;
             if (kb.digit1Key.wasPressedThisFrame || kb.jKey.wasPressedThisFrame) TryCast(0);
@@ -124,7 +128,8 @@ namespace ProjectJ.Gameplay
 
         private CastResult Cast(int slot)
         {
-            if (!Valid(slot) || !_self.CanAct || _player.IsLocked) return CastResult.Unavailable;
+            if (_host == null) _host = GetComponent<ICasterHost>(); // host may be added after the caster
+            if (!Valid(slot) || !_self.CanAct || (_host != null && _host.IsLocked)) return CastResult.Unavailable;
             if (!IsUnlocked(slot)) return CastResult.Locked;
             var skill = _skills[slot];
             float now = Time.time;
@@ -296,7 +301,7 @@ namespace ProjectJ.Gameplay
 
         private IEnumerator DashRoutine(SkillData skill, float castTime)
         {
-            _player.LockFor(DashDuration + 0.05f);
+            _host?.LockFor(DashDuration + 0.05f);
             Vector3 start = transform.position;
             Vector3 dir = FacingOrForward();
             float speed = skill.Range / DashDuration;
@@ -323,10 +328,16 @@ namespace ProjectJ.Gameplay
 
         // ---------- helpers ----------
 
-        private Combatant AimTarget(float range) =>
-            _player.CurrentTarget != null && !_player.CurrentTarget.IsDead
-                ? _player.CurrentTarget
-                : CombatantRegistry.FindNearestEnemy(_self, range);
+        private Combatant AimTarget(float range)
+        {
+            var preferred = _host?.CurrentTarget;
+            return preferred != null && !preferred.IsDead ? preferred : CombatantRegistry.FindNearestEnemy(_self, range);
+        }
+
+        /// <summary>Skill in a slot (null if empty).</summary>
+        public SkillData SkillAt(int slot) => Valid(slot) ? _skills[slot] : null;
+
+        public bool IsReady(int slot) => Valid(slot) && IsUnlocked(slot) && _cooldowns[slot].IsReady(Time.time);
 
         /// <summary>The aimed enemy's position if within range, otherwise <paramref name="fallbackDistance"/> ahead.</summary>
         private Vector3 AimPoint(float range, float fallbackDistance)

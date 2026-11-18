@@ -149,6 +149,50 @@ namespace ProjectJ.Gameplay
             return d;
         }
 
+        // ---------- raid (GDD §9) ----------
+
+        /// <summary>균열군주 모르겐 — tuned for a Lv.5+ party of five.</summary>
+        public static CharacterData CreateMorgen()
+        {
+            var d = Body("Morgen", "균열군주 모르겐", hp: 20000f, atk: 40f, def: 30f, crit: 0.05f, critMult: 1.5f,
+                move: 3.2f, range: 2.4f, interval: 1.8f, new Color(0.42f, 0.2f, 0.55f), 1.8f);
+            d.Level = 8;
+            d.ExpReward = 0; // raid clear grants EXP instead
+            d.AggroRange = 60f;
+            d.LeashRange = 200f;
+            return d;
+        }
+
+        /// <summary>분열체 — phase 2 add.</summary>
+        public static CharacterData CreateRiftling()
+        {
+            var d = Body("Riftling", "분열체", hp: 600f, atk: 14f, def: 8f, crit: 0.05f, critMult: 1.5f,
+                move: 3.5f, range: 1.4f, interval: 1.2f, new Color(0.7f, 0.45f, 0.9f), 0.9f);
+            d.Level = 8;
+            d.ExpReward = 20;
+            d.AggroRange = 30f;
+            d.LeashRange = 60f;
+            return d;
+        }
+
+        /// <summary>Raid set "균열군주의 잔해" (2: 치명 +5% · 4: 공속 +10%, HP +200).</summary>
+        public static ItemData[] CreateRaidSetItems()
+        {
+            var items = new[]
+            {
+                Item("set_rift_helm", "균열군주의 투구", "균투", ItemSlotType.Helmet, ItemStat.MaxHealth, 60f, 10f,
+                    ItemStat.Vitality, ItemStat.Strength, ItemStat.Intelligence, ItemStat.Defense),
+                Item("set_rift_plate", "균열군주의 갑주", "균갑", ItemSlotType.Armor, ItemStat.Defense, 16f, 2.4f,
+                    ItemStat.Vitality, ItemStat.MaxHealth, ItemStat.Spirit, ItemStat.Strength),
+                Item("set_rift_grip", "균열군주의 손아귀", "균손", ItemSlotType.Gloves, ItemStat.Attack, 8f, 1.2f,
+                    ItemStat.Agility, ItemStat.CritPct, ItemStat.AttackSpeedPct, ItemStat.Intelligence),
+                Item("set_rift_stride", "균열군주의 발걸음", "균발", ItemSlotType.Boots, ItemStat.MoveSpeedPct, 5f, 0.06f,
+                    ItemStat.Agility, ItemStat.Luck, ItemStat.Defense, ItemStat.MaxHealth),
+            };
+            foreach (var i in items) i.SetId = ItemSets.RiftLord;
+            return items;
+        }
+
         // ---------- items & loot (GDD §7) ----------
 
         public static ItemData[] CreateItems() => new[]

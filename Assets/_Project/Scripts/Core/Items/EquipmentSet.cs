@@ -32,6 +32,7 @@ namespace ProjectJ.Core.Items
         {
             var bonus = new StatBonus();
             foreach (var item in Slots) item?.AddTo(ref bonus);
+            ItemSets.AddBonuses(Slots, ref bonus);
             return bonus;
         }
 

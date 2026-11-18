@@ -28,6 +28,8 @@ namespace ProjectJ.Core.Items
         public float MainBase;
         public float MainPerLevel;
         public ItemStat[] OptionPool = Array.Empty<ItemStat>();
+        /// <summary>Raid set id (see <see cref="ItemSets"/>), or null.</summary>
+        public string SetId;
     }
 
     /// <summary>
@@ -49,6 +51,7 @@ namespace ProjectJ.Core.Items
         public int EnhanceFailures;
         public ItemStat MainStat;
         public float MainValue;
+        public string SetId;
         public List<ItemOption> Options = new List<ItemOption>();
 
         public int RequiredLevel => ItemLevel;

@@ -19,6 +19,9 @@ namespace ProjectJ.Gameplay
 
         private Combatant _self;
 
+        /// <summary>Raid companions use progression for stats/unlocks only.</summary>
+        public bool EarnsExp = true;
+
         public ClassData Class { get; private set; }
         public CharacterProgress Progress { get; private set; } = new CharacterProgress();
         public ClassGrowthProfile Profile { get; private set; }
@@ -100,7 +103,7 @@ namespace ProjectJ.Gameplay
 
         private void OnAnyDied(Combatant victim, Combatant killer)
         {
-            if (killer != _self || victim == null || victim.Data == null) return;
+            if (!EarnsExp || killer != _self || victim == null || victim.Data == null) return;
             GainExp(ExpReward.Scale(victim.Data.ExpReward, victim.Data.Level, Progress.Level));
         }
 

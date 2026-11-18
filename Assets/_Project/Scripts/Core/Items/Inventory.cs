@@ -39,11 +39,12 @@ namespace ProjectJ.Core.Items
             return true;
         }
 
-        public void AddCurrency(int gold, int shards)
+        public void AddCurrency(int gold, int shards, int cores = 0)
         {
-            if (gold == 0 && shards == 0) return;
+            if (gold == 0 && shards == 0 && cores == 0) return;
             Gold = Math.Max(0, Gold + gold);
             Shards = Math.Max(0, Shards + shards);
+            RiftCores = Math.Max(0, RiftCores + cores);
             Changed?.Invoke();
         }
 

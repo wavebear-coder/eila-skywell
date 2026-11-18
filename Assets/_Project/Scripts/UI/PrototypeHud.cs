@@ -49,6 +49,9 @@ namespace ProjectJ.UI
         private ClassPanel _classPanel;
         private InventoryPanel _inventoryPanel;
         private EnhancePanel _enhancePanel;
+        private RaidEntryPanel _raidPanel;
+        private RaidOverlay _raidOverlay;
+        private RaidController _raid;
 
         private const int ToastLines = 5;
         private const float ToastLife = 3.5f;
@@ -76,10 +79,12 @@ namespace ProjectJ.UI
             AddOutline(_mechanicText);
             _mechanicText.supportRichText = true;
             BuildToasts();
+            _raidOverlay = new RaidOverlay(_canvas); // below the modal panels
             _statPanel = new StatPanel(_canvas);
             _classPanel = new ClassPanel(_canvas);
             _inventoryPanel = new InventoryPanel(_canvas);
             _inventoryPanel.Message += Toast;
+            _raidPanel = new RaidEntryPanel(_canvas);
             _enhancePanel = new EnhancePanel(_canvas);
             _enhancePanel.Message += Toast;
             _enhancePanel.Changed += () => _inventoryPanel.Refresh();
@@ -148,7 +153,21 @@ namespace ProjectJ.UI
             if (PrototypeBootstrap.Player != null && _controller != PrototypeBootstrap.Player) Bind(PrototypeBootstrap.Player);
         }
 
-        private void OnDestroy() => Unbind();
+        private void OnDestroy()
+        {
+            Unbind();
+            if (_raid != null) _raid.Announce -= Toast;
+        }
+
+        /// <summary>The raid controller is created by the bootstrap's Start; hook its announcements once it exists.</summary>
+        private void BindRaid()
+        {
+            if (_raid != null) return;
+            var boot = PrototypeBootstrap.Instance;
+            if (boot == null || boot.Raid == null) return;
+            _raid = boot.Raid;
+            _raid.Announce += Toast;
+        }
 
         private void Bind(PlayerController player)
         {
@@ -202,6 +221,8 @@ namespace ProjectJ.UI
         {
             UpdateToasts();
             _enhancePanel.Tick();
+            BindRaid();
+            _raidOverlay.Tick();
             if (_player == null) return;
 
             _attackBg.color = _controller.IsAttackHeld ? AttackPressedColor : AttackIdleColor;
@@ -379,6 +400,10 @@ namespace ProjectJ.UI
             var cls = NewButton(_canvas, "ClassButton", "직업", 28, new Color(0.15f, 0.17f, 0.22f, 0.85f),
                 () => _classPanel.SetOpen(!_classPanel.IsOpen));
             Anchor(cls.background.rectTransform, new Vector2(0f, 1f), new Vector2(40f + 75f + 165f, -150f), new Vector2(150f, 58f));
+
+            var raid = NewButton(_canvas, "RaidButton", "레이드", 28, new Color(0.32f, 0.18f, 0.42f, 0.9f),
+                () => _raidPanel.SetOpen(!_raidPanel.IsOpen));
+            Anchor(raid.background.rectTransform, new Vector2(0f, 1f), new Vector2(40f + 75f + 495f, -150f), new Vector2(150f, 58f));
 
             var bag = NewButton(_canvas, "BagButton", "가방", 28, new Color(0.15f, 0.17f, 0.22f, 0.85f),
                 () => _inventoryPanel.SetOpen(!_inventoryPanel.IsOpen));

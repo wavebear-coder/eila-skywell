@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Text;
 using ProjectJ.Core.Items;
 using ProjectJ.Gameplay;
@@ -186,6 +187,15 @@ namespace ProjectJ.UI
                 foreach (var o in item.Options) sb.Append($"{ItemStats.Format(o.Stat, o.Value)}\n");
             }
 
+            var set = ItemSets.Find(item.SetId);
+            if (set != null)
+            {
+                int worn = ItemSets.CountWorn(equipment.Slots, set.Id);
+                sb.Append($"\n<color=#E39CFF>세트: {set.Name} ({worn}/4)</color>\n");
+                sb.Append(SetLine(2, worn, set.TwoPiece));
+                sb.Append(SetLine(4, worn, set.FourPiece));
+            }
+
             if (!equipped)
             {
                 var current = equipment[EquipmentSet.TargetSlot(item.SlotType, equipment)];
@@ -199,6 +209,14 @@ namespace ProjectJ.UI
                 sb.Append($"\n<color=#AAAAAA>판매 {item.SellPrice}골드 · 분해 파편 조각 {item.DismantleShards}</color>");
             }
             _detail.text = sb.ToString();
+        }
+
+        private static string SetLine(int pieces, int worn, ItemOption[] bonus)
+        {
+            var parts = new List<string>();
+            foreach (var o in bonus) parts.Add(ItemStats.Format(o.Stat, o.Value));
+            string color = worn >= pieces ? "#E39CFF" : "#777777";
+            return $"<color={color}>{pieces}세트: {string.Join(", ", parts)}</color>\n";
         }
 
         private void RebuildBagCells(int capacity)

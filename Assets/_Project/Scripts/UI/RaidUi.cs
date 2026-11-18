@@ -1,0 +1,243 @@
+using System.Text;
+using ProjectJ.Core.Raid;
+using ProjectJ.Gameplay;
+using UnityEngine;
+using UnityEngine.UI;
+using static ProjectJ.UI.HudKit;
+
+namespace ProjectJ.UI
+{
+    /// <summary>Raid entry window: boss summary, party, weekly reward limit, rewards, enter button.</summary>
+    internal sealed class RaidEntryPanel
+    {
+        private readonly GameObject _root;
+        private readonly Text _body;
+        private readonly Button _enter;
+        private readonly Text _enterLabel;
+
+        public bool IsOpen => _root.activeSelf;
+
+        public RaidEntryPanel(RectTransform canvas)
+        {
+            var dim = NewImage("RaidEntryPanel", canvas, new Color(0f, 0f, 0f, 0.5f));
+            Stretch(dim.rectTransform);
+            _root = dim.gameObject;
+
+            var frame = NewImage("Frame", dim.transform, new Color(0.08f, 0.06f, 0.11f, 0.97f)).rectTransform;
+            Anchor(frame, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1100f, 700f));
+
+            var title = NewText("Title", frame, 44, TextAnchor.MiddleLeft);
+            Anchor(title.rectTransform, new Vector2(0f, 1f), new Vector2(330f, -55f), new Vector2(600f, 70f));
+            title.text = "레이드 · 균열군주 모르겐";
+
+            var close = NewButton(frame, "RaidEntryClose", "닫기", 30, new Color(0.5f, 0.3f, 0.3f), () => SetOpen(false));
+            Anchor(close.background.rectTransform, new Vector2(1f, 1f), new Vector2(-100f, -55f), new Vector2(140f, 60f));
+
+            _body = NewText("Body", frame, 28, TextAnchor.UpperLeft);
+            var rt = _body.rectTransform;
+            rt.anchorMin = rt.anchorMax = new Vector2(0f, 1f);
+            rt.pivot = new Vector2(0f, 1f);
+            rt.anchoredPosition = new Vector2(60f, -120f);
+            rt.sizeDelta = new Vector2(980f, 440f);
+            _body.horizontalOverflow = HorizontalWrapMode.Wrap;
+            _body.supportRichText = true;
+
+            var enter = NewButton(frame, "RaidEnter", "입장", 36, new Color(0.55f, 0.3f, 0.8f), OnEnter);
+            Anchor(enter.background.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 75f), new Vector2(420f, 84f));
+            _enter = enter.button;
+            _enterLabel = enter.label;
+            _root.SetActive(false);
+        }
+
+        public void SetOpen(bool open)
+        {
+            _root.SetActive(open);
+            if (open) Refresh();
+        }
+
+        private void Refresh()
+        {
+            var boot = PrototypeBootstrap.Instance;
+            var raid = boot != null ? boot.Raid : null;
+            if (raid == null) return;
+
+            var sb = new StringBuilder();
+            sb.Append($"권장 레벨 Lv.{raid.RecommendedLevel}+  ·  파티: 나 + AI 동료 4명 (나머지 직업, 같은 레벨)\n");
+            sb.Append($"<color=#AAAAAA>쓰러지면 레이드가 끝날 때까지 부활하지 않습니다 · 제한 시간 {Mathf.RoundToInt(raid.TimeLimit / 60f)}분</color>\n\n");
+            sb.Append("<b>패턴</b>\n");
+            sb.Append("1페이즈 — 위협 수치가 가장 높은 대상을 공격 (방벽수 위협 ×3) · <color=#FF7766>붉은 원</color> 균열 강타\n");
+            sb.Append("2페이즈 (HP 70%) — <color=#C78CFF>보라 장판</color>이 파티원 발밑에 · 분열체 소환\n");
+            sb.Append("3페이즈 (HP 35%) — 피할 수 없는 파멸 파동 · 60초 후 광폭화 (피해 ×1.5)\n\n");
+
+            int remaining = raid.Lockout.Remaining;
+            sb.Append($"<b>이번 주 보상</b>  <color=#FFD25A>{remaining}/{raid.Lockout.ClearsPerWeek}회 남음</color>");
+            sb.Append($"  <color=#AAAAAA>(초기화 {raid.Lockout.NextReset:M월 d일} 월요일 00:00)</color>\n");
+            sb.Append($"골드 {raid.RewardGold} · 파편 조각 {raid.RewardShards} · <color=#E39CFF>균열 핵 {raid.RewardCores}</color> · ");
+            sb.Append($"EXP {raid.RewardExp} · 균열군주 세트 장비 1개 (빛나는 60% / 별빛 30% / 샘의 10%)");
+            _body.text = sb.ToString();
+
+            bool can = raid.CanStart(out _);
+            _enter.interactable = can;
+            _enterLabel.text = can ? "입장" : remaining <= 0 ? "이번 주 완료" : "입장 불가";
+        }
+
+        private void OnEnter()
+        {
+            var boot = PrototypeBootstrap.Instance;
+            if (boot != null && boot.Raid != null && boot.Raid.Begin()) SetOpen(false);
+        }
+    }
+
+    /// <summary>In-raid overlay: boss bar with phase marks, timer, party frames, countdown, abandon, result window.</summary>
+    internal sealed class RaidOverlay
+    {
+        private const int PartyRows = 4;
+
+        private readonly GameObject _root, _result;
+        private readonly Image _bossFill;
+        private readonly Text _bossText, _timer, _countdown, _resultTitle, _resultBody;
+        private readonly (GameObject row, Text name, Image fill)[] _party = new (GameObject, Text, Image)[PartyRows];
+
+        public RaidOverlay(RectTransform canvas)
+        {
+            var root = NewRect("RaidOverlay", canvas);
+            Stretch(root);
+            _root = root.gameObject;
+
+            // Boss bar (top centre) with 70% / 35% phase marks.
+            var bar = NewImage("BossBar", root, new Color(0f, 0f, 0f, 0.7f)).rectTransform;
+            // Offset right so it clears the player HP frame (top-left).
+            Anchor(bar, new Vector2(0.5f, 1f), new Vector2(110f, -85f), new Vector2(760f, 34f));
+            _bossFill = NewImage("Fill", bar, new Color(0.75f, 0.25f, 0.55f));
+            Stretch(_bossFill.rectTransform, 3f);
+            _bossFill.type = Image.Type.Filled;
+            _bossFill.fillMethod = Image.FillMethod.Horizontal;
+            foreach (float mark in new[] { BossPhaseRules.PhaseTwoAt, BossPhaseRules.PhaseThreeAt })
+            {
+                var tick = NewImage("PhaseMark", bar, new Color(1f, 1f, 1f, 0.85f)).rectTransform;
+                tick.anchorMin = tick.anchorMax = new Vector2(mark, 0.5f);
+                tick.sizeDelta = new Vector2(4f, 44f);
+            }
+            _bossText = NewText("BossText", root, 28, TextAnchor.MiddleCenter);
+            Anchor(_bossText.rectTransform, new Vector2(0.5f, 1f), new Vector2(110f, -45f), new Vector2(900f, 40f));
+            AddOutline(_bossText);
+            _bossText.supportRichText = true;
+
+            _timer = NewText("Timer", root, 26, TextAnchor.MiddleLeft);
+            Anchor(_timer.rectTransform, new Vector2(0.5f, 1f), new Vector2(600f, -85f), new Vector2(160f, 40f));
+            AddOutline(_timer);
+
+            var abandon = NewButton(root, "RaidAbandon", "포기", 28, new Color(0.45f, 0.2f, 0.2f, 0.9f), () =>
+            {
+                var raid = Raid;
+                if (raid != null) raid.Abandon();
+            });
+            Anchor(abandon.background.rectTransform, new Vector2(1f, 1f), new Vector2(-100f, -60f), new Vector2(140f, 56f));
+
+            // Party frames (left, under the toasts).
+            for (int i = 0; i < PartyRows; i++)
+            {
+                float y = -470f - i * 56f;
+                var row = NewRect($"PartyRow{i}", root);
+                Anchor(row, new Vector2(0f, 1f), new Vector2(40f + 150f, y), new Vector2(300f, 50f));
+                var name = NewText("Name", row, 22, TextAnchor.MiddleLeft);
+                Anchor(name.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -12f), new Vector2(300f, 26f));
+                name.supportRichText = true;
+                AddOutline(name);
+                var bg = NewImage("Bar", row, new Color(0f, 0f, 0f, 0.6f)).rectTransform;
+                Anchor(bg, new Vector2(0.5f, 0f), new Vector2(0f, 10f), new Vector2(300f, 16f));
+                var fill = NewImage("Fill", bg, new Color(0.35f, 0.85f, 0.4f));
+                Stretch(fill.rectTransform, 2f);
+                fill.type = Image.Type.Filled;
+                fill.fillMethod = Image.FillMethod.Horizontal;
+                _party[i] = (row.gameObject, name, fill);
+            }
+
+            _countdown = NewText("Countdown", root, 120, TextAnchor.MiddleCenter);
+            Anchor(_countdown.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 120f), new Vector2(400f, 200f));
+            AddOutline(_countdown);
+
+            // Result window.
+            var dim = NewImage("RaidResult", root, new Color(0f, 0f, 0f, 0.55f));
+            Stretch(dim.rectTransform);
+            _result = dim.gameObject;
+            var frame = NewImage("Frame", dim.transform, new Color(0.08f, 0.06f, 0.11f, 0.97f)).rectTransform;
+            Anchor(frame, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(900f, 560f));
+            _resultTitle = NewText("Title", frame, 60, TextAnchor.MiddleCenter);
+            Anchor(_resultTitle.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -80f), new Vector2(800f, 90f));
+            _resultBody = NewText("Body", frame, 30, TextAnchor.UpperCenter);
+            Anchor(_resultBody.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -250f), new Vector2(800f, 240f));
+            _resultBody.supportRichText = true;
+            var back = NewButton(frame, "RaidLeave", "돌아가기", 34, new Color(0.3f, 0.45f, 0.75f), () =>
+            {
+                var raid = Raid;
+                if (raid != null) raid.Leave();
+            });
+            Anchor(back.background.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 70f), new Vector2(360f, 80f));
+
+            _root.SetActive(false);
+        }
+
+        private static RaidController Raid => PrototypeBootstrap.Instance != null ? PrototypeBootstrap.Instance.Raid : null;
+
+        public void Tick()
+        {
+            var raid = Raid;
+            bool active = raid != null && raid.IsActive;
+            if (_root.activeSelf != active) _root.SetActive(active);
+            if (!active) return;
+
+            var boss = raid.Boss;
+            if (boss != null)
+            {
+                _bossFill.fillAmount = boss.HealthFraction;
+                var ai = raid.BossAI;
+                string phase = ai != null ? $"{(int)ai.Phase}페이즈" : "";
+                string enrage = ai != null && ai.IsEnraged ? "  <color=#FF5544>광폭화</color>" : "";
+                _bossText.text = $"{boss.Data.DisplayName}  ·  {phase}  ·  {boss.HealthFraction * 100f:0.0}%{enrage}";
+            }
+
+            float left = Mathf.Max(0f, raid.TimeLimit - raid.Elapsed);
+            _timer.text = raid.State == RaidState.Fighting ? $"{(int)(left / 60f)}:{(int)(left % 60f):00}" : "";
+            _countdown.text = raid.State == RaidState.Countdown ? Mathf.CeilToInt(raid.CountdownLeft).ToString() : "";
+
+            for (int i = 0; i < PartyRows; i++)
+            {
+                var member = i < raid.Companions.Count ? raid.Companions[i] : null;
+                var (row, name, fill) = _party[i];
+                row.SetActive(member != null);
+                if (member == null) continue;
+                name.text = member.IsDead ? $"{member.name}  <color=#FF7766>쓰러짐</color>" : member.name;
+                fill.fillAmount = member.HealthFraction;
+            }
+
+            bool finished = raid.State == RaidState.Victory || raid.State == RaidState.Defeat;
+            if (_result.activeSelf != finished) _result.SetActive(finished);
+            if (finished) FillResult(raid);
+        }
+
+        private void FillResult(RaidController raid)
+        {
+            if (raid.State == RaidState.Defeat)
+            {
+                _resultTitle.text = "토벌 실패";
+                _resultTitle.color = new Color(1f, 0.5f, 0.45f);
+                _resultBody.text = "보상 횟수는 차감되지 않았습니다.\n장비를 강화하고 다시 도전하세요.";
+                return;
+            }
+            _resultTitle.text = "토벌 성공!";
+            _resultTitle.color = new Color(1f, 0.85f, 0.4f);
+            var r = raid.LastRewards;
+            if (r == null || !r.Rewarded)
+            {
+                _resultBody.text = "이번 주 보상 횟수를 모두 사용해 보상이 없습니다.";
+                return;
+            }
+            string item = r.Item != null
+                ? $"<color=#{ColorUtility.ToHtmlStringRGB(ItemCatalog.GradeColor(r.Item.Grade))}>{r.Item.DisplayName}</color>"
+                : "-";
+            _resultBody.text = $"골드 +{r.Gold}   파편 조각 +{r.Shards}   <color=#E39CFF>균열 핵 +{r.Cores}</color>   EXP +{r.Exp}\n\n" +
+                               $"획득 장비: {item}\n<color=#AAAAAA>남은 주간 보상 {raid.Lockout.Remaining}/{raid.Lockout.ClearsPerWeek}회</color>";
+        }
+    }
+}

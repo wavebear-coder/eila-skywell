@@ -17,6 +17,8 @@ namespace ProjectJ.Gameplay
         [Min(0f)] public float MainPerLevel = 1f;
         [Tooltip("Stats that random option lines may roll (distinct per item).")]
         public ItemStat[] OptionPool;
+        [Tooltip("Raid set id (ItemSets), empty for none.")]
+        public string SetId;
 
         public ItemTemplate ToTemplate() => new ItemTemplate
         {
@@ -27,6 +29,7 @@ namespace ProjectJ.Gameplay
             MainBase = MainBase,
             MainPerLevel = MainPerLevel,
             OptionPool = OptionPool ?? System.Array.Empty<ItemStat>(),
+            SetId = string.IsNullOrEmpty(SetId) ? null : SetId,
         };
     }
 }

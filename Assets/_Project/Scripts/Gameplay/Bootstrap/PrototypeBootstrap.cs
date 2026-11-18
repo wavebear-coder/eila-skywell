@@ -34,12 +34,19 @@ namespace ProjectJ.Gameplay
         [Min(0)] public int OuterMonsterCount;
         public Vector3 PlayerSpawn = Vector3.zero;
 
+        [Header("Raid")]
+        public CharacterData RaidBossData;
+        public CharacterData RaidAddData;
+        public ItemData[] RaidSetItems;
+        public Material RaidArenaMaterial;
+
         private readonly Dictionary<ClassId, CharacterProgress> _progress = new Dictionary<ClassId, CharacterProgress>();
         private readonly Dictionary<ClassId, EquipmentSet> _equipment = new Dictionary<ClassId, EquipmentSet>();
 
         /// <summary>Account-wide bag and currencies (shared by all classes).</summary>
         public Inventory Bag { get; } = new Inventory();
         public LootDropper Loot { get; private set; }
+        public RaidController Raid { get; private set; }
 
         public MonsterSpawner Spawner { get; private set; }
         public MonsterSpawner OuterSpawner { get; private set; }
@@ -65,9 +72,18 @@ namespace ProjectJ.Gameplay
             if (Classes == null || Classes.Length == 0) Classes = DefaultContent.CreateAllClasses();
             if (Items == null || Items.Length == 0) Items = DefaultContent.CreateItems();
             ItemCatalog.Register(Items);
+            if (RaidSetItems == null || RaidSetItems.Length == 0) RaidSetItems = DefaultContent.CreateRaidSetItems();
+            ItemCatalog.Register(RaidSetItems);
             if (MonsterData == null) MonsterData = DefaultContent.CreateMossBlob(Items);
             Loot = gameObject.AddComponent<LootDropper>();
             Loot.Bag = Bag;
+
+            Raid = gameObject.AddComponent<RaidController>();
+            Raid.BossData = RaidBossData != null ? RaidBossData : DefaultContent.CreateMorgen();
+            Raid.AddData = RaidAddData != null ? RaidAddData : DefaultContent.CreateRiftling();
+            Raid.SetItems = RaidSetItems;
+            Raid.ArenaMaterial = RaidArenaMaterial;
+            Raid.Setup(this);
 
             if (FindAnyObjectByType<DamageNumberSpawner>() == null)
                 new GameObject("DamageNumbers").AddComponent<DamageNumberSpawner>();
@@ -105,6 +121,7 @@ namespace ProjectJ.Gameplay
         {
             var data = FindClass(id);
             if (data == null || (CurrentClass != null && CurrentClass.Id == id && Player != null)) return;
+            if (Raid != null && Raid.IsActive) return; // the party is built around the current class
             Vector3 position = Player != null ? Player.transform.position : PlayerSpawn;
             if (Player != null)
             {

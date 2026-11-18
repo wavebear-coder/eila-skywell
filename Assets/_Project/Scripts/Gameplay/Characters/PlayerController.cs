@@ -13,10 +13,12 @@ namespace ProjectJ.Gameplay
     ///   regardless of the auto setting.
     /// </summary>
     [RequireComponent(typeof(CharacterController), typeof(Combatant))]
-    public sealed class PlayerController : MonoBehaviour
+    public sealed class PlayerController : MonoBehaviour, ICasterHost
     {
         public float AutoChaseRange = 7f;
         public float RespawnDelay = 3f;
+        [Tooltip("Off during raids: a fallen player stays down until the raid ends.")]
+        public bool RespawnEnabled = true;
         [Tooltip("Ranged classes draw a tracer for basic attacks.")]
         public bool RangedBasicAttack;
         public Color TracerColor = Color.white;
@@ -107,7 +109,7 @@ namespace ProjectJ.Gameplay
         {
             if (_self.IsDead)
             {
-                if (_respawnAt >= 0f && Time.time >= _respawnAt) Respawn();
+                if (RespawnEnabled && _respawnAt >= 0f && Time.time >= _respawnAt) Respawn();
                 return;
             }
             if (IsLocked) return;
@@ -192,10 +194,25 @@ namespace ProjectJ.Gameplay
         private void Respawn()
         {
             _respawnAt = -1f;
-            _body.enabled = false;
-            transform.position = _spawnPoint;
-            _body.enabled = true;
+            Teleport(_spawnPoint);
             _self.Revive();
+        }
+
+        /// <summary>Moves the player instantly (CharacterController must be disabled to move it).</summary>
+        public void Teleport(Vector3 position)
+        {
+            _body.enabled = false;
+            transform.position = position;
+            _body.enabled = true;
+            CurrentTarget = null;
+        }
+
+        /// <summary>Raid exit: revive (if fallen) without the respawn timer.</summary>
+        public void ReviveNow()
+        {
+            _respawnAt = -1f;
+            if (_self.IsDead) _self.Revive();
+            else _self.HealToFull();
         }
     }
 }

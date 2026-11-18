@@ -21,6 +21,7 @@ namespace ProjectJ.EditorTools
         private const string MonstersDir = "Assets/_Project/Data/Monsters";
         private const string ItemsDir = "Assets/_Project/Data/Items";
         private const string LootDir = "Assets/_Project/Data/Loot";
+        private const string RaidDir = "Assets/_Project/Data/Raid";
         private const string MaterialsDir = "Assets/_Project/Art/Environment";
 
         [MenuItem("ProjectJ/Build Prototype Scene", priority = 1)]
@@ -52,6 +53,17 @@ namespace ProjectJ.EditorTools
             var outerMonsterData = LoadOrCreate($"{MonstersDir}/Thornshell.asset", () => DefaultContent.CreateThornshell(items));
             AssignLoot(monsterData, mossLoot);
             AssignLoot(outerMonsterData, thornLoot);
+
+            var raidBoss = LoadOrCreate($"{RaidDir}/Morgen.asset", DefaultContent.CreateMorgen);
+            var raidAdd = LoadOrCreate($"{RaidDir}/Riftling.asset", DefaultContent.CreateRiftling);
+            var defaultSet = DefaultContent.CreateRaidSetItems();
+            var raidSet = new ItemData[defaultSet.Length];
+            for (int i = 0; i < raidSet.Length; i++)
+            {
+                var item = defaultSet[i];
+                raidSet[i] = LoadOrCreate($"{RaidDir}/Items/{item.Id}.asset", () => item);
+            }
+            var arenaMat = LoadOrCreateMaterial("RaidArena", new Color(0.28f, 0.24f, 0.33f));
 
             var groundMat = LoadOrCreateMaterial("Ground", new Color(0.46f, 0.55f, 0.36f));
             var rockMat = LoadOrCreateMaterial("Rock", new Color(0.52f, 0.5f, 0.48f));
@@ -102,6 +114,10 @@ namespace ProjectJ.EditorTools
             boot.MonsterCount = 8;
             boot.OuterMonsterData = outerMonsterData;
             boot.OuterMonsterCount = 6;
+            boot.RaidBossData = raidBoss;
+            boot.RaidAddData = raidAdd;
+            boot.RaidSetItems = raidSet;
+            boot.RaidArenaMaterial = arenaMat;
 
             new GameObject("DamageNumbers").AddComponent<DamageNumberSpawner>();
             new GameObject("HUD").AddComponent<PrototypeHud>();

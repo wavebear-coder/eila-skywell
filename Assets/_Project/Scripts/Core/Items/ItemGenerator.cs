@@ -22,6 +22,7 @@ namespace ProjectJ.Core.Items
                 Grade = grade,
                 ItemLevel = itemLevel,
                 MainStat = template.MainStat,
+                SetId = template.SetId,
                 MainValue = Round(template.MainStat,
                     (template.MainBase + template.MainPerLevel * (itemLevel - 1)) * ItemGrades.MainMultiplier(grade)),
             };
