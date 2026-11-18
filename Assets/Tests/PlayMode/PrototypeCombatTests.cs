@@ -41,6 +41,9 @@ namespace ProjectJ.Tests.PlayMode
 
         private Vector3 PlayerPos => PrototypeBootstrap.Player.transform.position;
 
+        /// <summary>Levels the player to 5 so every skill slot is unlocked.</summary>
+        private static void UnlockAllSkills() => PrototypeBootstrap.Player.GetComponent<PlayerProgression>().GainExp(800);
+
         [UnityTest]
         public IEnumerator Bootstrap_SpawnsPlayerMonstersAndCamera()
         {
@@ -90,6 +93,7 @@ namespace ProjectJ.Tests.PlayMode
             Assert.IsNull(PrototypeBootstrap.Player.CurrentTarget);
 
             // Skills still work manually.
+            UnlockAllSkills();
             Assert.AreEqual(CastResult.Success, PrototypeBootstrap.Player.GetComponent<SkillCaster>().TryCast(1));
             Assert.Less(near.Health, near.Stats.MaxHealth);
         }
@@ -123,6 +127,7 @@ namespace ProjectJ.Tests.PlayMode
             var monster = _boot.Spawner.SpawnAt(PlayerPos + new Vector3(1.5f, 0f, 0f));
             monster.GetComponent<MonsterController>().enabled = false;
             var caster = PrototypeBootstrap.Player.GetComponent<SkillCaster>();
+            UnlockAllSkills();
             float start = monster.Health;
 
             Assert.AreEqual(CastResult.Success, caster.TryCast(1));
@@ -136,6 +141,7 @@ namespace ProjectJ.Tests.PlayMode
         {
             yield return Boot(0);
             var caster = PrototypeBootstrap.Player.GetComponent<SkillCaster>();
+            UnlockAllSkills();
             Assert.AreEqual(CastResult.NoTarget, caster.TryCast(2));
             Assert.AreEqual(0f, caster.CooldownFraction(2));
         }

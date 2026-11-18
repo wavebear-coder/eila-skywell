@@ -14,27 +14,55 @@ namespace ProjectJ.Gameplay
         OnCooldown,
         NoTarget,
         Unavailable,
+        /// <summary>Character level is below the skill's UnlockLevel.</summary>
+        Locked,
     }
 
     /// <summary>
-    /// Casts the player's skill slots (UI buttons or keys 1–3), runs the shape logic and feeds the combo tracker.
+    /// Casts the player's skill slots (UI buttons or keys 1–3), runs the shape logic and owns the class
+    /// mechanic state: combo (칼날무희), guard gauge (방벽수), stars (별자리술사), traps (추적자), wells (샘지기).
     /// </summary>
     [RequireComponent(typeof(Combatant), typeof(PlayerController))]
     public sealed class SkillCaster : MonoBehaviour
     {
         private const float DashDuration = 0.15f;
+        public const int MaxTraps = 2;
 
         public event Action<int, CastResult> CastAttempted;
 
         private readonly List<Combatant> _hits = new List<Combatant>();
+        private readonly List<Vector3> _points = new List<Vector3>();
+        private readonly List<TrapZone> _traps = new List<TrapZone>();
+        private readonly List<HealingWellZone> _wells = new List<HealingWellZone>();
         private SkillData[] _skills = Array.Empty<SkillData>();
         private CooldownTimer[] _cooldowns = Array.Empty<CooldownTimer>();
         private Combatant _self;
         private PlayerController _player;
+        private PlayerProgression _progression;
         private CharacterController _body;
+        private StarField _stars;
 
         public ComboTracker Combo { get; } = new ComboTracker();
+        public GuardGauge Guard { get; } = new GuardGauge();
+        public ClassMechanic Mechanic { get; set; } = ClassMechanic.Combo;
         public IReadOnlyList<SkillData> Skills => _skills;
+        public StarField Stars => _stars;
+        public int ActiveTraps
+        {
+            get
+            {
+                _traps.RemoveAll(t => t == null || t.IsSpent);
+                return _traps.Count;
+            }
+        }
+        public int ActiveWells
+        {
+            get
+            {
+                _wells.RemoveAll(w => w == null || w.IsExpired);
+                return _wells.Count;
+            }
+        }
 
         public void SetSkills(SkillData[] skills)
         {
@@ -46,6 +74,12 @@ namespace ProjectJ.Gameplay
         public float CooldownFraction(int slot) => Valid(slot) ? _cooldowns[slot].RemainingFraction(Time.time) : 0f;
         public float CooldownRemaining(int slot) => Valid(slot) ? _cooldowns[slot].Remaining(Time.time) : 0f;
         public int ComboStage => Combo.GetStage(Time.time);
+        public bool IsUnlocked(int slot)
+        {
+            if (!Valid(slot)) return false;
+            if (_progression == null) _progression = GetComponent<PlayerProgression>(); // may be added after Awake
+            return _progression == null || _progression.IsUnlocked(_skills[slot]);
+        }
 
         private bool Valid(int slot) => slot >= 0 && slot < _skills.Length && _skills[slot] != null;
 
@@ -53,7 +87,23 @@ namespace ProjectJ.Gameplay
         {
             _self = GetComponent<Combatant>();
             _player = GetComponent<PlayerController>();
+            _progression = GetComponent<PlayerProgression>();
             _body = GetComponent<CharacterController>();
+            _stars = gameObject.AddComponent<StarField>();
+        }
+
+        private void OnEnable() => _self.Damaged += OnDamaged;
+        private void OnDisable() => _self.Damaged -= OnDamaged;
+
+        private void OnDestroy()
+        {
+            foreach (var t in _traps) if (t != null) t.Despawn();
+            foreach (var w in _wells) if (w != null) Destroy(w.gameObject);
+        }
+
+        private void OnDamaged(DamageResult result, Combatant source)
+        {
+            if (Mechanic == ClassMechanic.Guard) Guard.AddFromDamage(result.Amount + result.Absorbed, _self.Stats.MaxHealth);
         }
 
         private void Update()
@@ -74,31 +124,41 @@ namespace ProjectJ.Gameplay
 
         private CastResult Cast(int slot)
         {
-            if (!Valid(slot) || _self.IsDead || _player.IsLocked) return CastResult.Unavailable;
+            if (!Valid(slot) || !_self.CanAct || _player.IsLocked) return CastResult.Unavailable;
+            if (!IsUnlocked(slot)) return CastResult.Locked;
             var skill = _skills[slot];
             float now = Time.time;
             if (!_cooldowns[slot].IsReady(now)) return CastResult.OnCooldown;
 
             // Aim at the current/nearest enemy if one is close; otherwise use current facing.
-            var aim = _player.CurrentTarget != null && !_player.CurrentTarget.IsDead
-                ? _player.CurrentTarget
-                : CombatantRegistry.FindNearestEnemy(_self, Mathf.Max(skill.Range, skill.Radius) + 2f);
+            var aim = AimTarget(Mathf.Max(skill.Range, skill.Radius) + 2f);
             if (aim != null)
             {
                 var dir = CombatService.FlatDirection(transform.position, aim.transform.position);
                 if (dir != Vector3.zero) _self.Facing = dir;
             }
 
+            var result = Execute(skill, now);
+            if (result == CastResult.Success)
+            {
+                _cooldowns[slot].Duration = skill.Cooldown;
+                _cooldowns[slot].TryTrigger(now);
+            }
+            return result;
+        }
+
+        private CastResult Execute(SkillData skill, float now)
+        {
             switch (skill.Shape)
             {
                 case SkillShape.SingleTarget:
                 {
                     var target = CombatantRegistry.FindNearestEnemy(_self, skill.Range);
                     if (target == null) return CastResult.NoTarget;
-                    _cooldowns[slot].TryTrigger(now);
-                    float mult = skill.DamageMultiplier * (skill.Combo == ComboRole.Finisher ? Combo.ConsumeFinisher(now) : 1f);
+                    float mult = ComboMultiplier(skill, now);
                     _self.Facing = CombatService.FlatDirection(transform.position, target.transform.position);
                     _self.NotifyAttacked();
+                    CombatService.ApplyStatus(skill, target, _self); // mark before the hit so it benefits
                     CombatService.Hit(_self, target, mult);
                     GroundEffect.Spawn(target.transform.position, 1.6f + (mult - skill.DamageMultiplier), skill.EffectColor, 0.45f);
                     RegisterCombo(skill, 1, now);
@@ -106,20 +166,87 @@ namespace ProjectJ.Gameplay
                 }
                 case SkillShape.Circle:
                 {
-                    _cooldowns[slot].TryTrigger(now);
                     _self.NotifyAttacked();
-                    CombatantRegistry.FindEnemiesInRadius(_self, transform.position, skill.Radius, _hits);
-                    float mult = ComboMultiplier(skill, now);
-                    foreach (var h in _hits) CombatService.Hit(_self, h, mult);
+                    int hits = HitArea(transform.position, skill.Radius, ComboMultiplier(skill, now), skill);
                     GroundEffect.Spawn(transform.position, skill.Radius * 2f, skill.EffectColor);
-                    RegisterCombo(skill, _hits.Count, now);
+                    RegisterCombo(skill, hits, now);
                     return CastResult.Success;
                 }
                 case SkillShape.Dash:
-                {
-                    _cooldowns[slot].TryTrigger(now);
                     _self.NotifyAttacked();
                     StartCoroutine(DashRoutine(skill, now));
+                    return CastResult.Success;
+                case SkillShape.GroundCircle:
+                {
+                    Vector3 point = AimPoint(skill.Range, skill.Range);
+                    _self.NotifyAttacked();
+                    HitArea(point, skill.Radius, skill.DamageMultiplier, skill);
+                    GroundEffect.Spawn(point, skill.Radius * 2f, skill.EffectColor, 0.45f);
+                    if (skill.PlacesStar) _stars.Place(point, skill.Duration);
+                    return CastResult.Success;
+                }
+                case SkillShape.Line:
+                {
+                    Vector3 dir = FacingOrForward();
+                    Vector3 start = transform.position;
+                    Vector3 end = start + dir * skill.Range;
+                    _self.NotifyAttacked();
+                    CollectAlongSegment(start, end, skill.Radius);
+                    foreach (var h in _hits)
+                    {
+                        CombatService.Hit(_self, h, skill.DamageMultiplier);
+                        CombatService.ApplyStatus(skill, h, _self);
+                    }
+                    GroundEffect.SpawnLine(start, end, skill.Radius * 2f, skill.EffectColor, 0.35f);
+                    return CastResult.Success;
+                }
+                case SkillShape.ShieldSelf:
+                {
+                    float gauge = Guard.Consume();
+                    float amount = _self.Stats.MaxHealth * (skill.DamageMultiplier + skill.BonusMultiplier * gauge);
+                    _self.Shield.Add(amount, now, Mathf.Max(0.5f, skill.Duration));
+                    GroundEffect.Spawn(transform.position, 2.4f, skill.EffectColor, 0.6f);
+                    DamageNumberSpawner.ShowText(transform.position, $"보호막 {Mathf.RoundToInt(amount)}", skill.EffectColor, 0.9f, 0.9f);
+                    return CastResult.Success;
+                }
+                case SkillShape.GuardRelease:
+                {
+                    float gauge = Guard.Consume();
+                    float mult = skill.DamageMultiplier * (1f + skill.BonusMultiplier * gauge);
+                    _self.NotifyAttacked();
+                    HitArea(transform.position, skill.Radius, mult, skill);
+                    GroundEffect.Spawn(transform.position, skill.Radius * 2f, skill.EffectColor, 0.5f);
+                    if (gauge > 0.5f) GroundEffect.Spawn(transform.position, skill.Radius * 2.6f, Color.white, 0.4f);
+                    return CastResult.Success;
+                }
+                case SkillShape.Constellation:
+                    return CastConstellation(skill);
+                case SkillShape.Trap:
+                {
+                    var aimTarget = CombatantRegistry.FindNearestEnemy(_self, skill.Range);
+                    Vector3 point = aimTarget != null ? aimTarget.transform.position : transform.position + FacingOrForward() * 1.5f;
+                    if (ActiveTraps >= MaxTraps)
+                    {
+                        _traps[0].Despawn();
+                        _traps.RemoveAt(0);
+                    }
+                    _traps.Add(TrapZone.Place(_self, skill, point));
+                    return CastResult.Success;
+                }
+                case SkillShape.HealingWell:
+                    _wells.Add(HealingWellZone.Place(_self, skill, transform.position));
+                    return CastResult.Success;
+                case SkillShape.Blessing:
+                {
+                    float rSq = skill.Radius * skill.Radius;
+                    foreach (var c in CombatantRegistry.Combatants)
+                    {
+                        if (c.IsDead || !_self.IsAllyOf(c)) continue;
+                        if (CombatantRegistry.FlatSqrDistance(transform.position, c.transform.position) > rSq) continue;
+                        CombatService.Heal(_self, c, skill.DamageMultiplier);
+                        CombatService.ApplyStatus(skill, c, _self);
+                    }
+                    GroundEffect.Spawn(transform.position, skill.Radius * 2f, skill.EffectColor, 0.7f);
                     return CastResult.Success;
                 }
                 default:
@@ -127,11 +254,51 @@ namespace ProjectJ.Gameplay
             }
         }
 
+        private CastResult CastConstellation(SkillData skill)
+        {
+            _stars.GetPositions(_points);
+            int n = _points.Count;
+            if (n < 2) return CastResult.NoTarget;
+
+            int segments = n >= 3 ? n : 1;
+            var xs = new float[n];
+            var zs = new float[n];
+            for (int i = 0; i < n; i++)
+            {
+                xs[i] = _points[i].x;
+                zs[i] = _points[i].z;
+            }
+
+            _self.NotifyAttacked();
+            _hits.Clear();
+            foreach (var c in CombatantRegistry.Combatants)
+            {
+                if (c.IsDead || !_self.IsEnemyOf(c)) continue;
+                var p = c.transform.position;
+                bool onLine = false;
+                for (int i = 0; i < segments && !onLine; i++)
+                {
+                    var a = _points[i];
+                    var b = _points[(i + 1) % n];
+                    onLine = Geometry2D.DistancePointToSegment(p.x, p.z, a.x, a.z, b.x, b.z) <= skill.Radius;
+                }
+                bool inside = Geometry2D.PointInPolygon(p.x, p.z, xs, zs, n);
+                float mult = (onLine ? skill.DamageMultiplier : 0f) + (inside ? skill.BonusMultiplier : 0f);
+                if (mult > 0f) CombatService.Hit(_self, c, mult);
+            }
+
+            for (int i = 0; i < segments; i++)
+                GroundEffect.SpawnLine(_points[i], _points[(i + 1) % n], skill.Radius * 2f, skill.EffectColor, 0.5f);
+            foreach (var p in _points) GroundEffect.Spawn(p, 1.6f, Color.white, 0.4f);
+            _stars.Clear();
+            return CastResult.Success;
+        }
+
         private IEnumerator DashRoutine(SkillData skill, float castTime)
         {
             _player.LockFor(DashDuration + 0.05f);
             Vector3 start = transform.position;
-            Vector3 dir = _self.Facing.sqrMagnitude > 1e-4f ? _self.Facing.normalized : Vector3.forward;
+            Vector3 dir = FacingOrForward();
             float speed = skill.Range / DashDuration;
             _self.IsMoving = true;
 
@@ -143,17 +310,58 @@ namespace ProjectJ.Gameplay
             _self.IsMoving = false;
 
             Vector3 end = transform.position;
+            CollectAlongSegment(start, end, skill.Radius);
+            float mult = ComboMultiplier(skill, castTime);
+            foreach (var h in _hits)
+            {
+                CombatService.Hit(_self, h, mult);
+                CombatService.ApplyStatus(skill, h, _self);
+            }
+            GroundEffect.SpawnLine(start, end, skill.Radius * 2f, skill.EffectColor);
+            RegisterCombo(skill, _hits.Count, castTime);
+        }
+
+        // ---------- helpers ----------
+
+        private Combatant AimTarget(float range) =>
+            _player.CurrentTarget != null && !_player.CurrentTarget.IsDead
+                ? _player.CurrentTarget
+                : CombatantRegistry.FindNearestEnemy(_self, range);
+
+        /// <summary>The aimed enemy's position if within range, otherwise <paramref name="fallbackDistance"/> ahead.</summary>
+        private Vector3 AimPoint(float range, float fallbackDistance)
+        {
+            var target = CombatantRegistry.FindNearestEnemy(_self, range);
+            return target != null ? target.transform.position : transform.position + FacingOrForward() * fallbackDistance;
+        }
+
+        private Vector3 FacingOrForward()
+        {
+            var f = _self.Facing;
+            f.y = 0f;
+            return f.sqrMagnitude > 1e-4f ? f.normalized : Vector3.forward;
+        }
+
+        private int HitArea(Vector3 center, float radius, float mult, SkillData skill)
+        {
+            CombatantRegistry.FindEnemiesInRadius(_self, center, radius, _hits);
+            foreach (var h in _hits)
+            {
+                CombatService.Hit(_self, h, mult);
+                CombatService.ApplyStatus(skill, h, _self);
+            }
+            return _hits.Count;
+        }
+
+        private void CollectAlongSegment(Vector3 start, Vector3 end, float halfWidth)
+        {
             _hits.Clear();
             foreach (var c in CombatantRegistry.Combatants)
             {
                 if (c.IsDead || !_self.IsEnemyOf(c)) continue;
                 var p = c.transform.position;
-                if (Geometry2D.DistancePointToSegment(p.x, p.z, start.x, start.z, end.x, end.z) <= skill.Radius) _hits.Add(c);
+                if (Geometry2D.DistancePointToSegment(p.x, p.z, start.x, start.z, end.x, end.z) <= halfWidth) _hits.Add(c);
             }
-            float mult = ComboMultiplier(skill, castTime);
-            foreach (var h in _hits) CombatService.Hit(_self, h, mult);
-            GroundEffect.SpawnLine(start, end, skill.Radius * 2f, skill.EffectColor);
-            RegisterCombo(skill, _hits.Count, castTime);
         }
 
         private float ComboMultiplier(SkillData skill, float now) =>

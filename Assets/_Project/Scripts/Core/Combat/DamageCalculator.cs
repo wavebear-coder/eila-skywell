@@ -6,11 +6,14 @@ namespace ProjectJ.Core.Combat
     {
         public readonly int Amount;
         public readonly bool IsCritical;
+        /// <summary>Portion soaked up by a shield (not included in <see cref="Amount"/>).</summary>
+        public readonly int Absorbed;
 
-        public DamageResult(int amount, bool isCritical)
+        public DamageResult(int amount, bool isCritical, int absorbed = 0)
         {
             Amount = amount;
             IsCritical = isCritical;
+            Absorbed = absorbed;
         }
     }
 

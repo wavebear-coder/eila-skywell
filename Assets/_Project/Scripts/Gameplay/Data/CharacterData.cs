@@ -10,7 +10,10 @@ namespace ProjectJ.Gameplay
         public string DisplayName = "Character";
         public CombatStats Stats = CombatStats.Default;
 
-        [Header("Monster AI (ignored for players)")]
+        [Header("Monster (ignored for players)")]
+        [Min(1)] public int Level = 1;
+        [Tooltip("EXP granted to the killer before level-gap scaling.")]
+        [Min(0)] public int ExpReward = 15;
         public float AggroRange = 6f;
         public float LeashRange = 12f;
 

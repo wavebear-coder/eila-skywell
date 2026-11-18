@@ -15,5 +15,19 @@ namespace ProjectJ.Core.Spatial
             float cx = ax + abx * t - px, cz = az + abz * t - pz;
             return (float)Math.Sqrt(cx * cx + cz * cz);
         }
+
+        /// <summary>Even-odd point-in-polygon test on the XZ plane. Vertices as parallel x/z arrays.</summary>
+        public static bool PointInPolygon(float px, float pz, float[] xs, float[] zs, int count)
+        {
+            if (xs == null || zs == null || count < 3) return false;
+            bool inside = false;
+            for (int i = 0, j = count - 1; i < count; j = i++)
+            {
+                if ((zs[i] > pz) != (zs[j] > pz) &&
+                    px < (xs[j] - xs[i]) * (pz - zs[i]) / (zs[j] - zs[i]) + xs[i])
+                    inside = !inside;
+            }
+            return inside;
+        }
     }
 }

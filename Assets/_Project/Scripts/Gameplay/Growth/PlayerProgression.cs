@@ -1,0 +1,94 @@
+using System;
+using ProjectJ.Core.Growth;
+using UnityEngine;
+
+namespace ProjectJ.Gameplay
+{
+    /// <summary>
+    /// Bridges Core growth rules to the player: EXP from kills, level-ups, stat points, derived combat stats.
+    /// The <see cref="CharacterProgress"/> object is owned by the bootstrap so it survives class switches/respawns.
+    /// </summary>
+    [RequireComponent(typeof(Combatant))]
+    public sealed class PlayerProgression : MonoBehaviour
+    {
+        /// <summary>(new level) — raised once per level gained.</summary>
+        public event Action<int> LevelUp;
+        /// <summary>Raised whenever level, EXP or stat points change.</summary>
+        public event Action Changed;
+
+        private Combatant _self;
+
+        public ClassData Class { get; private set; }
+        public CharacterProgress Progress { get; private set; } = new CharacterProgress();
+        public ClassGrowthProfile Profile { get; private set; }
+        public PrimaryStats Primary { get; private set; }
+        public int Level => Progress.Level;
+
+        private void Awake() => _self = GetComponent<Combatant>();
+
+        private void OnEnable() => Combatant.AnyDied += OnAnyDied;
+        private void OnDisable() => Combatant.AnyDied -= OnAnyDied;
+
+        public void Setup(ClassData classData, CharacterProgress progress)
+        {
+            if (_self == null) _self = GetComponent<Combatant>();
+            Class = classData;
+            Progress = progress ?? new CharacterProgress();
+            Profile = classData.ToProfile();
+            Recalculate();
+            _self.HealToFull();
+        }
+
+        public void GainExp(int amount)
+        {
+            int before = Progress.Level;
+            int gained = Progress.AddExp(amount);
+            if (gained > 0)
+            {
+                Recalculate();
+                _self.HealToFull();
+                for (int lv = before + 1; lv <= Progress.Level; lv++) LevelUp?.Invoke(lv);
+                LevelUpEffect();
+            }
+            Changed?.Invoke();
+        }
+
+        public bool TryAllocate(PrimaryStat stat)
+        {
+            if (!Progress.TryAllocate(stat)) return false;
+            Recalculate();
+            Changed?.Invoke();
+            return true;
+        }
+
+        public void ResetAllocation()
+        {
+            Progress.ResetAllocation();
+            Recalculate();
+            Changed?.Invoke();
+        }
+
+        public bool IsUnlocked(SkillData skill) => skill != null && Progress.Level >= skill.UnlockLevel;
+
+        private void Recalculate()
+        {
+            Primary = StatFormula.PrimaryAt(Profile, Progress.Level, Progress.Allocated);
+            _self.SetStats(StatFormula.Derive(Profile, Progress.Level, Primary));
+            _self.HealPower = StatFormula.HealPower(Primary);
+        }
+
+        private void OnAnyDied(Combatant victim, Combatant killer)
+        {
+            if (killer != _self || victim == null || victim.Data == null) return;
+            GainExp(ExpReward.Scale(victim.Data.ExpReward, victim.Data.Level, Progress.Level));
+        }
+
+        private void LevelUpEffect()
+        {
+            var gold = new Color(1f, 0.85f, 0.35f);
+            GroundEffect.Spawn(transform.position, 3.2f, gold, 0.9f);
+            GroundEffect.Spawn(transform.position, 1.6f, gold, 0.6f, PlaceholderSprites.SoftCircle);
+            DamageNumberSpawner.ShowText(transform.position + Vector3.up * 0.6f, "LEVEL UP!", gold, 1.4f);
+        }
+    }
+}

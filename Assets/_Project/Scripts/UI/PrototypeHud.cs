@@ -1,47 +1,74 @@
+using System.Text;
 using ProjectJ.Gameplay;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem.OnScreen;
 using UnityEngine.InputSystem.UI;
 using UnityEngine.UI;
+using static ProjectJ.UI.HudKit;
 
 namespace ProjectJ.UI
 {
     /// <summary>
-    /// Phase 1 mobile HUD built from code: virtual joystick (left), basic-attack button + 3 skill buttons with
-    /// cooldown sweep (right), auto-combat toggle, combo pips, player HP bar. Placeholder visuals; replaced by designed UI later.
+    /// Prototype mobile HUD built from code: virtual joystick (left), basic-attack button + 3 skill buttons with
+    /// cooldown sweep and level locks (right), auto-combat toggle, class mechanic readout, HP/shield/EXP bars,
+    /// stat and class panels. Rebinds when the player changes class. Placeholder visuals.
     /// </summary>
     public sealed class PrototypeHud : MonoBehaviour
     {
         private static readonly Vector2 ReferenceResolution = new Vector2(1920f, 1080f);
+
+        // Right-bottom cluster layout (anchor = bottom-right corner, reference 1920x1080):
+        // basic attack in the corner, skills arced around it, toggle + mechanic label above.
+        private static readonly Vector2 AttackPos = new Vector2(-170f, 170f);
+        private const float AttackSize = 220f;
+        private static readonly Vector2[] SkillPositions = { new Vector2(-430f, 130f), new Vector2(-400f, 330f), new Vector2(-200f, 400f) };
+        private static readonly float[] SkillSizes = { 160f, 160f, 180f };
+        private static readonly Vector2 AutoTogglePos = new Vector2(-200f, 550f);
+        private static readonly Vector2 MechanicPos = new Vector2(-440f, 450f);
+        private static readonly Color AttackIdleColor = new Color(0.55f, 0.45f, 0.38f, 0.85f);
+        private static readonly Color AttackPressedColor = new Color(0.95f, 0.75f, 0.45f, 0.95f);
 
         private sealed class SkillButtonView
         {
             public Image Cooldown;
             public Text Timer;
             public Image Flash;
+            public Image Lock;
+            public Text LockText;
+            public Text Label;
             public float FlashUntil;
         }
 
-        private Font _font;
-        private RectTransform _canvas;
+        private RectTransform _canvas, _skillRoot;
         private SkillButtonView[] _buttons = new SkillButtonView[0];
-        private Image _hpFill;
-        private Text _hpText, _comboText, _autoText;
-        private Image _autoBg, _attackBg;
+        private Image _hpFill, _shieldFill, _expFill, _autoBg, _attackBg;
+        private Text _nameText, _hpText, _expText, _mechanicText, _autoText, _statButtonText;
+        private StatPanel _statPanel;
+        private ClassPanel _classPanel;
+
         private PlayerController _controller;
         private SkillCaster _caster;
         private Combatant _player;
+        private PlayerProgression _progression;
 
         private void Awake()
         {
-            _font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             EnsureEventSystem();
             BuildCanvas();
             BuildJoystick();
-            BuildPlayerHealth();
+            BuildPlayerFrame();
+            BuildMenuButtons();
+            _skillRoot = NewRect("Skills", _canvas);
+            Stretch(_skillRoot);
             BuildAutoCombatToggle();
             BuildAttackButton();
+            _mechanicText = NewText("Mechanic", _canvas, 36, TextAnchor.MiddleCenter);
+            Anchor(_mechanicText.rectTransform, new Vector2(1f, 0f), MechanicPos, new Vector2(320f, 60f));
+            AddOutline(_mechanicText);
+            _mechanicText.supportRichText = true;
+            _statPanel = new StatPanel(_canvas);
+            _classPanel = new ClassPanel(_canvas);
         }
 
         private void OnEnable()
@@ -57,6 +84,45 @@ namespace ProjectJ.UI
             GameSettings.AutoCombatChanged -= RefreshAutoCombatToggle;
         }
 
+        private void Start()
+        {
+            if (PrototypeBootstrap.Player != null && _controller != PrototypeBootstrap.Player) Bind(PrototypeBootstrap.Player);
+        }
+
+        private void OnDestroy() => Unbind();
+
+        private void Bind(PlayerController player)
+        {
+            Unbind();
+            _controller = player;
+            _player = player.Self;
+            _caster = player.GetComponent<SkillCaster>();
+            _progression = player.GetComponent<PlayerProgression>();
+            _caster.CastAttempted += OnCastAttempted;
+            _statPanel.Bind(_progression);
+            _statPanel.Refresh();
+            if (_classPanel.IsOpen) _classPanel.SetOpen(true); // rebuild cards for the new current class
+            if (_progression != null) _progression.Changed += _statPanel.Refresh;
+            BuildSkillButtons();
+        }
+
+        private void Unbind()
+        {
+            if (_caster != null) _caster.CastAttempted -= OnCastAttempted;
+            if (_progression != null) _progression.Changed -= _statPanel.Refresh;
+            _caster = null;
+            _progression = null;
+            _player = null;
+            _controller = null;
+        }
+
+        private void OnCastAttempted(int slot, CastResult result)
+        {
+            if (slot < 0 || slot >= _buttons.Length) return;
+            if (result == CastResult.NoTarget || result == CastResult.OnCooldown || result == CastResult.Locked)
+                _buttons[slot].FlashUntil = Time.time + 0.2f;
+        }
+
         private void RefreshAutoCombatToggle(bool on)
         {
             if (_autoBg == null) return;
@@ -65,100 +131,78 @@ namespace ProjectJ.UI
             _autoText.color = on ? Color.white : new Color(1f, 1f, 1f, 0.55f);
         }
 
-        private void Start()
-        {
-            if (PrototypeBootstrap.Player != null) Bind(PrototypeBootstrap.Player);
-        }
-
-        private void Bind(PlayerController player)
-        {
-            if (_caster != null) return;
-            _controller = player;
-            _player = player.Self;
-            _caster = player.GetComponent<SkillCaster>();
-            BuildSkillButtons();
-            _caster.CastAttempted += OnCastAttempted;
-        }
-
-        private void OnDestroy()
-        {
-            if (_caster != null) _caster.CastAttempted -= OnCastAttempted;
-        }
-
-        private void OnCastAttempted(int slot, CastResult result)
-        {
-            if (slot < 0 || slot >= _buttons.Length) return;
-            if (result == CastResult.NoTarget || result == CastResult.OnCooldown) _buttons[slot].FlashUntil = Time.time + 0.2f;
-        }
-
         private void Update()
         {
             if (_player == null) return;
 
             _attackBg.color = _controller.IsAttackHeld ? AttackPressedColor : AttackIdleColor;
 
-            float hp = _player.HealthFraction;
-            _hpFill.fillAmount = hp;
-            _hpText.text = _player.IsDead ? "쓰러짐 — 곧 부활" : $"{Mathf.CeilToInt(_player.Health)} / {Mathf.CeilToInt(_player.Stats.MaxHealth)}";
+            float max = Mathf.Max(1f, _player.Stats.MaxHealth);
+            _hpFill.fillAmount = _player.HealthFraction;
+            _shieldFill.fillAmount = Mathf.Clamp01(_player.ShieldAmount / max);
+            int shield = Mathf.RoundToInt(_player.ShieldAmount);
+            _hpText.text = _player.IsDead
+                ? "쓰러짐 — 곧 부활"
+                : $"{Mathf.CeilToInt(_player.Health)} / {Mathf.CeilToInt(max)}{(shield > 0 ? $"  (+{shield})" : "")}";
+
+            if (_progression != null)
+            {
+                var progress = _progression.Progress;
+                _nameText.text = $"Lv.{progress.Level} {_progression.Class.DisplayName}";
+                _expFill.fillAmount = progress.ExpFraction;
+                _expText.text = progress.IsMaxLevel ? "MAX" : $"EXP {progress.ExpFraction * 100f:0.0}%";
+                _statButtonText.text = progress.FreePoints > 0 ? $"스탯 <color=#FFD25A>+{progress.FreePoints}</color>" : "스탯";
+            }
 
             for (int i = 0; i < _buttons.Length; i++)
             {
                 var b = _buttons[i];
-                float frac = _caster.CooldownFraction(i);
-                b.Cooldown.fillAmount = frac;
-                float remaining = _caster.CooldownRemaining(i);
+                bool unlocked = _caster.IsUnlocked(i);
+                b.Lock.enabled = b.LockText.enabled = !unlocked;
+                b.Label.enabled = unlocked; // locked: show only the unlock level
+                float remaining = unlocked ? _caster.CooldownRemaining(i) : 0f;
+                b.Cooldown.fillAmount = unlocked ? _caster.CooldownFraction(i) : 0f;
                 b.Timer.text = remaining > 0.05f ? remaining.ToString(remaining < 1f ? "0.0" : "0") : "";
                 b.Flash.enabled = Time.time < b.FlashUntil;
             }
 
-            int stage = _caster.ComboStage;
-            int max = _caster.Combo.MaxStage;
-            var sb = new System.Text.StringBuilder("콤보 ");
-            for (int i = 0; i < max; i++) sb.Append(i < stage ? '●' : '○');
-            _comboText.text = sb.ToString();
-            _comboText.color = stage >= max ? new Color(1f, 0.55f, 0.7f) : Color.white;
+            _mechanicText.text = MechanicReadout();
+        }
+
+        private string MechanicReadout()
+        {
+            switch (_caster.Mechanic)
+            {
+                case ClassMechanic.Combo:
+                {
+                    int stage = _caster.ComboStage, max = _caster.Combo.MaxStage;
+                    var sb = new StringBuilder(stage >= max ? "<color=#FF8CB4>콤보 " : "콤보 ");
+                    for (int i = 0; i < max; i++) sb.Append(i < stage ? '●' : '○');
+                    if (stage >= max) sb.Append("</color>");
+                    return sb.ToString();
+                }
+                case ClassMechanic.Guard:
+                {
+                    float v = _caster.Guard.Value;
+                    int filled = Mathf.FloorToInt(v * 5f + 1e-4f);
+                    string bar = new string('■', filled) + new string('□', 5 - filled);
+                    return _caster.Guard.IsFull ? $"<color=#FFD25A>수호 {bar}</color>" : $"수호 {bar}";
+                }
+                case ClassMechanic.Stars:
+                {
+                    int n = _caster.Stars.Count;
+                    return $"별 {new string('★', n)}{new string('☆', StarField.MaxStars - n)}";
+                }
+                case ClassMechanic.Traps:
+                    return $"덫 {_caster.ActiveTraps}/{SkillCaster.MaxTraps}";
+                case ClassMechanic.Wells:
+                    return _caster.ActiveWells > 0 ? "<color=#7CFFB2>샘 활성</color>" : "";
+                default:
+                    return "";
+            }
         }
 
         // ---------- construction ----------
-
-        // Right-bottom cluster layout (anchor = bottom-right corner, reference 1920x1080):
-        // basic attack in the corner, skills arced around it, toggle + combo label above.
-        private static readonly Vector2 AttackPos = new Vector2(-170f, 170f);
-        private const float AttackSize = 220f;
-        private static readonly Vector2[] SkillPositions = { new Vector2(-430f, 130f), new Vector2(-400f, 330f), new Vector2(-200f, 400f) };
-        private static readonly float[] SkillSizes = { 160f, 160f, 180f };
-        private static readonly Vector2 AutoTogglePos = new Vector2(-200f, 550f);
-        private static readonly Vector2 ComboPos = new Vector2(-440f, 450f);
-        private static readonly Color AttackIdleColor = new Color(0.55f, 0.45f, 0.38f, 0.85f);
-        private static readonly Color AttackPressedColor = new Color(0.95f, 0.75f, 0.45f, 0.95f);
-
-        private void BuildAttackButton()
-        {
-            // OnScreenButton presses <Gamepad>/buttonSouth, which PlayerController's Attack action reads.
-            // Like the joystick, it needs its control path before OnEnable, so build it inactive.
-            var go = new GameObject("AttackButton", typeof(RectTransform));
-            go.SetActive(false);
-            var rt = (RectTransform)go.transform;
-            rt.SetParent(_canvas, false);
-            Anchor(rt, new Vector2(1f, 0f), AttackPos, new Vector2(AttackSize, AttackSize));
-            _attackBg = go.AddComponent<Image>();
-            _attackBg.sprite = PlaceholderSprites.SoftCircle;
-            _attackBg.color = AttackIdleColor;
-            var button = go.AddComponent<OnScreenButton>();
-            button.controlPath = "<Gamepad>/buttonSouth";
-
-            var label = NewText("Label", rt, 40, TextAnchor.MiddleCenter);
-            Stretch(label.rectTransform);
-            label.text = "공격";
-            AddOutline(label);
-
-            var key = NewText("Key", rt, 22, TextAnchor.LowerCenter);
-            Stretch(key.rectTransform);
-            key.rectTransform.anchoredPosition = new Vector2(0f, -36f);
-            key.text = "Space";
-            key.color = new Color(1f, 1f, 1f, 0.6f);
-            go.SetActive(true);
-        }
 
         private static void EnsureEventSystem()
         {
@@ -212,60 +256,110 @@ namespace ProjectJ.UI
             handleGo.SetActive(true);
         }
 
-        private void BuildPlayerHealth()
+        private void BuildPlayerFrame()
         {
+            // HP bar (with shield overlay)
             var frame = NewRect("PlayerHP", _canvas);
             Anchor(frame, new Vector2(0f, 1f), new Vector2(40f + 260f, -60f), new Vector2(520f, 44f));
             var bg = frame.gameObject.AddComponent<Image>();
             bg.sprite = PlaceholderSprites.White;
             bg.color = new Color(0f, 0f, 0f, 0.6f);
 
-            var fill = NewRect("Fill", frame);
-            Stretch(fill, 4f);
-            _hpFill = fill.gameObject.AddComponent<Image>();
-            _hpFill.sprite = PlaceholderSprites.White;
-            _hpFill.type = Image.Type.Filled;
-            _hpFill.fillMethod = Image.FillMethod.Horizontal;
-            _hpFill.color = new Color(0.35f, 0.85f, 0.4f);
+            _hpFill = FillBar("Fill", frame, new Color(0.35f, 0.85f, 0.4f), 4f);
+            _shieldFill = FillBar("Shield", frame, new Color(0.55f, 0.8f, 1f, 0.55f), 4f);
 
             _hpText = NewText("Text", frame, 26, TextAnchor.MiddleCenter);
             Stretch(_hpText.rectTransform);
 
-            var name = NewText("Name", frame, 26, TextAnchor.LowerLeft);
-            name.rectTransform.anchorMin = new Vector2(0f, 1f);
-            name.rectTransform.anchorMax = new Vector2(1f, 1f);
-            name.rectTransform.pivot = new Vector2(0f, 0f);
-            name.rectTransform.anchoredPosition = new Vector2(4f, 4f);
-            name.rectTransform.sizeDelta = new Vector2(0f, 36f);
-            name.text = "Lv.1 칼날무희";
+            _nameText = NewText("Name", frame, 26, TextAnchor.LowerLeft);
+            _nameText.rectTransform.anchorMin = new Vector2(0f, 1f);
+            _nameText.rectTransform.anchorMax = new Vector2(1f, 1f);
+            _nameText.rectTransform.pivot = new Vector2(0f, 0f);
+            _nameText.rectTransform.anchoredPosition = new Vector2(4f, 4f);
+            _nameText.rectTransform.sizeDelta = new Vector2(0f, 36f);
+
+            // EXP bar
+            var exp = NewRect("PlayerEXP", _canvas);
+            Anchor(exp, new Vector2(0f, 1f), new Vector2(40f + 260f, -96f), new Vector2(520f, 18f));
+            var expBg = exp.gameObject.AddComponent<Image>();
+            expBg.sprite = PlaceholderSprites.White;
+            expBg.color = new Color(0f, 0f, 0f, 0.6f);
+            _expFill = FillBar("Fill", exp, new Color(0.95f, 0.8f, 0.3f), 2f);
+            _expText = NewText("Text", exp, 16, TextAnchor.MiddleCenter);
+            Stretch(_expText.rectTransform);
+        }
+
+        private static Image FillBar(string name, RectTransform parent, Color color, float inset)
+        {
+            var img = NewImage(name, parent, color);
+            Stretch(img.rectTransform, inset);
+            img.type = Image.Type.Filled;
+            img.fillMethod = Image.FillMethod.Horizontal;
+            img.raycastTarget = false;
+            return img;
+        }
+
+        private void BuildMenuButtons()
+        {
+            var stat = NewButton(_canvas, "StatButton", "스탯", 28, new Color(0.15f, 0.17f, 0.22f, 0.85f),
+                () => _statPanel.SetOpen(!_statPanel.IsOpen));
+            Anchor(stat.background.rectTransform, new Vector2(0f, 1f), new Vector2(40f + 75f, -150f), new Vector2(150f, 58f));
+            stat.label.supportRichText = true;
+            _statButtonText = stat.label;
+
+            var cls = NewButton(_canvas, "ClassButton", "직업", 28, new Color(0.15f, 0.17f, 0.22f, 0.85f),
+                () => _classPanel.SetOpen(!_classPanel.IsOpen));
+            Anchor(cls.background.rectTransform, new Vector2(0f, 1f), new Vector2(40f + 75f + 165f, -150f), new Vector2(150f, 58f));
+        }
+
+        private void BuildAttackButton()
+        {
+            // OnScreenButton presses <Gamepad>/buttonSouth, which PlayerController's Attack action reads.
+            // Like the joystick, it needs its control path before OnEnable, so build it inactive.
+            var go = new GameObject("AttackButton", typeof(RectTransform));
+            go.SetActive(false);
+            var rt = (RectTransform)go.transform;
+            rt.SetParent(_canvas, false);
+            Anchor(rt, new Vector2(1f, 0f), AttackPos, new Vector2(AttackSize, AttackSize));
+            _attackBg = go.AddComponent<Image>();
+            _attackBg.sprite = PlaceholderSprites.SoftCircle;
+            _attackBg.color = AttackIdleColor;
+            var button = go.AddComponent<OnScreenButton>();
+            button.controlPath = "<Gamepad>/buttonSouth";
+
+            var label = NewText("Label", rt, 40, TextAnchor.MiddleCenter);
+            Stretch(label.rectTransform);
+            label.text = "공격";
+            AddOutline(label);
+
+            var key = NewText("Key", rt, 22, TextAnchor.LowerCenter);
+            Stretch(key.rectTransform);
+            key.rectTransform.anchoredPosition = new Vector2(0f, -36f);
+            key.text = "Space";
+            key.color = new Color(1f, 1f, 1f, 0.6f);
+            go.SetActive(true);
         }
 
         private void BuildAutoCombatToggle()
         {
-            // Above the skill cluster (see layout constants).
-            var rt = NewRect("AutoCombatToggle", _canvas);
-            Anchor(rt, new Vector2(1f, 0f), AutoTogglePos, new Vector2(170f, 64f));
-            _autoBg = rt.gameObject.AddComponent<Image>();
-            _autoBg.sprite = PlaceholderSprites.White;
-            var button = rt.gameObject.AddComponent<Button>();
-            button.targetGraphic = _autoBg;
-            button.onClick.AddListener(() => GameSettings.AutoCombat = !GameSettings.AutoCombat);
-
-            _autoText = NewText("Label", rt, 30, TextAnchor.MiddleCenter);
-            Stretch(_autoText.rectTransform);
-            AddOutline(_autoText);
+            var b = NewButton(_canvas, "AutoCombatToggle", "", 30, Color.white, () => GameSettings.AutoCombat = !GameSettings.AutoCombat);
+            Anchor(b.background.rectTransform, new Vector2(1f, 0f), AutoTogglePos, new Vector2(170f, 64f));
+            _autoBg = b.background;
+            _autoText = b.label;
             RefreshAutoCombatToggle(GameSettings.AutoCombat);
         }
 
         private void BuildSkillButtons()
         {
+            for (int i = _skillRoot.childCount - 1; i >= 0; i--) Destroy(_skillRoot.GetChild(i).gameObject);
+
             var skills = _caster.Skills;
             _buttons = new SkillButtonView[skills.Count];
             for (int i = 0; i < skills.Count; i++)
             {
                 int slot = i;
                 var skill = skills[i];
-                var rt = NewRect($"Skill{i + 1}", _canvas);
+                var rt = NewRect($"Skill{i + 1}", _skillRoot);
                 Vector2 pos = i < SkillPositions.Length ? SkillPositions[i] : new Vector2(-200f - 180f * i, 150f);
                 float size = i < SkillSizes.Length ? SkillSizes[i] : 160f;
                 Anchor(rt, new Vector2(1f, 0f), pos, new Vector2(size, size));
@@ -277,16 +371,13 @@ namespace ProjectJ.UI
                 button.targetGraphic = bg;
                 button.onClick.AddListener(() => _caster.TryCast(slot));
 
-                var label = NewText("Label", rt, size > 170f ? 32 : 28, TextAnchor.MiddleCenter);
+                var label = NewText("Label", rt, size > 170f ? 30 : 26, TextAnchor.MiddleCenter);
                 Stretch(label.rectTransform);
                 label.text = skill.DisplayName;
                 AddOutline(label);
 
-                var cd = NewRect("Cooldown", rt);
-                Stretch(cd);
-                var cdImg = cd.gameObject.AddComponent<Image>();
-                cdImg.sprite = PlaceholderSprites.SoftCircle;
-                cdImg.color = new Color(0f, 0f, 0f, 0.65f);
+                var cdImg = NewImage("Cooldown", rt, new Color(0f, 0f, 0f, 0.65f), PlaceholderSprites.SoftCircle);
+                Stretch(cdImg.rectTransform);
                 cdImg.type = Image.Type.Filled;
                 cdImg.fillMethod = Image.FillMethod.Radial360;
                 cdImg.fillOrigin = (int)Image.Origin360.Top;
@@ -297,11 +388,17 @@ namespace ProjectJ.UI
                 Stretch(timer.rectTransform);
                 AddOutline(timer);
 
-                var flash = NewRect("Flash", rt);
-                Stretch(flash);
-                var flashImg = flash.gameObject.AddComponent<Image>();
-                flashImg.sprite = PlaceholderSprites.SoftCircle;
-                flashImg.color = new Color(1f, 0.2f, 0.2f, 0.35f);
+                var lockImg = NewImage("Lock", rt, new Color(0f, 0f, 0f, 0.7f), PlaceholderSprites.SoftCircle);
+                Stretch(lockImg.rectTransform);
+                lockImg.raycastTarget = false;
+                var lockText = NewText("LockText", rt, 30, TextAnchor.MiddleCenter);
+                Stretch(lockText.rectTransform);
+                lockText.text = $"Lv.{skill.UnlockLevel}";
+                lockText.color = new Color(1f, 0.85f, 0.4f);
+                AddOutline(lockText);
+
+                var flashImg = NewImage("Flash", rt, new Color(1f, 0.2f, 0.2f, 0.35f), PlaceholderSprites.SoftCircle);
+                Stretch(flashImg.rectTransform);
                 flashImg.raycastTarget = false;
                 flashImg.enabled = false;
 
@@ -311,59 +408,11 @@ namespace ProjectJ.UI
                 key.text = (i + 1).ToString();
                 key.color = new Color(1f, 1f, 1f, 0.6f);
 
-                _buttons[i] = new SkillButtonView { Cooldown = cdImg, Timer = timer, Flash = flashImg };
+                _buttons[i] = new SkillButtonView
+                {
+                    Cooldown = cdImg, Timer = timer, Flash = flashImg, Lock = lockImg, LockText = lockText, Label = label,
+                };
             }
-
-            _comboText = NewText("Combo", _canvas, 40, TextAnchor.MiddleCenter);
-            Anchor(_comboText.rectTransform, new Vector2(1f, 0f), ComboPos, new Vector2(280f, 60f));
-            AddOutline(_comboText);
-        }
-
-        // ---------- helpers ----------
-
-        private static RectTransform NewRect(string name, Transform parent)
-        {
-            var go = new GameObject(name, typeof(RectTransform));
-            var rt = (RectTransform)go.transform;
-            rt.SetParent(parent, false);
-            return rt;
-        }
-
-        private static void Anchor(RectTransform rt, Vector2 anchor, Vector2 position, Vector2 size)
-        {
-            rt.anchorMin = rt.anchorMax = anchor;
-            rt.pivot = new Vector2(0.5f, 0.5f);
-            rt.anchoredPosition = position;
-            rt.sizeDelta = size;
-        }
-
-        private static void Stretch(RectTransform rt, float inset = 0f)
-        {
-            rt.anchorMin = Vector2.zero;
-            rt.anchorMax = Vector2.one;
-            rt.offsetMin = new Vector2(inset, inset);
-            rt.offsetMax = new Vector2(-inset, -inset);
-        }
-
-        private Text NewText(string name, Transform parent, int size, TextAnchor align)
-        {
-            var rt = NewRect(name, parent);
-            var t = rt.gameObject.AddComponent<Text>();
-            t.font = _font;
-            t.fontSize = size;
-            t.alignment = align;
-            t.color = Color.white;
-            t.raycastTarget = false;
-            t.horizontalOverflow = HorizontalWrapMode.Overflow;
-            t.verticalOverflow = VerticalWrapMode.Overflow;
-            return t;
-        }
-
-        private static void AddOutline(Text t)
-        {
-            var o = t.gameObject.AddComponent<Outline>();
-            o.effectColor = new Color(0f, 0f, 0f, 0.8f);
-            o.effectDistance = new Vector2(2f, -2f);
         }
     }
 }

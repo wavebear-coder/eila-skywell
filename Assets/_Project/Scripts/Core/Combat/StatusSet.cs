@@ -1,0 +1,60 @@
+using System;
+
+namespace ProjectJ.Core.Combat
+{
+    public enum StatusKind
+    {
+        None = 0,
+        /// <summary>Movement speed × (1 − magnitude).</summary>
+        Slow,
+        /// <summary>Cannot move; can still attack.</summary>
+        Root,
+        /// <summary>Cannot move or act.</summary>
+        Stun,
+        /// <summary>Attacks from <see cref="StatusSet.Source"/> get +magnitude crit chance.</summary>
+        Mark,
+        /// <summary>Attack × (1 + magnitude).</summary>
+        AttackUp,
+    }
+
+    /// <summary>
+    /// Timed status effects on one combatant (GDD §6). One instance per kind; re-applying refreshes to the
+    /// longer duration and the stronger magnitude. Time is injected for testability.
+    /// </summary>
+    public sealed class StatusSet
+    {
+        private const int KindCount = 6;
+        private readonly float[] _until = new float[KindCount];
+        private readonly float[] _magnitude = new float[KindCount];
+        private readonly object[] _source = new object[KindCount];
+
+        public void Apply(StatusKind kind, float now, float duration, float magnitude = 0f, object source = null)
+        {
+            if (kind == StatusKind.None || duration <= 0f) return;
+            int i = (int)kind;
+            bool active = now < _until[i];
+            _until[i] = Math.Max(active ? _until[i] : 0f, now + duration);
+            _magnitude[i] = active ? Math.Max(_magnitude[i], magnitude) : magnitude;
+            _source[i] = source ?? (active ? _source[i] : null);
+        }
+
+        public bool Has(StatusKind kind, float now) => kind != StatusKind.None && now < _until[(int)kind];
+
+        public float Magnitude(StatusKind kind, float now) => Has(kind, now) ? _magnitude[(int)kind] : 0f;
+
+        public object Source(StatusKind kind, float now) => Has(kind, now) ? _source[(int)kind] : null;
+
+        public float Remaining(StatusKind kind, float now) => Has(kind, now) ? _until[(int)kind] - now : 0f;
+
+        public bool CanMove(float now) => !Has(StatusKind.Root, now) && !Has(StatusKind.Stun, now);
+        public bool CanAct(float now) => !Has(StatusKind.Stun, now);
+        public float SpeedFactor(float now) => Math.Max(0f, 1f - Magnitude(StatusKind.Slow, now));
+
+        public void Clear()
+        {
+            Array.Clear(_until, 0, KindCount);
+            Array.Clear(_magnitude, 0, KindCount);
+            Array.Clear(_source, 0, KindCount);
+        }
+    }
+}

@@ -1,0 +1,42 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 455558fd5474e46e296d92fa8fddaa7a, type: 3}
+  m_Name: Astromancer
+  m_EditorClassIdentifier: ProjectJ.Gameplay::ProjectJ.Gameplay.ClassData
+  Id: 2
+  DisplayName: "\uBCC4\uC790\uB9AC\uC220\uC0AC"
+  Role: "\uC6D0\uAC70\uB9AC \uB9C8\uBC95 \uB51C\uB7EC"
+  Mechanic: 3
+  Body: {fileID: 11400000, guid: 26f4dbf650565408fb061b814889ed7f, type: 2}
+  BasePrimary:
+    Strength: 2
+    Agility: 4
+    Intelligence: 13
+    Vitality: 5
+    Spirit: 7
+    Luck: 4
+  GrowthPerLevel:
+    Strength: 0.1
+    Agility: 0.3
+    Intelligence: 1.5
+    Vitality: 0.6
+    Spirit: 0.6
+    Luck: 0.3
+  AttackPerStrength: 0
+  AttackPerAgility: 0.2
+  AttackPerIntelligence: 1.4
+  HealthPerLevel: 12
+  RangedBasicAttack: 1
+  Skills:
+  - {fileID: 11400000, guid: 6a2b41775412e4fff8bc2131a6158880, type: 2}
+  - {fileID: 11400000, guid: 856e3c62be09942ab81b29eddea51981, type: 2}
+  - {fileID: 11400000, guid: 551a68c712b154aa6b9b052482073db8, type: 2}

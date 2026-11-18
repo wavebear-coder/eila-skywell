@@ -1,0 +1,42 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 455558fd5474e46e296d92fa8fddaa7a, type: 3}
+  m_Name: Tracker
+  m_EditorClassIdentifier: ProjectJ.Gameplay::ProjectJ.Gameplay.ClassData
+  Id: 3
+  DisplayName: "\uCD94\uC801\uC790"
+  Role: "\uC6D0\uAC70\uB9AC \uBB3C\uB9AC \uB51C\uB7EC"
+  Mechanic: 4
+  Body: {fileID: 11400000, guid: 6f6f87741cee145039b5e2c2488ff26d, type: 2}
+  BasePrimary:
+    Strength: 4
+    Agility: 11
+    Intelligence: 3
+    Vitality: 6
+    Spirit: 3
+    Luck: 9
+  GrowthPerLevel:
+    Strength: 0.4
+    Agility: 1.3
+    Intelligence: 0.2
+    Vitality: 0.6
+    Spirit: 0.2
+    Luck: 0.8
+  AttackPerStrength: 0.5
+  AttackPerAgility: 1
+  AttackPerIntelligence: 0
+  HealthPerLevel: 14
+  RangedBasicAttack: 1
+  Skills:
+  - {fileID: 11400000, guid: e2ae1190b8e4b47359a6403118182234, type: 2}
+  - {fileID: 11400000, guid: 5692f6f844244490f8dec834cc80e64b, type: 2}
+  - {fileID: 11400000, guid: c2a4d4e83aadc4568bd579452b32dd31, type: 2}

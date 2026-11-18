@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace ProjectJ.Gameplay
 {
-    /// <summary>Applies Core damage math to scene combatants.</summary>
+    /// <summary>Applies Core damage math to scene combatants, including status modifiers.</summary>
     public static class CombatService
     {
         private sealed class UnityRandomSource : IRandomSource
@@ -19,9 +19,33 @@ namespace ProjectJ.Gameplay
 
         public static DamageResult Hit(Combatant attacker, Combatant defender, float multiplier)
         {
-            var result = DamageCalculator.Calculate(attacker.Stats, defender.Stats, multiplier, Random);
+            var result = DamageCalculator.Calculate(EffectiveAttack(attacker, defender), defender.Stats, multiplier, Random);
             defender.ReceiveDamage(result, attacker);
             return result;
+        }
+
+        /// <summary>Attacker stats after its own buffs and the defender's marks.</summary>
+        public static CombatStats EffectiveAttack(Combatant attacker, Combatant defender)
+        {
+            float now = Time.time;
+            var stats = attacker.Stats;
+            stats.Attack *= 1f + attacker.Status.Magnitude(StatusKind.AttackUp, now);
+            if (defender != null && ReferenceEquals(defender.Status.Source(StatusKind.Mark, now), attacker))
+                stats.CritChance += defender.Status.Magnitude(StatusKind.Mark, now);
+            return stats;
+        }
+
+        /// <summary>Heal = healer attack × multiplier × healer heal power.</summary>
+        public static int Heal(Combatant healer, Combatant target, float multiplier)
+        {
+            float amount = healer.Stats.Attack * multiplier * healer.HealPower;
+            return target.Heal(amount, healer);
+        }
+
+        public static void ApplyStatus(SkillData skill, Combatant target, Combatant source)
+        {
+            if (skill.Status == StatusKind.None || target.IsDead) return;
+            target.Status.Apply(skill.Status, Time.time, skill.StatusDuration, skill.StatusMagnitude, source);
         }
 
         public static Vector3 FlatDirection(Vector3 from, Vector3 to)

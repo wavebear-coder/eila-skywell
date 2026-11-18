@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f2965c42a347541f188b89204ca070ac, type: 3}
+  m_Name: Thornshell
+  m_EditorClassIdentifier: ProjectJ.Gameplay::ProjectJ.Gameplay.CharacterData
+  DisplayName: "\uAC00\uC2DC\uAECD\uC9C8"
+  Stats:
+    MaxHealth: 420
+    Attack: 22
+    Defense: 18
+    CritChance: 0.05
+    CritMultiplier: 1.5
+    MoveSpeed: 2.6
+    AttackRange: 1.4
+    AttackInterval: 1.6
+  Level: 5
+  ExpReward: 70
+  AggroRange: 6
+  LeashRange: 12
+  Sprites: {fileID: 0}
+  PlaceholderColor: {r: 0.78, g: 0.5, b: 0.3, a: 1}
+  Scale: 1.05

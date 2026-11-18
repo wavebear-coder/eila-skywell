@@ -17,6 +17,9 @@ namespace ProjectJ.Gameplay
     {
         public float AutoChaseRange = 7f;
         public float RespawnDelay = 3f;
+        [Tooltip("Ranged classes draw a tracer for basic attacks.")]
+        public bool RangedBasicAttack;
+        public Color TracerColor = Color.white;
 
         private CharacterController _body;
         private Combatant _self;
@@ -27,6 +30,16 @@ namespace ProjectJ.Gameplay
 
         public Combatant Self => _self;
         public Combatant CurrentTarget { get; private set; }
+
+        /// <summary>Chase radius: never shorter than the attack range plus a margin (ranged classes).</summary>
+        public float EffectiveChaseRange => Mathf.Max(AutoChaseRange, _self.Stats.AttackRange + 3f);
+
+        public void Configure(ClassData classData)
+        {
+            if (classData == null) return;
+            RangedBasicAttack = classData.RangedBasicAttack;
+            TracerColor = Color.Lerp(classData.Color, Color.white, 0.4f);
+        }
 
         /// <summary>Blocks movement/auto-attack while a skill animation (e.g. dash) runs.</summary>
         public void LockFor(float seconds) => _lockedUntil = Mathf.Max(_lockedUntil, Time.time + seconds);
@@ -98,9 +111,14 @@ namespace ProjectJ.Gameplay
                 return;
             }
             if (IsLocked) return;
+            if (!_self.CanAct)
+            {
+                Idle();
+                return;
+            }
 
             Vector2 input = InputOverride ?? _move.ReadValue<Vector2>();
-            if (input.sqrMagnitude > 0.01f)
+            if (input.sqrMagnitude > 0.01f && _self.CanMove)
             {
                 CameraFacing.GroundAxes(out var right, out var forward);
                 Vector3 dir = right * input.x + forward * input.y;
@@ -121,9 +139,9 @@ namespace ProjectJ.Gameplay
         private void AutoCombat()
         {
             if (CurrentTarget == null || CurrentTarget.IsDead ||
-                CombatantRegistry.FlatDistance(transform.position, CurrentTarget.transform.position) > AutoChaseRange)
+                CombatantRegistry.FlatDistance(transform.position, CurrentTarget.transform.position) > EffectiveChaseRange)
             {
-                CurrentTarget = CombatantRegistry.FindNearestEnemy(_self, AutoChaseRange);
+                CurrentTarget = CombatantRegistry.FindNearestEnemy(_self, EffectiveChaseRange);
             }
 
             if (CurrentTarget == null)
@@ -136,7 +154,8 @@ namespace ProjectJ.Gameplay
             float distance = CombatantRegistry.FlatDistance(transform.position, CurrentTarget.transform.position);
             if (distance > _self.Stats.AttackRange)
             {
-                MoveTowards(toTarget, 1f);
+                if (_self.CanMove) MoveTowards(toTarget, 1f);
+                else Idle();
                 return;
             }
 
@@ -146,6 +165,8 @@ namespace ProjectJ.Gameplay
             if (_attackTimer.TryTrigger(Time.time))
             {
                 _self.NotifyAttacked();
+                if (RangedBasicAttack)
+                    GroundEffect.SpawnLine(transform.position, CurrentTarget.transform.position, 0.12f, TracerColor, 0.12f);
                 CombatService.Hit(_self, CurrentTarget, 1f);
             }
         }
@@ -159,7 +180,7 @@ namespace ProjectJ.Gameplay
             }
             _self.Facing = direction;
             _self.IsMoving = true;
-            _body.SimpleMove(direction * (_self.Stats.MoveSpeed * speedFactor));
+            _body.SimpleMove(direction * (_self.Stats.MoveSpeed * speedFactor * _self.SpeedFactor));
         }
 
         private void Idle()

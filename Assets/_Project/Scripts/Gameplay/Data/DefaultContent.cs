@@ -1,58 +1,195 @@
 using ProjectJ.Core.Combat;
+using ProjectJ.Core.Growth;
 using UnityEngine;
 
 namespace ProjectJ.Gameplay
 {
     /// <summary>
-    /// Phase 1 default tuning. Single source of truth for both the editor scene builder (saved as assets)
-    /// and runtime fallbacks (tests, missing references).
+    /// Default tuning. Single source of truth for both the editor scene builder (saved as assets on first build)
+    /// and runtime fallbacks (tests, missing references). Lv.1 targets per class are noted on each body.
     /// </summary>
     public static class DefaultContent
     {
-        public static CharacterData CreateBladeDancer()
+        public static readonly ClassId[] AllClasses =
+            { ClassId.Bulwark, ClassId.BladeDancer, ClassId.Astromancer, ClassId.Tracker, ClassId.Wellkeeper };
+
+        public static ClassData[] CreateAllClasses()
         {
-            var d = ScriptableObject.CreateInstance<CharacterData>();
-            d.name = "BladeDancer";
-            d.DisplayName = "칼날무희";
-            d.Stats = new CombatStats
-            {
-                MaxHealth = 320f, Attack = 28f, Defense = 10f, CritChance = 0.15f, CritMultiplier = 1.6f,
-                MoveSpeed = 4.75f, AttackRange = 1.6f, AttackInterval = 0.7f,
-            };
-            d.PlaceholderColor = new Color(0.86f, 0.32f, 0.38f);
-            d.Scale = 1f;
-            return d;
+            var result = new ClassData[AllClasses.Length];
+            for (int i = 0; i < AllClasses.Length; i++) result[i] = CreateClass(AllClasses[i]);
+            return result;
         }
 
-        public static CharacterData CreateMossBlob()
+        public static ClassData CreateClass(ClassId id)
         {
-            var d = ScriptableObject.CreateInstance<CharacterData>();
-            d.name = "MossBlob";
-            d.DisplayName = "이끼방울";
-            d.Stats = new CombatStats
+            switch (id)
             {
-                MaxHealth = 120f, Attack = 9f, Defense = 5f, CritChance = 0.05f, CritMultiplier = 1.5f,
-                MoveSpeed = 2.85f, AttackRange = 1.3f, AttackInterval = 1.4f,
-            };
-            d.AggroRange = 6f;
-            d.LeashRange = 12f;
-            d.PlaceholderColor = new Color(0.42f, 0.72f, 0.36f);
-            d.Scale = 0.8f;
-            return d;
+                // Lv.1 ≈ HP 420 · ATK 20 · DEF 20 · 치명 8% · 공속 0.9s
+                case ClassId.Bulwark:
+                    return Class(id, "방벽수", "탱커 · 근접", ClassMechanic.Guard,
+                        Body("Bulwark", "방벽수", hp: 300f, atk: 11f, def: 15f, crit: 0.07f, critMult: 1.5f,
+                            move: 4.5f, range: 1.7f, interval: 0.92f, new Color(0.45f, 0.6f, 0.85f), 1.1f),
+                        basePrimary: new PrimaryStats(8, 4, 2, 12, 4, 3), growth: new PrimaryStats(1.0f, 0.4f, 0.1f, 1.4f, 0.3f, 0.2f),
+                        perStr: 1.0f, perAgi: 0.3f, perInt: 0f, hpPerLevel: 22f, ranged: false,
+                        CreateBulwarkSkills());
+                // Lv.1 ≈ HP 320 · ATK 28 · DEF 10 · 치명 15% · 공속 0.7s
+                case ClassId.BladeDancer:
+                    return Class(id, "칼날무희", "근접 딜러", ClassMechanic.Combo,
+                        Body("BladeDancer", "칼날무희", hp: 250f, atk: 11f, def: 7f, crit: 0.13f, critMult: 1.6f,
+                            move: 4.75f, range: 1.6f, interval: 0.73f, new Color(0.86f, 0.32f, 0.38f), 1f),
+                        basePrimary: new PrimaryStats(10, 9, 2, 7, 3, 5), growth: new PrimaryStats(1.2f, 1.0f, 0.1f, 0.8f, 0.2f, 0.4f),
+                        perStr: 1.2f, perAgi: 0.6f, perInt: 0f, hpPerLevel: 15f, ranged: false,
+                        CreateBladeDancerSkills());
+                // Lv.1 ≈ HP 240 · ATK 30 · DEF 6 · 치명 10% · 공속 1.0s · 사거리 6
+                case ClassId.Astromancer:
+                    return Class(id, "별자리술사", "원거리 마법 딜러", ClassMechanic.Stars,
+                        Body("Astromancer", "별자리술사", hp: 190f, atk: 11f, def: 4f, crit: 0.084f, critMult: 1.5f,
+                            move: 4.5f, range: 6f, interval: 1.02f, new Color(0.62f, 0.45f, 0.9f), 1f),
+                        basePrimary: new PrimaryStats(2, 4, 13, 5, 7, 4), growth: new PrimaryStats(0.1f, 0.3f, 1.5f, 0.6f, 0.6f, 0.3f),
+                        perStr: 0f, perAgi: 0.2f, perInt: 1.4f, hpPerLevel: 12f, ranged: true,
+                        CreateAstromancerSkills());
+                // Lv.1 ≈ HP 270 · ATK 26 · DEF 8 · 치명 20% · 공속 0.8s · 사거리 7
+                case ClassId.Tracker:
+                    return Class(id, "추적자", "원거리 물리 딜러", ClassMechanic.Traps,
+                        Body("Tracker", "추적자", hp: 210f, atk: 13f, def: 5.6f, crit: 0.164f, critMult: 1.7f,
+                            move: 4.75f, range: 7f, interval: 0.844f, new Color(0.4f, 0.7f, 0.45f), 1f),
+                        basePrimary: new PrimaryStats(4, 11, 3, 6, 3, 9), growth: new PrimaryStats(0.4f, 1.3f, 0.2f, 0.6f, 0.2f, 0.8f),
+                        perStr: 0.5f, perAgi: 1.0f, perInt: 0f, hpPerLevel: 14f, ranged: true,
+                        CreateTrackerSkills());
+                // Lv.1 ≈ HP 280 · ATK 18 · DEF 10 · 치명 8% · 공속 1.0s · 사거리 5.5 · 회복량 ×1.24
+                case ClassId.Wellkeeper:
+                    return Class(id, "샘지기", "힐러 · 버퍼", ClassMechanic.Wells,
+                        Body("Wellkeeper", "샘지기", hp: 210f, atk: 9f, def: 7.2f, crit: 0.064f, critMult: 1.5f,
+                            move: 4.75f, range: 5.5f, interval: 1.02f, new Color(0.35f, 0.8f, 0.8f), 1f),
+                        basePrimary: new PrimaryStats(3, 4, 9, 7, 12, 4), growth: new PrimaryStats(0.1f, 0.3f, 1.0f, 0.8f, 1.4f, 0.3f),
+                        perStr: 0f, perAgi: 0f, perInt: 1.0f, hpPerLevel: 15f, ranged: true,
+                        CreateWellkeeperSkills());
+                default:
+                    throw new System.ArgumentOutOfRangeException(nameof(id), id, null);
+            }
         }
+
+        // ---------- skills (slot order; unlock Lv 1 / 3 / 5) ----------
+
+        public static SkillData[] CreateBulwarkSkills() => new[]
+        {
+            Skill("bw_shield_bash", "방패강타", SkillShape.Circle, unlock: 1, cooldown: 5f, mult: 1.0f, range: 0f, radius: 2.2f,
+                new Color(0.6f, 0.75f, 1f), status: StatusKind.Stun, statusDuration: 1.0f),
+            Skill("bw_bastion", "수호의 벽", SkillShape.ShieldSelf, unlock: 3, cooldown: 12f, mult: 0.15f, range: 0f, radius: 0f,
+                new Color(0.55f, 0.85f, 1f), bonus: 0.25f, duration: 6f),
+            Skill("bw_retribution", "응징", SkillShape.GuardRelease, unlock: 5, cooldown: 9f, mult: 1.3f, range: 0f, radius: 3f,
+                new Color(1f, 0.85f, 0.45f), bonus: 2.0f),
+        };
 
         public static SkillData[] CreateBladeDancerSkills() => new[]
         {
-            Skill("bd_gale_slash", "질풍베기", SkillShape.Dash, ComboRole.Builder, cooldown: 4f, mult: 1.4f, range: 4f, radius: 1.2f,
-                new Color(0.55f, 0.85f, 1f)),
-            Skill("bd_whirl_dance", "회오리춤", SkillShape.Circle, ComboRole.Builder, cooldown: 6f, mult: 1.1f, range: 0f, radius: 2.5f,
-                new Color(1f, 0.8f, 0.35f)),
-            Skill("bd_falling_petal", "낙화일섬", SkillShape.SingleTarget, ComboRole.Finisher, cooldown: 8f, mult: 2.2f, range: 3f, radius: 0f,
-                new Color(1f, 0.45f, 0.6f)),
+            Skill("bd_gale_slash", "질풍베기", SkillShape.Dash, unlock: 1, cooldown: 4f, mult: 1.4f, range: 4f, radius: 1.2f,
+                new Color(0.55f, 0.85f, 1f), combo: ComboRole.Builder),
+            Skill("bd_whirl_dance", "회오리춤", SkillShape.Circle, unlock: 3, cooldown: 6f, mult: 1.1f, range: 0f, radius: 2.5f,
+                new Color(1f, 0.8f, 0.35f), combo: ComboRole.Builder),
+            Skill("bd_falling_petal", "낙화일섬", SkillShape.SingleTarget, unlock: 5, cooldown: 8f, mult: 2.2f, range: 3f, radius: 0f,
+                new Color(1f, 0.45f, 0.6f), combo: ComboRole.Finisher),
         };
 
-        private static SkillData Skill(string id, string displayName, SkillShape shape, ComboRole combo,
-            float cooldown, float mult, float range, float radius, Color color)
+        public static SkillData[] CreateAstromancerSkills() => new[]
+        {
+            Skill("as_etch_star", "별 새기기", SkillShape.GroundCircle, unlock: 1, cooldown: 2.5f, mult: 0.8f, range: 7f, radius: 1.2f,
+                new Color(1f, 0.92f, 0.55f), duration: 12f, placesStar: true),
+            Skill("as_meteor", "유성 낙하", SkillShape.GroundCircle, unlock: 3, cooldown: 7f, mult: 1.6f, range: 7f, radius: 2.2f,
+                new Color(1f, 0.6f, 0.35f), duration: 12f, placesStar: true),
+            Skill("as_constellation", "성좌 잇기", SkillShape.Constellation, unlock: 5, cooldown: 6f, mult: 1.4f, range: 0f, radius: 0.8f,
+                new Color(0.75f, 0.6f, 1f), bonus: 1.2f),
+        };
+
+        public static SkillData[] CreateTrackerSkills() => new[]
+        {
+            Skill("tr_weak_mark", "약점 표식", SkillShape.SingleTarget, unlock: 1, cooldown: 6f, mult: 0.7f, range: 8f, radius: 0f,
+                new Color(1f, 0.4f, 0.3f), status: StatusKind.Mark, statusDuration: 8f, statusMagnitude: 0.3f),
+            Skill("tr_snare", "올가미 덫", SkillShape.Trap, unlock: 3, cooldown: 8f, mult: 1.2f, range: 6f, radius: 1.8f,
+                new Color(0.85f, 0.7f, 0.35f), status: StatusKind.Root, statusDuration: 2.5f, duration: 15f),
+            Skill("tr_pierce", "관통 사격", SkillShape.Line, unlock: 5, cooldown: 7f, mult: 1.9f, range: 9f, radius: 0.7f,
+                new Color(0.6f, 1f, 0.6f)),
+        };
+
+        public static SkillData[] CreateWellkeeperSkills() => new[]
+        {
+            Skill("wk_purify", "정화의 빛", SkillShape.SingleTarget, unlock: 1, cooldown: 3f, mult: 1.4f, range: 7f, radius: 0f,
+                new Color(1f, 1f, 0.7f), status: StatusKind.Slow, statusDuration: 2f, statusMagnitude: 0.3f),
+            Skill("wk_well", "치유의 샘", SkillShape.HealingWell, unlock: 3, cooldown: 14f, mult: 0.25f, range: 0f, radius: 3f,
+                new Color(0.4f, 1f, 0.7f), duration: 6f, tick: 0.5f),
+            Skill("wk_blessing", "샘의 축복", SkillShape.Blessing, unlock: 5, cooldown: 16f, mult: 1.5f, range: 0f, radius: 6f,
+                new Color(0.6f, 0.95f, 1f), status: StatusKind.AttackUp, statusDuration: 8f, statusMagnitude: 0.25f),
+        };
+
+        // ---------- monsters ----------
+
+        public static CharacterData CreateMossBlob()
+        {
+            var d = Body("MossBlob", "이끼방울", hp: 120f, atk: 9f, def: 5f, crit: 0.05f, critMult: 1.5f,
+                move: 2.85f, range: 1.3f, interval: 1.4f, new Color(0.42f, 0.72f, 0.36f), 0.8f);
+            d.Level = 1;
+            d.ExpReward = 15;
+            d.AggroRange = 6f;
+            d.LeashRange = 12f;
+            return d;
+        }
+
+        /// <summary>Tougher outer-ring monster (Lv.5) so growth has a next target.</summary>
+        public static CharacterData CreateThornshell()
+        {
+            var d = Body("Thornshell", "가시껍질", hp: 420f, atk: 22f, def: 18f, crit: 0.05f, critMult: 1.5f,
+                move: 2.6f, range: 1.4f, interval: 1.6f, new Color(0.78f, 0.5f, 0.3f), 1.05f);
+            d.Level = 5;
+            d.ExpReward = 70;
+            d.AggroRange = 6f;
+            d.LeashRange = 12f;
+            return d;
+        }
+
+        // ---------- builders ----------
+
+        private static ClassData Class(ClassId id, string displayName, string role, ClassMechanic mechanic, CharacterData body,
+            PrimaryStats basePrimary, PrimaryStats growth, float perStr, float perAgi, float perInt, float hpPerLevel, bool ranged,
+            SkillData[] skills)
+        {
+            var c = ScriptableObject.CreateInstance<ClassData>();
+            c.name = id.ToString();
+            c.Id = id;
+            c.DisplayName = displayName;
+            c.Role = role;
+            c.Mechanic = mechanic;
+            c.Body = body;
+            c.BasePrimary = basePrimary;
+            c.GrowthPerLevel = growth;
+            c.AttackPerStrength = perStr;
+            c.AttackPerAgility = perAgi;
+            c.AttackPerIntelligence = perInt;
+            c.HealthPerLevel = hpPerLevel;
+            c.RangedBasicAttack = ranged;
+            c.Skills = skills;
+            return c;
+        }
+
+        private static CharacterData Body(string assetName, string displayName, float hp, float atk, float def, float crit,
+            float critMult, float move, float range, float interval, Color color, float scale)
+        {
+            var d = ScriptableObject.CreateInstance<CharacterData>();
+            d.name = assetName;
+            d.DisplayName = displayName;
+            d.Stats = new CombatStats
+            {
+                MaxHealth = hp, Attack = atk, Defense = def, CritChance = crit, CritMultiplier = critMult,
+                MoveSpeed = move, AttackRange = range, AttackInterval = interval,
+            };
+            d.PlaceholderColor = color;
+            d.Scale = scale;
+            return d;
+        }
+
+        private static SkillData Skill(string id, string displayName, SkillShape shape, int unlock, float cooldown, float mult,
+            float range, float radius, Color color, ComboRole combo = ComboRole.None, float bonus = 0f,
+            StatusKind status = StatusKind.None, float statusDuration = 0f, float statusMagnitude = 0f,
+            float duration = 0f, float tick = 0.5f, bool placesStar = false)
         {
             var s = ScriptableObject.CreateInstance<SkillData>();
             s.name = id;
@@ -60,10 +197,18 @@ namespace ProjectJ.Gameplay
             s.DisplayName = displayName;
             s.Shape = shape;
             s.Combo = combo;
+            s.UnlockLevel = unlock;
             s.Cooldown = cooldown;
             s.DamageMultiplier = mult;
+            s.BonusMultiplier = bonus;
             s.Range = range;
             s.Radius = radius;
+            s.Status = status;
+            s.StatusDuration = statusDuration;
+            s.StatusMagnitude = statusMagnitude;
+            s.Duration = duration;
+            s.TickInterval = tick;
+            s.PlacesStar = placesStar;
             s.EffectColor = color;
             return s;
         }

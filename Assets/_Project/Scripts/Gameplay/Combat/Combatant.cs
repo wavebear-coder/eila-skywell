@@ -10,18 +10,24 @@ namespace ProjectJ.Gameplay
         Monster,
     }
 
-    /// <summary>Health, team and stats for anything that can fight. Controllers drive it; views listen to it.</summary>
+    /// <summary>Health, team, stats, statuses and shield for anything that can fight. Controllers drive it; views listen to it.</summary>
     [DisallowMultipleComponent]
     public sealed class Combatant : MonoBehaviour
     {
-        /// <summary>Raised for every hit on any combatant (target, result, source). Used by damage numbers.</summary>
+        /// <summary>Raised for every hit on any combatant (target, result after shields, source). Used by damage numbers.</summary>
         public static event Action<Combatant, DamageResult, Combatant> AnyDamaged;
+        /// <summary>Raised for every heal (target, amount actually restored, source).</summary>
+        public static event Action<Combatant, int, Combatant> AnyHealed;
+        /// <summary>Raised when any combatant dies (victim, killer — may be null).</summary>
+        public static event Action<Combatant, Combatant> AnyDied;
 
         public event Action<DamageResult, Combatant> Damaged;
         public event Action Died;
         public event Action Revived;
         /// <summary>Raised when this combatant performs a basic attack or skill (for presentation).</summary>
         public event Action Attacked;
+        /// <summary>Raised after <see cref="SetStats"/> (level up, class change).</summary>
+        public event Action StatsChanged;
 
         [SerializeField] private CharacterData _data;
         [SerializeField] private Team _team;
@@ -33,9 +39,24 @@ namespace ProjectJ.Gameplay
         public bool IsDead => Health <= 0f;
         public float HealthFraction => Stats.MaxHealth <= 0f ? 0f : Mathf.Clamp01(Health / Stats.MaxHealth);
 
+        public StatusSet Status { get; } = new StatusSet();
+        public ShieldPool Shield { get; } = new ShieldPool();
+        public float ShieldAmount => Shield.Current(Time.time);
+
+        /// <summary>Multiplier on heals this combatant casts (샘지기 정신 scaling). Set by progression.</summary>
+        public float HealPower { get; set; } = 1f;
+
         /// <summary>World-space facing on the XZ plane. Set by controllers, read by views.</summary>
         public Vector3 Facing { get; set; } = Vector3.back;
         public bool IsMoving { get; set; }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics()
+        {
+            AnyDamaged = null;
+            AnyHealed = null;
+            AnyDied = null;
+        }
 
         public void Initialize(CharacterData data, Team team)
         {
@@ -43,6 +64,16 @@ namespace ProjectJ.Gameplay
             _team = team;
             Stats = data != null ? data.Stats : CombatStats.Default;
             Health = Stats.MaxHealth;
+        }
+
+        /// <summary>Replaces combat stats, keeping the current health fraction.</summary>
+        public void SetStats(CombatStats stats)
+        {
+            float fraction = HealthFraction;
+            bool dead = IsDead;
+            Stats = stats;
+            Health = dead ? 0f : Mathf.Max(1f, stats.MaxHealth * fraction);
+            StatsChanged?.Invoke();
         }
 
         private void Awake()
@@ -54,14 +85,36 @@ namespace ProjectJ.Gameplay
         private void OnDisable() => CombatantRegistry.Unregister(this);
 
         public bool IsEnemyOf(Combatant other) => other != null && other != this && other._team != _team;
+        public bool IsAllyOf(Combatant other) => other != null && other._team == _team;
+
+        public bool CanMove => !IsDead && Status.CanMove(Time.time);
+        public bool CanAct => !IsDead && Status.CanAct(Time.time);
+        public float SpeedFactor => Status.SpeedFactor(Time.time);
 
         public void ReceiveDamage(DamageResult result, Combatant source)
         {
             if (IsDead) return;
-            Health = Mathf.Max(0f, Health - result.Amount);
-            Damaged?.Invoke(result, source);
-            AnyDamaged?.Invoke(this, result, source);
-            if (IsDead) Died?.Invoke();
+            int amount = Shield.Absorb(result.Amount, Time.time);
+            var applied = new DamageResult(amount, result.IsCritical, result.Amount - amount);
+            Health = Mathf.Max(0f, Health - amount);
+            Damaged?.Invoke(applied, source);
+            AnyDamaged?.Invoke(this, applied, source);
+            if (!IsDead) return;
+            Status.Clear();
+            Shield.Clear();
+            Died?.Invoke();
+            AnyDied?.Invoke(this, source);
+        }
+
+        /// <summary>Restores health (capped at max). Returns the amount actually restored.</summary>
+        public int Heal(float amount, Combatant source)
+        {
+            if (IsDead || amount <= 0f) return 0;
+            float before = Health;
+            Health = Mathf.Min(Stats.MaxHealth, Health + amount);
+            int restored = Mathf.RoundToInt(Health - before);
+            if (restored > 0) AnyHealed?.Invoke(this, restored, source);
+            return restored;
         }
 
         public void HealToFull()
@@ -72,6 +125,8 @@ namespace ProjectJ.Gameplay
 
         public void Revive()
         {
+            Status.Clear();
+            Shield.Clear();
             Health = Stats.MaxHealth;
             Revived?.Invoke();
         }

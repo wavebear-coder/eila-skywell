@@ -51,6 +51,13 @@ namespace ProjectJ.Gameplay
                 DistanceFromHome = CombatantRegistry.FlatDistance(transform.position, Home),
             };
 
+            if (!_self.IsDead && !_self.CanAct)
+            {
+                _self.IsMoving = false;
+                _body.SimpleMove(Vector3.zero);
+                return;
+            }
+
             var previous = State;
             State = MonsterBrain.Decide(State, senses, _tuning);
             if (previous == MonsterState.Return && State == MonsterState.Idle) _self.HealToFull();
@@ -88,9 +95,15 @@ namespace ProjectJ.Gameplay
         private void Move(Vector3 direction, float speedFactor)
         {
             if (direction == Vector3.zero) return;
+            if (!_self.CanMove)
+            {
+                _self.IsMoving = false;
+                _body.SimpleMove(Vector3.zero);
+                return;
+            }
             _self.Facing = direction;
             _self.IsMoving = true;
-            _body.SimpleMove(direction * (_self.Stats.MoveSpeed * speedFactor));
+            _body.SimpleMove(direction * (_self.Stats.MoveSpeed * speedFactor * _self.SpeedFactor));
         }
     }
 }

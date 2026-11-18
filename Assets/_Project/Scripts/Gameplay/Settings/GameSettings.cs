@@ -36,6 +36,20 @@ namespace ProjectJ.Gameplay
             }
         }
 
+        private const string LastClassKey = "player.lastClass";
+
+        public static ClassId LastClass(ClassId fallback)
+        {
+            int v = PlayerPrefs.GetInt(LastClassKey, (int)fallback);
+            return System.Enum.IsDefined(typeof(ClassId), v) ? (ClassId)v : fallback;
+        }
+
+        public static void SetLastClass(ClassId id)
+        {
+            PlayerPrefs.SetInt(LastClassKey, (int)id);
+            PlayerPrefs.Save();
+        }
+
         private static void Load()
         {
             if (_loaded) return;
