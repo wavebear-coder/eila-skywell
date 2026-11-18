@@ -46,3 +46,6 @@ Thumbs.db
 # Plugin-generated
 /[Aa]ssets/[Ss]treamingAssets/aa.meta
 /[Aa]ssets/[Ss]treamingAssets/aa/*
+
+# Local builds
+/Builds/

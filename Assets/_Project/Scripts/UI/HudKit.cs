@@ -8,8 +8,7 @@ namespace ProjectJ.UI
     /// <summary>Tiny code-built UI toolkit for the prototype HUD (legacy uGUI Text, placeholder sprites).</summary>
     internal static class HudKit
     {
-        private static Font _font;
-        public static Font Font => _font != null ? _font : _font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        public static Font Font => GameFonts.Ui;
 
         public static RectTransform NewRect(string name, Transform parent)
         {

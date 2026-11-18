@@ -1,0 +1,88 @@
+using System;
+using System.Collections.Generic;
+using ProjectJ.Core.Growth;
+using ProjectJ.Core.Items;
+using ProjectJ.Core.Raid;
+
+namespace ProjectJ.Core.Save
+{
+    /// <summary>
+    /// GDD §10 local save (JSON, versioned). Everything the account owns: per-class growth and equipment, the
+    /// shared bag and currencies, the last played class and the raid lockout. Plain serializable data.
+    /// </summary>
+    [Serializable]
+    public sealed class SaveData
+    {
+        public const int CurrentVersion = 1;
+
+        public int Version = CurrentVersion;
+        public string SavedAtUtc = "";
+        /// <summary>Gameplay ClassId as int (Core does not know the enum).</summary>
+        public int LastClass = -1;
+        public long LastItemUid;
+        public Inventory Bag = new Inventory();
+        public List<ClassSave> Classes = new List<ClassSave>();
+        public string LockoutWeekKey = "";
+        public int LockoutClears;
+
+        public ClassSave FindClass(int classId) => Classes.Find(c => c.ClassId == classId);
+
+        public ClassSave GetOrAddClass(int classId)
+        {
+            var c = FindClass(classId);
+            if (c != null) return c;
+            c = new ClassSave { ClassId = classId };
+            Classes.Add(c);
+            return c;
+        }
+    }
+
+    [Serializable]
+    public sealed class ClassSave
+    {
+        public int ClassId;
+        public CharacterProgress Progress = new CharacterProgress();
+        /// <summary>Only occupied slots (JsonUtility cannot store nulls inside arrays).</summary>
+        public List<EquippedItem> Equipment = new List<EquippedItem>();
+    }
+
+    [Serializable]
+    public sealed class EquippedItem
+    {
+        public int Slot;
+        public ItemInstance Item;
+    }
+
+    /// <summary>Raid lockout backed by the save data; <paramref name="changed"/> marks the save dirty.</summary>
+    public sealed class SaveLockoutStore : ILockoutStore
+    {
+        private readonly SaveData _data;
+        private readonly Action _changed;
+
+        public SaveLockoutStore(SaveData data, Action changed)
+        {
+            _data = data ?? throw new ArgumentNullException(nameof(data));
+            _changed = changed;
+        }
+
+        public string WeekKey
+        {
+            get => _data.LockoutWeekKey ?? "";
+            set
+            {
+                _data.LockoutWeekKey = value;
+                _changed?.Invoke();
+            }
+        }
+
+        public int Clears
+        {
+            get => _data.LockoutClears;
+            set
+            {
+                _data.LockoutClears = value;
+                _changed?.Invoke();
+            }
+        }
+    }
+}

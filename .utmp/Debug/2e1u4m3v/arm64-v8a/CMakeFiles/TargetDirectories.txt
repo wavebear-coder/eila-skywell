@@ -1,0 +1,5 @@
+/Users/kcsung/01.Source/project-j/.utmp/Debug/2e1u4m3v/arm64-v8a/CMakeFiles/edit_cache.dir
+/Users/kcsung/01.Source/project-j/.utmp/Debug/2e1u4m3v/arm64-v8a/CMakeFiles/rebuild_cache.dir
+/Users/kcsung/01.Source/project-j/.utmp/Debug/2e1u4m3v/arm64-v8a/GameActivity/CMakeFiles/game.dir
+/Users/kcsung/01.Source/project-j/.utmp/Debug/2e1u4m3v/arm64-v8a/GameActivity/CMakeFiles/edit_cache.dir
+/Users/kcsung/01.Source/project-j/.utmp/Debug/2e1u4m3v/arm64-v8a/GameActivity/CMakeFiles/rebuild_cache.dir

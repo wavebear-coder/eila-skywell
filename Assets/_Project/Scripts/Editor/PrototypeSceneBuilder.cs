@@ -49,10 +49,13 @@ namespace ProjectJ.EditorTools
             }
             var mossLoot = LoadOrCreate($"{LootDir}/loot_moss_blob.asset", () => DefaultContent.CreateMossLoot(items));
             var thornLoot = LoadOrCreate($"{LootDir}/loot_thornshell.asset", () => DefaultContent.CreateThornshellLoot(items));
+            var golemLoot = LoadOrCreate($"{LootDir}/loot_crystal_golem.asset", () => DefaultContent.CreateGolemLoot(items));
             var monsterData = LoadOrCreate($"{MonstersDir}/MossBlob.asset", () => DefaultContent.CreateMossBlob(items));
             var outerMonsterData = LoadOrCreate($"{MonstersDir}/Thornshell.asset", () => DefaultContent.CreateThornshell(items));
             AssignLoot(monsterData, mossLoot);
             AssignLoot(outerMonsterData, thornLoot);
+            var farMonsterData = LoadOrCreate($"{MonstersDir}/CrystalGolem.asset", () => DefaultContent.CreateCrystalGolem(items));
+            AssignLoot(farMonsterData, golemLoot);
 
             var raidBoss = LoadOrCreate($"{RaidDir}/Morgen.asset", DefaultContent.CreateMorgen);
             var raidAdd = LoadOrCreate($"{RaidDir}/Riftling.asset", DefaultContent.CreateRiftling);
@@ -99,10 +102,12 @@ namespace ProjectJ.EditorTools
             var ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
             ground.name = "Ground";
             ground.transform.SetParent(env, false);
-            ground.transform.localScale = new Vector3(8f, 1f, 8f); // 80 × 80 m
+            ground.transform.localScale = new Vector3(10f, 1f, 16f); // 100 × 160 m (field + southern zone)
+            ground.transform.localPosition = new Vector3(0f, 0f, -30f);
             ground.GetComponent<MeshRenderer>().sharedMaterial = groundMat;
             ground.isStatic = true;
             ScatterProps(env, rockMat, shardMat);
+            ScatterZoneThree(env, shardMat, boot: null);
 
             // Game
             var boot = new GameObject("PrototypeBootstrap").AddComponent<PrototypeBootstrap>();
@@ -110,10 +115,13 @@ namespace ProjectJ.EditorTools
             boot.Items = items;
             boot.StartingClass = ClassId.BladeDancer;
             boot.RememberLastClass = true;
+            boot.UseSaveFile = true;
             boot.MonsterData = monsterData;
             boot.MonsterCount = 8;
             boot.OuterMonsterData = outerMonsterData;
             boot.OuterMonsterCount = 6;
+            boot.FarMonsterData = farMonsterData;
+            boot.FarMonsterCount = 7;
             boot.RaidBossData = raidBoss;
             boot.RaidAddData = raidAdd;
             boot.RaidSetItems = raidSet;
@@ -158,6 +166,28 @@ namespace ProjectJ.EditorTools
             if (monster.LootTable != null && AssetDatabase.Contains(monster.LootTable)) return;
             monster.LootTable = loot;
             EditorUtility.SetDirty(monster);
+        }
+
+        /// <summary>Third hunting ground (Lv.12): a ring of tall shards marks it, path left open towards spawn.</summary>
+        private static void ScatterZoneThree(Transform parent, Material shardMat, PrototypeBootstrap boot)
+        {
+            var center = new Vector3(0f, 0f, -58f);
+            var rng = new System.Random(99);
+            for (int i = 0; i < 18; i++)
+            {
+                float a = i / 18f * Mathf.PI * 2f;
+                if (Mathf.Abs(Mathf.DeltaAngle(a * Mathf.Rad2Deg, 90f)) < 25f) continue; // opening facing spawn (north)
+                float r = 15f + (float)rng.NextDouble() * 3f;
+                float h = 2.5f + (float)rng.NextDouble() * 2.5f;
+                var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                go.name = "Zone3 Shard";
+                go.transform.SetParent(parent, false);
+                go.isStatic = true;
+                go.transform.localScale = new Vector3(0.7f, h, 0.7f);
+                go.transform.localPosition = center + new Vector3(Mathf.Cos(a) * r, h * 0.45f, Mathf.Sin(a) * r);
+                go.transform.localRotation = Quaternion.Euler((float)rng.NextDouble() * 20f - 10f, (float)rng.NextDouble() * 360f, 0f);
+                go.GetComponent<MeshRenderer>().sharedMaterial = shardMat;
+            }
         }
 
         private static void ScatterProps(Transform parent, Material rockMat, Material shardMat)

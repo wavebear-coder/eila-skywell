@@ -82,7 +82,7 @@ namespace ProjectJ.Tests.EditMode
             Assert.AreEqual(1, item.EnhanceFailures);
             Assert.AreEqual(1_000_000 - step.Gold, bag.Gold);
             Assert.Greater(step.ChanceWith(item.EnhanceFailures), before);
-            Assert.AreEqual(0.45f, step.ChanceWith(1), 1e-5); // 30% + 15%
+            Assert.AreEqual(0.39f, step.ChanceWith(1), 1e-5); // 30% + 30% × 30%
         }
 
         [TestCase(0)]

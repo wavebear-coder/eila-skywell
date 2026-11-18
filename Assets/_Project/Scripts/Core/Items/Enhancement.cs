@@ -47,11 +47,13 @@ namespace ProjectJ.Core.Items
 
     /// <summary>
     /// GDD §8: +0 → +15, no item destruction. Failure consumes materials only and raises the next chance by
-    /// half of the base chance, so every stage has a guaranteed ceiling. All numbers are shown in the UI.
+    /// <see cref="PityFactor"/> × the base chance, so every stage has a guaranteed ceiling. All numbers are shown in the UI.
     /// </summary>
     public static class Enhancement
     {
         public const int MaxLevel = 15;
+        /// <summary>Pity per failure as a fraction of the base chance (Phase 6 balance: 0.5 → 0.3).</summary>
+        public const float PityFactor = 0.3f;
 
         // Target level 1..15: base chance, base gold, shards, cores.
         private static readonly (float chance, int gold, int shards, int cores)[] Table =
@@ -78,7 +80,7 @@ namespace ProjectJ.Core.Items
             if (currentLevel < 0 || currentLevel >= MaxLevel) throw new ArgumentOutOfRangeException(nameof(currentLevel));
             var row = Table[currentLevel];
             int gold = (int)Math.Round(row.gold * (1.0 + 0.05 * (Math.Max(1, itemLevel) - 1)), MidpointRounding.AwayFromZero);
-            return new EnhanceStep(currentLevel + 1, row.chance, row.chance * 0.5f, gold, row.shards, row.cores);
+            return new EnhanceStep(currentLevel + 1, row.chance, row.chance * PityFactor, gold, row.shards, row.cores);
         }
 
         public static EnhanceOutcome CanAttempt(ItemInstance item, Inventory bag)

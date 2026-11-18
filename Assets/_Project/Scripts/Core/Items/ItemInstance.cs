@@ -82,6 +82,8 @@ namespace ProjectJ.Core.Items
 
         public static long Next() => ++_last;
 
+        public static long Last => _last;
+
         public static void EnsureAbove(long uid)
         {
             if (uid > _last) _last = uid;

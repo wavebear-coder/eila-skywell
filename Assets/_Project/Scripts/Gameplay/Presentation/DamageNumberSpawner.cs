@@ -52,7 +52,7 @@ namespace ProjectJ.Gameplay
         private static Vector3 Jitter(Combatant target) =>
             target.transform.position + new Vector3(Random.Range(-0.3f, 0.3f), 1.6f, 0f);
 
-        private void Awake() => _font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        private void Awake() => _font = GameFonts.Ui;
 
         private void OnAnyDamaged(Combatant target, DamageResult result, Combatant source)
         {

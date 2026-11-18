@@ -149,6 +149,24 @@ namespace ProjectJ.Gameplay
             return d;
         }
 
+        /// <summary>Third hunting ground (Lv.12, south of spawn) so growth continues past Lv.8.</summary>
+        public static CharacterData CreateCrystalGolem(ItemData[] items = null)
+        {
+            var d = Body("CrystalGolem", "뒤틀린 수정골렘", hp: 1400f, atk: 48f, def: 35f, crit: 0.05f, critMult: 1.5f,
+                move: 2.4f, range: 1.6f, interval: 1.8f, new Color(0.45f, 0.75f, 0.95f), 1.25f);
+            d.Level = 12;
+            d.ExpReward = 260;
+            d.AggroRange = 6f;
+            d.LeashRange = 12f;
+            d.LootTable = CreateGolemLoot(items ?? CreateItems());
+            return d;
+        }
+
+        /// <summary>Lv.12 zone: 50% item chance, best field grades, most currency.</summary>
+        public static LootTableData CreateGolemLoot(ItemData[] items) =>
+            Loot("loot_crystal_golem", items, itemChance: 0.5f, grades: new[] { 25f, 35f, 27f, 10f, 3f },
+                goldMin: 40, goldMax: 70, shardChance: 0.8f, shardMin: 4, shardMax: 7);
+
         // ---------- raid (GDD §9) ----------
 
         /// <summary>균열군주 모르겐 — tuned for a Lv.5+ party of five.</summary>

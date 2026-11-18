@@ -50,6 +50,7 @@ namespace ProjectJ.UI
         private InventoryPanel _inventoryPanel;
         private EnhancePanel _enhancePanel;
         private RaidEntryPanel _raidPanel;
+        private SettingsPanel _settingsPanel;
         private RaidOverlay _raidOverlay;
         private RaidController _raid;
 
@@ -85,6 +86,7 @@ namespace ProjectJ.UI
             _inventoryPanel = new InventoryPanel(_canvas);
             _inventoryPanel.Message += Toast;
             _raidPanel = new RaidEntryPanel(_canvas);
+            _settingsPanel = new SettingsPanel(_canvas);
             _enhancePanel = new EnhancePanel(_canvas);
             _enhancePanel.Message += Toast;
             _enhancePanel.Changed += () => _inventoryPanel.Refresh();
@@ -404,6 +406,10 @@ namespace ProjectJ.UI
             var raid = NewButton(_canvas, "RaidButton", "레이드", 28, new Color(0.32f, 0.18f, 0.42f, 0.9f),
                 () => _raidPanel.SetOpen(!_raidPanel.IsOpen));
             Anchor(raid.background.rectTransform, new Vector2(0f, 1f), new Vector2(40f + 75f + 495f, -150f), new Vector2(150f, 58f));
+
+            var settings = NewButton(_canvas, "SettingsButton", "설정", 28, new Color(0.15f, 0.17f, 0.22f, 0.85f),
+                () => _settingsPanel.SetOpen(!_settingsPanel.IsOpen));
+            Anchor(settings.background.rectTransform, new Vector2(0f, 1f), new Vector2(40f + 75f + 660f, -150f), new Vector2(150f, 58f));
 
             var bag = NewButton(_canvas, "BagButton", "가방", 28, new Color(0.15f, 0.17f, 0.22f, 0.85f),
                 () => _inventoryPanel.SetOpen(!_inventoryPanel.IsOpen));
