@@ -23,6 +23,11 @@ namespace ProjectJ.Core.Items
 
         public ItemInstance this[EquipSlot slot] => Slots[(int)slot];
 
+        public bool Contains(ItemInstance item) => item != null && Array.IndexOf(Slots, item) >= 0;
+
+        /// <summary>Call after changing a worn item in place (enhancement) so stats are recomputed.</summary>
+        public void NotifyChanged() => Changed?.Invoke();
+
         public StatBonus ComputeBonus()
         {
             var bonus = new StatBonus();

@@ -13,6 +13,8 @@ namespace ProjectJ.Core.Items
         public List<ItemInstance> Items = new List<ItemInstance>();
         public int Gold;
         public int Shards;
+        /// <summary>균열 핵: raid material for +11 and above (source arrives with raids).</summary>
+        public int RiftCores;
 
         [field: NonSerialized] public event Action Changed;
 
@@ -42,6 +44,15 @@ namespace ProjectJ.Core.Items
             if (gold == 0 && shards == 0) return;
             Gold = Math.Max(0, Gold + gold);
             Shards = Math.Max(0, Shards + shards);
+            Changed?.Invoke();
+        }
+
+        /// <summary>Removes currencies (callers check affordability first). Clamped at zero.</summary>
+        public void Spend(int gold, int shards, int cores)
+        {
+            Gold = Math.Max(0, Gold - gold);
+            Shards = Math.Max(0, Shards - shards);
+            RiftCores = Math.Max(0, RiftCores - cores);
             Changed?.Invoke();
         }
 

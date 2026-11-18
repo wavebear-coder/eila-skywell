@@ -43,14 +43,21 @@ namespace ProjectJ.Core.Items
         public ItemSlotType SlotType;
         public ItemGrade Grade;
         public int ItemLevel = 1;
-        /// <summary>강화 단계 (Phase 4).</summary>
+        /// <summary>강화 단계 +0..+15.</summary>
         public int Enhance;
+        /// <summary>Consecutive failed attempts at the current stage (pity counter, reset on success).</summary>
+        public int EnhanceFailures;
         public ItemStat MainStat;
         public float MainValue;
         public List<ItemOption> Options = new List<ItemOption>();
 
         public int RequiredLevel => ItemLevel;
-        public string DisplayName => $"{ItemGrades.DisplayName(Grade)} {Name}";
+        public string DisplayName => Enhance > 0
+            ? $"+{Enhance} {ItemGrades.DisplayName(Grade)} {Name}"
+            : $"{ItemGrades.DisplayName(Grade)} {Name}";
+
+        /// <summary>Main stat after enhancement (options are not enhanced).</summary>
+        public float EffectiveMainValue => ItemGenerator.Round(MainStat, MainValue * Enhancement.MainMultiplier(Enhance));
 
         /// <summary>Gold received when selling.</summary>
         public int SellPrice => 4 * Math.Max(1, ItemLevel) * ((int)Grade + 1);
@@ -60,7 +67,7 @@ namespace ProjectJ.Core.Items
 
         public void AddTo(ref StatBonus bonus)
         {
-            bonus.Add(MainStat, MainValue);
+            bonus.Add(MainStat, EffectiveMainValue);
             foreach (var o in Options) bonus.Add(o.Stat, o.Value);
         }
     }

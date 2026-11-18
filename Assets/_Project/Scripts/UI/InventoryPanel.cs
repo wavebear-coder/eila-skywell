@@ -24,7 +24,7 @@ namespace ProjectJ.UI
         private readonly RectTransform _bagRoot;
         private readonly Text _header, _detail;
         private readonly (Image bg, Text text)[] _equipCells = new (Image, Text)[EquipmentSet.SlotCount];
-        private readonly Button _primary, _sell, _dismantle;
+        private readonly Button _primary, _sell, _dismantle, _enhance;
         private readonly Text _primaryLabel;
         private (Image bg, Text text, Image frame)[] _bagCells = Array.Empty<(Image, Text, Image)>();
 
@@ -35,6 +35,8 @@ namespace ProjectJ.UI
 
         /// <summary>Feedback for actions (shown as a HUD toast).</summary>
         public event Action<string, Color> Message;
+        /// <summary>(item, equipment of the current character) — opens the enhancement window.</summary>
+        public event Action<ItemInstance, EquipmentSet> EnhanceRequested;
 
         public bool IsOpen => _root.activeSelf;
 
@@ -83,9 +85,13 @@ namespace ProjectJ.UI
             _detail.rectTransform.anchorMin = _detail.rectTransform.anchorMax = new Vector2(1f, 1f);
             _detail.rectTransform.pivot = new Vector2(0f, 1f);
             _detail.rectTransform.anchoredPosition = new Vector2(-370f, -120f);
-            _detail.rectTransform.sizeDelta = new Vector2(340f, 520f);
+            _detail.rectTransform.sizeDelta = new Vector2(340f, 440f);
             _detail.horizontalOverflow = HorizontalWrapMode.Wrap;
             _detail.supportRichText = true;
+
+            var enhance = NewButton(frame, "Enhance", "강화", 30, new Color(0.85f, 0.55f, 0.2f), OnEnhance);
+            Anchor(enhance.background.rectTransform, new Vector2(1f, 0f), new Vector2(-200f, 265f), new Vector2(320f, 64f));
+            _enhance = enhance.button;
 
             var primary = NewButton(frame, "PrimaryAction", "장착", 30, new Color(0.25f, 0.55f, 0.95f), OnPrimary);
             Anchor(primary.background.rectTransform, new Vector2(1f, 0f), new Vector2(-200f, 190f), new Vector2(320f, 64f));
@@ -123,7 +129,7 @@ namespace ProjectJ.UI
             var equipment = _progression.Equipment;
 
             _header.text = $"가방 {_bag.Items.Count}/{_bag.Capacity}    <color=#FFD25A>골드 {_bag.Gold:N0}</color>    " +
-                           $"<color=#8CD8FF>파편 조각 {_bag.Shards:N0}</color>";
+                           $"<color=#8CD8FF>파편 조각 {_bag.Shards:N0}</color>    <color=#E39CFF>균열 핵 {_bag.RiftCores:N0}</color>";
 
             for (int i = 0; i < EquipmentSet.SlotCount; i++)
             {
@@ -153,6 +159,7 @@ namespace ProjectJ.UI
             ItemInstance item = _selectedSlot.HasValue ? equipment[_selectedSlot.Value] : _bag.Find(_selectedUid);
             bool equipped = _selectedSlot.HasValue;
             _primary.gameObject.SetActive(item != null);
+            _enhance.gameObject.SetActive(item != null);
             _sell.gameObject.SetActive(item != null && !equipped);
             _dismantle.gameObject.SetActive(item != null && !equipped);
             if (item == null)
@@ -170,7 +177,9 @@ namespace ProjectJ.UI
             sb.Append($"<size=32><color=#{ColorUtility.ToHtmlStringRGB(ItemCatalog.GradeColor(item.Grade))}>{item.DisplayName}</color></size>\n");
             sb.Append($"{TypeNames[(int)item.SlotType]} · 아이템 Lv.{item.ItemLevel}\n");
             sb.Append(levelOk ? $"착용 가능 Lv.{item.RequiredLevel}\n\n" : $"<color=#FF7766>착용 Lv.{item.RequiredLevel} 필요</color>\n\n");
-            sb.Append($"<b>{ItemStats.Format(item.MainStat, item.MainValue)}</b>\n");
+            sb.Append($"<b>{ItemStats.Format(item.MainStat, item.EffectiveMainValue)}</b>");
+            if (item.Enhance > 0) sb.Append($" <color=#AAAAAA>(기본 {item.MainValue:0.#}, 강화 ×{Enhancement.MainMultiplier(item.Enhance):0.00})</color>");
+            sb.Append("\n");
             if (item.Options.Count > 0)
             {
                 sb.Append("<color=#AAAAAA>— 옵션 —</color>\n");
@@ -182,7 +191,7 @@ namespace ProjectJ.UI
                 var current = equipment[EquipmentSet.TargetSlot(item.SlotType, equipment)];
                 if (current != null)
                 {
-                    float diff = item.MainValue - (current.MainStat == item.MainStat ? current.MainValue : 0f);
+                    float diff = item.EffectiveMainValue - (current.MainStat == item.MainStat ? current.EffectiveMainValue : 0f);
                     string sign = diff >= 0f ? "<color=#7CFF9A>▲" : "<color=#FF7766>▼";
                     sb.Append($"\n<color=#AAAAAA>착용 중: {current.DisplayName}</color>\n");
                     sb.Append($"{ItemStats.DisplayName(item.MainStat)} {sign} {Mathf.Abs(diff):0.#}</color>\n");
@@ -219,6 +228,7 @@ namespace ProjectJ.UI
             Color.Lerp(ItemCatalog.GradeColor(grade), Color.black, selected ? 0.15f : 0.45f);
 
         private static string CellText(ItemInstance item) =>
+            (item.Enhance > 0 ? $"<size=18><color=#FFD25A>+{item.Enhance}</color></size>\n" : "") +
             $"{ItemCatalog.ShortName(item)}\n<size=17>Lv.{item.ItemLevel}</size>";
 
         // ---------- selection & actions ----------
@@ -260,6 +270,13 @@ namespace ProjectJ.UI
                 case EquipResult.Success: ClearSelection(); break;
             }
             Refresh();
+        }
+
+        private void OnEnhance()
+        {
+            if (_progression == null) return;
+            var item = _selectedSlot.HasValue ? _progression.Equipment[_selectedSlot.Value] : _bag?.Find(_selectedUid);
+            if (item != null) EnhanceRequested?.Invoke(item, _progression.Equipment);
         }
 
         private void OnSell()

@@ -48,6 +48,7 @@ namespace ProjectJ.UI
         private StatPanel _statPanel;
         private ClassPanel _classPanel;
         private InventoryPanel _inventoryPanel;
+        private EnhancePanel _enhancePanel;
 
         private const int ToastLines = 5;
         private const float ToastLife = 3.5f;
@@ -79,6 +80,14 @@ namespace ProjectJ.UI
             _classPanel = new ClassPanel(_canvas);
             _inventoryPanel = new InventoryPanel(_canvas);
             _inventoryPanel.Message += Toast;
+            _enhancePanel = new EnhancePanel(_canvas);
+            _enhancePanel.Message += Toast;
+            _enhancePanel.Changed += () => _inventoryPanel.Refresh();
+            _inventoryPanel.EnhanceRequested += (item, wearer) =>
+            {
+                var boot = PrototypeBootstrap.Instance;
+                if (boot != null) _enhancePanel.Open(item, boot.Bag, wearer);
+            };
         }
 
         /// <summary>Short message in the left-side feed (loot, failed actions).</summary>
@@ -149,6 +158,7 @@ namespace ProjectJ.UI
             _caster = player.GetComponent<SkillCaster>();
             _progression = player.GetComponent<PlayerProgression>();
             _caster.CastAttempted += OnCastAttempted;
+            if (_enhancePanel.IsOpen) _enhancePanel.SetOpen(false); // item belonged to the previous character
             _statPanel.Bind(_progression);
             _statPanel.Refresh();
             if (_classPanel.IsOpen) _classPanel.SetOpen(true); // rebuild cards for the new current class
@@ -191,6 +201,7 @@ namespace ProjectJ.UI
         private void Update()
         {
             UpdateToasts();
+            _enhancePanel.Tick();
             if (_player == null) return;
 
             _attackBg.color = _controller.IsAttackHeld ? AttackPressedColor : AttackIdleColor;
