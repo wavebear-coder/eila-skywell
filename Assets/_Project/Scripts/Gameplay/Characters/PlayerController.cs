@@ -7,7 +7,10 @@ namespace ProjectJ.Gameplay
     /// <summary>
     /// Player movement + auto-combat:
     /// - Joystick/WASD moves camera-relative; manual movement cancels auto-chase.
-    /// - With no input, auto-targets the nearest enemy within AutoChaseRange, walks into range and basic-attacks.
+    /// - With no input and <see cref="GameSettings.AutoCombat"/> on, auto-targets the nearest enemy within
+    ///   AutoChaseRange, walks into range and basic-attacks. With it off, the player stands still.
+    /// - Holding the attack button (Space / gamepad South / on-screen button) does the same chase-and-attack
+    ///   regardless of the auto setting.
     /// </summary>
     [RequireComponent(typeof(CharacterController), typeof(Combatant))]
     public sealed class PlayerController : MonoBehaviour
@@ -17,7 +20,7 @@ namespace ProjectJ.Gameplay
 
         private CharacterController _body;
         private Combatant _self;
-        private InputAction _move;
+        private InputAction _move, _attack;
         private CooldownTimer _attackTimer;
         private Vector3 _spawnPoint;
         private float _lockedUntil, _respawnAt = -1f;
@@ -31,6 +34,12 @@ namespace ProjectJ.Gameplay
 
         /// <summary>Test/automation hook: overrides stick input when non-null.</summary>
         public Vector2? InputOverride { get; set; }
+
+        /// <summary>Test/automation hook: overrides the attack button state when non-null.</summary>
+        public bool? AttackOverride { get; set; }
+
+        /// <summary>True while the basic-attack button is held.</summary>
+        public bool IsAttackHeld => AttackOverride ?? _attack.IsPressed();
 
         private void Awake()
         {
@@ -46,6 +55,10 @@ namespace ProjectJ.Gameplay
             _move.AddCompositeBinding("2DVector")
                 .With("Up", "<Keyboard>/upArrow").With("Down", "<Keyboard>/downArrow")
                 .With("Left", "<Keyboard>/leftArrow").With("Right", "<Keyboard>/rightArrow");
+
+            _attack = new InputAction("Attack", InputActionType.Button);
+            _attack.AddBinding("<Gamepad>/buttonSouth"); // also driven by the on-screen attack button
+            _attack.AddBinding("<Keyboard>/space");
         }
 
         private void Start() => _attackTimer = new CooldownTimer(_self.Stats.AttackInterval);
@@ -53,16 +66,22 @@ namespace ProjectJ.Gameplay
         private void OnEnable()
         {
             _move.Enable();
+            _attack.Enable();
             _self.Died += OnDied;
         }
 
         private void OnDisable()
         {
             _move.Disable();
+            _attack.Disable();
             _self.Died -= OnDied;
         }
 
-        private void OnDestroy() => _move.Dispose();
+        private void OnDestroy()
+        {
+            _move.Dispose();
+            _attack.Dispose();
+        }
 
         private void OnDied()
         {
@@ -91,7 +110,12 @@ namespace ProjectJ.Gameplay
                 return;
             }
 
-            AutoCombat();
+            if (GameSettings.AutoCombat || IsAttackHeld) AutoCombat();
+            else
+            {
+                CurrentTarget = null;
+                Idle();
+            }
         }
 
         private void AutoCombat()

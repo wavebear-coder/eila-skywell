@@ -12,11 +12,14 @@ namespace ProjectJ.Tests.PlayMode
     {
         private HashSet<GameObject> _preexisting;
         private PrototypeBootstrap _boot;
+        private bool _autoCombatBefore;
 
         [SetUp]
         public void SetUp()
         {
             _preexisting = new HashSet<GameObject>(SceneManager.GetActiveScene().GetRootGameObjects());
+            _autoCombatBefore = GameSettings.AutoCombat;
+            GameSettings.AutoCombat = true;
             var ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
             ground.transform.localScale = new Vector3(5f, 1f, 5f);
         }
@@ -24,6 +27,7 @@ namespace ProjectJ.Tests.PlayMode
         [TearDown]
         public void TearDown()
         {
+            GameSettings.AutoCombat = _autoCombatBefore;
             foreach (var go in SceneManager.GetActiveScene().GetRootGameObjects())
                 if (!_preexisting.Contains(go)) Object.Destroy(go);
         }
@@ -67,6 +71,49 @@ namespace ProjectJ.Tests.PlayMode
             yield return new WaitForSeconds(1.5f);
             float d = CombatantRegistry.FlatDistance(PlayerPos, monster.transform.position);
             Assert.LessOrEqual(d, PrototypeBootstrap.Player.Self.Stats.AttackRange + 0.3f);
+        }
+
+        [UnityTest]
+        public IEnumerator Player_WithAutoCombatOff_NeitherChasesNorAttacks()
+        {
+            GameSettings.AutoCombat = false;
+            yield return Boot(0);
+            Vector3 start = PlayerPos;
+            var near = _boot.Spawner.SpawnAt(PlayerPos + new Vector3(1.2f, 0f, 0f));
+            var far = _boot.Spawner.SpawnAt(PlayerPos + new Vector3(-5f, 0f, 0f));
+            near.GetComponent<MonsterController>().enabled = false;
+            far.GetComponent<MonsterController>().enabled = false;
+            yield return new WaitForSeconds(1.5f);
+
+            Assert.AreEqual(near.Stats.MaxHealth, near.Health);
+            Assert.Less(CombatantRegistry.FlatDistance(start, PlayerPos), 0.05f);
+            Assert.IsNull(PrototypeBootstrap.Player.CurrentTarget);
+
+            // Skills still work manually.
+            Assert.AreEqual(CastResult.Success, PrototypeBootstrap.Player.GetComponent<SkillCaster>().TryCast(1));
+            Assert.Less(near.Health, near.Stats.MaxHealth);
+        }
+
+        [UnityTest]
+        public IEnumerator AttackButtonHeld_WithAutoCombatOff_ChasesAndAttacks()
+        {
+            GameSettings.AutoCombat = false;
+            yield return Boot(0);
+            var monster = _boot.Spawner.SpawnAt(PlayerPos + new Vector3(4f, 0f, 0f));
+            monster.GetComponent<MonsterController>().enabled = false;
+            var player = PrototypeBootstrap.Player;
+
+            player.AttackOverride = true;
+            yield return new WaitForSeconds(1.5f);
+            Assert.Less(monster.Health, monster.Stats.MaxHealth);
+
+            player.AttackOverride = false;
+            yield return null;
+            float hp = monster.Health;
+            Vector3 pos = PlayerPos;
+            yield return new WaitForSeconds(1f);
+            Assert.AreEqual(hp, monster.Health, "released button must stop attacking");
+            Assert.Less(CombatantRegistry.FlatDistance(pos, PlayerPos), 0.05f);
         }
 
         [UnityTest]

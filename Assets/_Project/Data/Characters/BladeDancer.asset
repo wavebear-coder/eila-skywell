@@ -19,7 +19,7 @@ MonoBehaviour:
     Defense: 10
     CritChance: 0.15
     CritMultiplier: 1.6
-    MoveSpeed: 5
+    MoveSpeed: 4.75
     AttackRange: 1.6
     AttackInterval: 0.7
   AggroRange: 6

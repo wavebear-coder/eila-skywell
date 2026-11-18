@@ -8,8 +8,8 @@ using UnityEngine.UI;
 namespace ProjectJ.UI
 {
     /// <summary>
-    /// Phase 1 mobile HUD built from code: virtual joystick (left), 3 skill buttons with cooldown sweep (right),
-    /// combo pips, player HP bar. Placeholder visuals; replaced by designed UI later.
+    /// Phase 1 mobile HUD built from code: virtual joystick (left), basic-attack button + 3 skill buttons with
+    /// cooldown sweep (right), auto-combat toggle, combo pips, player HP bar. Placeholder visuals; replaced by designed UI later.
     /// </summary>
     public sealed class PrototypeHud : MonoBehaviour
     {
@@ -27,7 +27,9 @@ namespace ProjectJ.UI
         private RectTransform _canvas;
         private SkillButtonView[] _buttons = new SkillButtonView[0];
         private Image _hpFill;
-        private Text _hpText, _comboText;
+        private Text _hpText, _comboText, _autoText;
+        private Image _autoBg, _attackBg;
+        private PlayerController _controller;
         private SkillCaster _caster;
         private Combatant _player;
 
@@ -38,10 +40,30 @@ namespace ProjectJ.UI
             BuildCanvas();
             BuildJoystick();
             BuildPlayerHealth();
+            BuildAutoCombatToggle();
+            BuildAttackButton();
         }
 
-        private void OnEnable() => PrototypeBootstrap.PlayerSpawned += Bind;
-        private void OnDisable() => PrototypeBootstrap.PlayerSpawned -= Bind;
+        private void OnEnable()
+        {
+            PrototypeBootstrap.PlayerSpawned += Bind;
+            GameSettings.AutoCombatChanged += RefreshAutoCombatToggle;
+            RefreshAutoCombatToggle(GameSettings.AutoCombat);
+        }
+
+        private void OnDisable()
+        {
+            PrototypeBootstrap.PlayerSpawned -= Bind;
+            GameSettings.AutoCombatChanged -= RefreshAutoCombatToggle;
+        }
+
+        private void RefreshAutoCombatToggle(bool on)
+        {
+            if (_autoBg == null) return;
+            _autoBg.color = on ? new Color(0.25f, 0.62f, 0.95f, 0.85f) : new Color(0.15f, 0.15f, 0.18f, 0.7f);
+            _autoText.text = on ? "자동 ON" : "자동 OFF";
+            _autoText.color = on ? Color.white : new Color(1f, 1f, 1f, 0.55f);
+        }
 
         private void Start()
         {
@@ -51,6 +73,7 @@ namespace ProjectJ.UI
         private void Bind(PlayerController player)
         {
             if (_caster != null) return;
+            _controller = player;
             _player = player.Self;
             _caster = player.GetComponent<SkillCaster>();
             BuildSkillButtons();
@@ -71,6 +94,8 @@ namespace ProjectJ.UI
         private void Update()
         {
             if (_player == null) return;
+
+            _attackBg.color = _controller.IsAttackHeld ? AttackPressedColor : AttackIdleColor;
 
             float hp = _player.HealthFraction;
             _hpFill.fillAmount = hp;
@@ -95,6 +120,45 @@ namespace ProjectJ.UI
         }
 
         // ---------- construction ----------
+
+        // Right-bottom cluster layout (anchor = bottom-right corner, reference 1920x1080):
+        // basic attack in the corner, skills arced around it, toggle + combo label above.
+        private static readonly Vector2 AttackPos = new Vector2(-170f, 170f);
+        private const float AttackSize = 220f;
+        private static readonly Vector2[] SkillPositions = { new Vector2(-430f, 130f), new Vector2(-400f, 330f), new Vector2(-200f, 400f) };
+        private static readonly float[] SkillSizes = { 160f, 160f, 180f };
+        private static readonly Vector2 AutoTogglePos = new Vector2(-200f, 550f);
+        private static readonly Vector2 ComboPos = new Vector2(-440f, 450f);
+        private static readonly Color AttackIdleColor = new Color(0.55f, 0.45f, 0.38f, 0.85f);
+        private static readonly Color AttackPressedColor = new Color(0.95f, 0.75f, 0.45f, 0.95f);
+
+        private void BuildAttackButton()
+        {
+            // OnScreenButton presses <Gamepad>/buttonSouth, which PlayerController's Attack action reads.
+            // Like the joystick, it needs its control path before OnEnable, so build it inactive.
+            var go = new GameObject("AttackButton", typeof(RectTransform));
+            go.SetActive(false);
+            var rt = (RectTransform)go.transform;
+            rt.SetParent(_canvas, false);
+            Anchor(rt, new Vector2(1f, 0f), AttackPos, new Vector2(AttackSize, AttackSize));
+            _attackBg = go.AddComponent<Image>();
+            _attackBg.sprite = PlaceholderSprites.SoftCircle;
+            _attackBg.color = AttackIdleColor;
+            var button = go.AddComponent<OnScreenButton>();
+            button.controlPath = "<Gamepad>/buttonSouth";
+
+            var label = NewText("Label", rt, 40, TextAnchor.MiddleCenter);
+            Stretch(label.rectTransform);
+            label.text = "공격";
+            AddOutline(label);
+
+            var key = NewText("Key", rt, 22, TextAnchor.LowerCenter);
+            Stretch(key.rectTransform);
+            key.rectTransform.anchoredPosition = new Vector2(0f, -36f);
+            key.text = "Space";
+            key.color = new Color(1f, 1f, 1f, 0.6f);
+            go.SetActive(true);
+        }
 
         private static void EnsureEventSystem()
         {
@@ -176,12 +240,25 @@ namespace ProjectJ.UI
             name.text = "Lv.1 칼날무희";
         }
 
+        private void BuildAutoCombatToggle()
+        {
+            // Above the skill cluster (see layout constants).
+            var rt = NewRect("AutoCombatToggle", _canvas);
+            Anchor(rt, new Vector2(1f, 0f), AutoTogglePos, new Vector2(170f, 64f));
+            _autoBg = rt.gameObject.AddComponent<Image>();
+            _autoBg.sprite = PlaceholderSprites.White;
+            var button = rt.gameObject.AddComponent<Button>();
+            button.targetGraphic = _autoBg;
+            button.onClick.AddListener(() => GameSettings.AutoCombat = !GameSettings.AutoCombat);
+
+            _autoText = NewText("Label", rt, 30, TextAnchor.MiddleCenter);
+            Stretch(_autoText.rectTransform);
+            AddOutline(_autoText);
+            RefreshAutoCombatToggle(GameSettings.AutoCombat);
+        }
+
         private void BuildSkillButtons()
         {
-            // Layout: finisher (slot 2) big at the corner, builders arced around it.
-            Vector2[] positions = { new Vector2(-470f, 150f), new Vector2(-330f, 330f), new Vector2(-200f, 170f) };
-            float[] sizes = { 170f, 170f, 220f };
-
             var skills = _caster.Skills;
             _buttons = new SkillButtonView[skills.Count];
             for (int i = 0; i < skills.Count; i++)
@@ -189,8 +266,8 @@ namespace ProjectJ.UI
                 int slot = i;
                 var skill = skills[i];
                 var rt = NewRect($"Skill{i + 1}", _canvas);
-                Vector2 pos = i < positions.Length ? positions[i] : new Vector2(-200f - 180f * i, 150f);
-                float size = i < sizes.Length ? sizes[i] : 160f;
+                Vector2 pos = i < SkillPositions.Length ? SkillPositions[i] : new Vector2(-200f - 180f * i, 150f);
+                float size = i < SkillSizes.Length ? SkillSizes[i] : 160f;
                 Anchor(rt, new Vector2(1f, 0f), pos, new Vector2(size, size));
 
                 var bg = rt.gameObject.AddComponent<Image>();
@@ -200,7 +277,7 @@ namespace ProjectJ.UI
                 button.targetGraphic = bg;
                 button.onClick.AddListener(() => _caster.TryCast(slot));
 
-                var label = NewText("Label", rt, size > 200f ? 34 : 30, TextAnchor.MiddleCenter);
+                var label = NewText("Label", rt, size > 170f ? 32 : 28, TextAnchor.MiddleCenter);
                 Stretch(label.rectTransform);
                 label.text = skill.DisplayName;
                 AddOutline(label);
@@ -238,7 +315,7 @@ namespace ProjectJ.UI
             }
 
             _comboText = NewText("Combo", _canvas, 40, TextAnchor.MiddleCenter);
-            Anchor(_comboText.rectTransform, new Vector2(1f, 0f), new Vector2(-330f, 470f), new Vector2(360f, 60f));
+            Anchor(_comboText.rectTransform, new Vector2(1f, 0f), ComboPos, new Vector2(280f, 60f));
             AddOutline(_comboText);
         }
 

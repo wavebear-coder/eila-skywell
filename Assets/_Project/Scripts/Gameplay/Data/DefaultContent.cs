@@ -17,7 +17,7 @@ namespace ProjectJ.Gameplay
             d.Stats = new CombatStats
             {
                 MaxHealth = 320f, Attack = 28f, Defense = 10f, CritChance = 0.15f, CritMultiplier = 1.6f,
-                MoveSpeed = 5f, AttackRange = 1.6f, AttackInterval = 0.7f,
+                MoveSpeed = 4.75f, AttackRange = 1.6f, AttackInterval = 0.7f,
             };
             d.PlaceholderColor = new Color(0.86f, 0.32f, 0.38f);
             d.Scale = 1f;
@@ -32,7 +32,7 @@ namespace ProjectJ.Gameplay
             d.Stats = new CombatStats
             {
                 MaxHealth = 120f, Attack = 9f, Defense = 5f, CritChance = 0.05f, CritMultiplier = 1.5f,
-                MoveSpeed = 3f, AttackRange = 1.3f, AttackInterval = 1.4f,
+                MoveSpeed = 2.85f, AttackRange = 1.3f, AttackInterval = 1.4f,
             };
             d.AggroRange = 6f;
             d.LeashRange = 12f;
