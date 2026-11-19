@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace ProjectJ.Core.Growth
 {
@@ -13,6 +14,18 @@ namespace ProjectJ.Core.Growth
         public int Exp;
         public int FreePoints;
         public PrimaryStats Allocated;
+        /// <summary>Skill ids learned from skill books (스킬서).</summary>
+        public List<string> LearnedSkills = new List<string>();
+
+        public bool Knows(string skillId) => LearnedSkills != null && LearnedSkills.Contains(skillId);
+
+        /// <summary>False if already known.</summary>
+        public bool Learn(string skillId)
+        {
+            if (string.IsNullOrEmpty(skillId) || Knows(skillId)) return false;
+            (LearnedSkills ??= new List<string>()).Add(skillId);
+            return true;
+        }
 
         public bool IsMaxLevel => Level >= LevelCurve.MaxLevel;
         public int ExpToNext => LevelCurve.ExpToNext(Level);

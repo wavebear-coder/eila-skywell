@@ -94,6 +94,15 @@ namespace ProjectJ.Gameplay
         public void ReceiveDamage(DamageResult result, Combatant source)
         {
             if (IsDead) return;
+            // Town rule: no combat inside a safe zone, in either direction.
+            if (SafeZone.IsSafe(this) || SafeZone.IsSafe(source)) return;
+            if (result.IsMiss)
+            {
+                // Dodged: listeners still hear about it ("MISS" popup), nothing else changes.
+                Damaged?.Invoke(result, source);
+                AnyDamaged?.Invoke(this, result, source);
+                return;
+            }
             int amount = Shield.Absorb(result.Amount, Time.time);
             var applied = new DamageResult(amount, result.IsCritical, result.Amount - amount);
             Health = Mathf.Max(0f, Health - amount);
@@ -115,6 +124,13 @@ namespace ProjectJ.Gameplay
             int restored = Mathf.RoundToInt(Health - before);
             if (restored > 0) AnyHealed?.Invoke(this, restored, source);
             return restored;
+        }
+
+        /// <summary>Quiet passive regeneration (no heal event / popup). Used by town rest.</summary>
+        public void Regenerate(float amount)
+        {
+            if (IsDead || amount <= 0f) return;
+            Health = Mathf.Min(Stats.MaxHealth, Health + amount);
         }
 
         public void HealToFull()

@@ -19,9 +19,33 @@ namespace ProjectJ.Gameplay
 
         public static DamageResult Hit(Combatant attacker, Combatant defender, float multiplier)
         {
-            var result = DamageCalculator.Calculate(EffectiveAttack(attacker, defender), defender.Stats, multiplier, Random);
+            float now = Time.time;
+            float accuracy = attacker != null ? attacker.Status.Magnitude(StatusKind.AccuracyUp, now) : 0f;
+            if (HitChance.Rolls(accuracy, Evasion(defender, now), Random))
+            {
+                defender.ReceiveDamage(DamageResult.Miss, attacker);
+                return DamageResult.Miss;
+            }
+            var result = DamageCalculator.Calculate(EffectiveAttack(attacker, defender), EffectiveDefense(defender, now), multiplier, Random);
             defender.ReceiveDamage(result, attacker);
             return result;
+        }
+
+        /// <summary>Monster evasion from data (by level) plus any 회피 buff.</summary>
+        public static float Evasion(Combatant c, float now)
+        {
+            if (c == null) return 0f;
+            float e = c.Status.Magnitude(StatusKind.EvasionUp, now);
+            if (c.Team == Team.Monster && c.Data != null) e += c.Data.EffectiveEvasion;
+            return e;
+        }
+
+        /// <summary>Defender stats after 방어 buffs.</summary>
+        public static CombatStats EffectiveDefense(Combatant defender, float now)
+        {
+            var stats = defender.Stats;
+            stats.Defense *= 1f + defender.Status.Magnitude(StatusKind.DefenseUp, now);
+            return stats;
         }
 
         /// <summary>Attacker stats after its own buffs and the defender's marks.</summary>
@@ -29,7 +53,8 @@ namespace ProjectJ.Gameplay
         {
             float now = Time.time;
             var stats = attacker.Stats;
-            stats.Attack *= 1f + attacker.Status.Magnitude(StatusKind.AttackUp, now);
+            stats.Attack *= (1f + attacker.Status.Magnitude(StatusKind.AttackUp, now)) *
+                            (1f + attacker.Status.Magnitude(StatusKind.StrengthUp, now));
             if (defender != null && ReferenceEquals(defender.Status.Source(StatusKind.Mark, now), attacker))
                 stats.CritChance += defender.Status.Magnitude(StatusKind.Mark, now);
             return stats;

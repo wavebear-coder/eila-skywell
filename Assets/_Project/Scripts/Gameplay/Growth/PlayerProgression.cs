@@ -22,6 +22,12 @@ namespace ProjectJ.Gameplay
         /// <summary>Raid companions use progression for stats/unlocks only.</summary>
         public bool EarnsExp = true;
 
+        /// <summary>When on, skills above level 1 also need their skill book (스킬서) to be learned.</summary>
+        public bool RequireSkillBooks;
+
+        public float MaxMana { get; private set; } = 50f;
+        public float ManaRegen { get; private set; } = 2f;
+
         public ClassData Class { get; private set; }
         public CharacterProgress Progress { get; private set; } = new CharacterProgress();
         public ClassGrowthProfile Profile { get; private set; }
@@ -58,6 +64,7 @@ namespace ProjectJ.Gameplay
             {
                 Recalculate();
                 _self.HealToFull();
+                if (TryGetComponent<SkillCaster>(out var caster)) caster.RefillMana();
                 for (int lv = before + 1; lv <= Progress.Level; lv++) LevelUp?.Invoke(lv);
                 LevelUpEffect();
             }
@@ -90,7 +97,19 @@ namespace ProjectJ.Gameplay
             Changed?.Invoke();
         }
 
-        public bool IsUnlocked(SkillData skill) => skill != null && Progress.Level >= skill.UnlockLevel;
+        public bool IsUnlocked(SkillData skill) => skill != null && Progress.Level >= skill.UnlockLevel && IsLearned(skill);
+
+        /// <summary>Level-1 skills are innate; others need their book when <see cref="RequireSkillBooks"/> is on.</summary>
+        public bool IsLearned(SkillData skill) =>
+            skill != null && (!RequireSkillBooks || skill.UnlockLevel <= 1 || Progress.Knows(skill.Id));
+
+        /// <summary>Learns a skill book for this character. False if already known.</summary>
+        public bool Learn(SkillData skill)
+        {
+            if (skill == null || !Progress.Learn(skill.Id)) return false;
+            Changed?.Invoke();
+            return true;
+        }
 
         private void Recalculate()
         {
@@ -99,6 +118,8 @@ namespace ProjectJ.Gameplay
             TotalPrimary = Primary + bonus.Primary;
             _self.SetStats(StatFormula.Derive(Profile, Progress.Level, Primary, bonus));
             _self.HealPower = StatFormula.HealPower(TotalPrimary);
+            MaxMana = StatFormula.MaxMana(Progress.Level, TotalPrimary);
+            ManaRegen = StatFormula.ManaRegen(MaxMana, TotalPrimary);
         }
 
         private void OnAnyDied(Combatant victim, Combatant killer)

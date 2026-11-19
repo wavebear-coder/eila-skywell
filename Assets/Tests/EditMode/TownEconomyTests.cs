@@ -1,0 +1,203 @@
+using System.Collections.Generic;
+using NUnit.Framework;
+using ProjectJ.Core.Combat;
+using ProjectJ.Core.Growth;
+using ProjectJ.Core.Items;
+using ProjectJ.Core.Save;
+using UnityEngine;
+
+namespace ProjectJ.Tests.EditMode
+{
+    /// <summary>Consumable catalog, potion stacks, storage, miss rule, mana formula and save v2.</summary>
+    public class TownEconomyTests
+    {
+        private sealed class CountingRandom : IRandomSource
+        {
+            private readonly float _value;
+            public int Calls;
+            public CountingRandom(float value) => _value = value;
+
+            public float NextFloat()
+            {
+                Calls++;
+                return _value;
+            }
+        }
+
+        private static ItemInstance Item(long uid) => new ItemInstance
+        {
+            Uid = uid, TemplateId = "t", Name = "x", SlotType = ItemSlotType.Weapon, ItemLevel = 1, MainStat = ItemStat.Attack, MainValue = 5f,
+        };
+
+        [Test]
+        public void Catalog_HasHpMpAndFiveGradesPerBuff_BetterGradeIsStrongerLongerPricier()
+        {
+            Assert.IsNotNull(ConsumableCatalog.Find(ConsumableCatalog.HpPotion));
+            Assert.IsNotNull(ConsumableCatalog.Find(ConsumableCatalog.MpPotion));
+            Assert.AreEqual(2 + 4 * 5, ConsumableCatalog.All.Count);
+            foreach (var kind in new[] { ConsumableKind.Strength, ConsumableKind.Accuracy, ConsumableKind.Evasion, ConsumableKind.Defense })
+            {
+                for (int grade = 1; grade < 5; grade++)
+                {
+                    var better = ConsumableCatalog.Find(ConsumableCatalog.BuffId(kind, grade));
+                    var worse = ConsumableCatalog.Find(ConsumableCatalog.BuffId(kind, grade + 1));
+                    Assert.IsNotNull(better, $"{kind} {grade}");
+                    Assert.IsTrue(better.IsBuff);
+                    Assert.Greater(better.Magnitude, worse.Magnitude, $"{kind}: grade {grade} stronger than {grade + 1}");
+                    Assert.Greater(better.Price, worse.Price);
+                    Assert.GreaterOrEqual(better.Duration, worse.Duration);
+                }
+            }
+        }
+
+        [Test]
+        public void Consumables_StackCapAndTake()
+        {
+            var bag = new Inventory();
+            int changes = 0;
+            bag.Changed += () => changes++;
+            Assert.AreEqual(5, bag.AddConsumable(ConsumableCatalog.HpPotion, 5));
+            Assert.AreEqual(5, bag.CountOf(ConsumableCatalog.HpPotion));
+            Assert.AreEqual(ConsumableStack.MaxStack - 5, bag.AddConsumable(ConsumableCatalog.HpPotion, 5000));
+            Assert.AreEqual(ConsumableStack.MaxStack, bag.CountOf(ConsumableCatalog.HpPotion));
+            Assert.AreEqual(0, bag.AddConsumable(ConsumableCatalog.HpPotion, 1), "full stack");
+
+            var bag2 = new Inventory();
+            bag2.AddConsumable(ConsumableCatalog.MpPotion, 1);
+            Assert.IsTrue(bag2.TryTakeConsumable(ConsumableCatalog.MpPotion));
+            Assert.IsFalse(bag2.TryTakeConsumable(ConsumableCatalog.MpPotion));
+            Assert.AreEqual(0, bag2.Consumables.Count, "empty stacks are removed");
+            Assert.Greater(changes, 0);
+            Assert.AreEqual(0, bag.Items.Count, "potions don't use bag slots");
+        }
+
+        [Test]
+        public void SpendGold_OnlyWhenAffordable()
+        {
+            var bag = new Inventory { Gold = 100 };
+            Assert.IsFalse(bag.TrySpendGold(101));
+            Assert.AreEqual(100, bag.Gold);
+            Assert.IsTrue(bag.TrySpendGold(60));
+            Assert.AreEqual(40, bag.Gold);
+        }
+
+        [Test]
+        public void Storage_DepositWithdraw_KeepsTheSameItem_AndRespectsCapacity()
+        {
+            var bag = new Inventory();
+            var storage = new Storage { Capacity = 1 };
+            var a = Item(1);
+            var b = Item(2);
+            bag.TryAdd(a);
+            bag.TryAdd(b);
+            Assert.IsTrue(storage.Deposit(bag, 1));
+            Assert.IsNull(bag.Find(1));
+            Assert.AreSame(a, storage.Find(1));
+            Assert.IsFalse(storage.Deposit(bag, 2), "storage full");
+            Assert.IsFalse(storage.Deposit(bag, 99), "not in the bag");
+
+            bag.Capacity = 1; // bag holds b → full
+            Assert.IsFalse(storage.Withdraw(bag, 1), "bag full");
+            bag.Capacity = 40;
+            Assert.IsTrue(storage.Withdraw(bag, 1));
+            Assert.AreSame(a, bag.Find(1));
+            Assert.AreEqual(0, storage.Items.Count);
+        }
+
+        [Test]
+        public void MissChance_IsEvasionMinusAccuracy_Clamped_AndZeroDoesNotRoll()
+        {
+            Assert.AreEqual(0.1f, HitChance.MissChance(0f, 0.1f), 1e-6);
+            Assert.AreEqual(0f, HitChance.MissChance(0.2f, 0.1f), 1e-6, "accuracy cancels evasion");
+            Assert.AreEqual(HitChance.MaxMiss, HitChance.MissChance(0f, 5f), 1e-6);
+
+            var rng = new CountingRandom(0f);
+            Assert.IsFalse(HitChance.Rolls(0f, 0f, rng));
+            Assert.AreEqual(0, rng.Calls, "no evasion → no random number used (keeps old damage sequences)");
+            Assert.IsTrue(HitChance.Rolls(0f, 0.1f, rng));
+            Assert.AreEqual(1, rng.Calls);
+            Assert.IsFalse(HitChance.Rolls(0f, 0.1f, new CountingRandom(0.5f)));
+            Assert.IsTrue(DamageResult.Miss.IsMiss);
+            Assert.AreEqual(0, DamageResult.Miss.Amount);
+        }
+
+        [Test]
+        public void Mana_GrowsWithLevelAndIntelligence()
+        {
+            var none = new PrimaryStats();
+            Assert.AreEqual(50f, StatFormula.MaxMana(1, none), 1e-4);
+            Assert.Greater(StatFormula.MaxMana(10, none), StatFormula.MaxMana(1, none));
+            Assert.Greater(StatFormula.MaxMana(1, new PrimaryStats(0, 0, 5, 0, 0, 0)), StatFormula.MaxMana(1, none));
+            Assert.Greater(StatFormula.ManaRegen(100f, none), 0f);
+        }
+
+        [Test]
+        public void Progress_LearnsEachSkillOnce()
+        {
+            var p = new CharacterProgress();
+            Assert.IsFalse(p.Knows("s"));
+            Assert.IsTrue(p.Learn("s"));
+            Assert.IsFalse(p.Learn("s"));
+            Assert.IsTrue(p.Knows("s"));
+            Assert.IsFalse(p.Learn(""));
+        }
+
+        [Test]
+        public void SaveV2_RoundTripsPotionsStorageAndLearnedSkills()
+        {
+            var data = new SaveData();
+            data.Bag.AddConsumable(ConsumableCatalog.BuffId(ConsumableKind.Strength, 1), 3);
+            data.Storage.Items.Add(Item(7));
+            data.GetOrAddClass(0).Progress.Learn("bd_whirl_dance");
+            data.SkillsGrandfathered = true;
+
+            var back = JsonUtility.FromJson<SaveData>(JsonUtility.ToJson(data));
+            Assert.AreEqual(SaveCheck.Ok, SaveRules.Migrate(back));
+            SaveRules.Sanitize(back);
+            Assert.AreEqual(3, back.Bag.CountOf(ConsumableCatalog.BuffId(ConsumableKind.Strength, 1)));
+            Assert.AreEqual(7, back.Storage.Items[0].Uid);
+            Assert.IsTrue(back.FindClass(0).Progress.Knows("bd_whirl_dance"));
+            Assert.IsTrue(back.SkillsGrandfathered);
+            Assert.AreEqual(7, back.LastItemUid, "storage ids count towards the uid counter");
+        }
+
+        [Test]
+        public void MigrateFromV1_AsksForSkillGrandfathering()
+        {
+            var v1 = JsonUtility.FromJson<SaveData>("{\"Version\":1,\"Bag\":{\"Gold\":5},\"Classes\":[]}");
+            Assert.AreEqual(SaveCheck.Ok, SaveRules.Migrate(v1));
+            SaveRules.Sanitize(v1);
+            Assert.AreEqual(SaveData.CurrentVersion, v1.Version);
+            Assert.IsFalse(v1.SkillsGrandfathered);
+            Assert.IsNotNull(v1.Storage);
+            Assert.AreEqual(0, v1.Storage.Items.Count);
+            Assert.AreEqual(5, v1.Bag.Gold);
+        }
+
+        [Test]
+        public void Sanitize_MergesAndDropsBadPotionStacks_AndDedupesItemsAcrossBagAndStorage()
+        {
+            var data = new SaveData();
+            data.Bag.Consumables = new List<ConsumableStack>
+            {
+                new ConsumableStack { Id = ConsumableCatalog.HpPotion, Count = 600 },
+                new ConsumableStack { Id = ConsumableCatalog.HpPotion, Count = 600 },
+                new ConsumableStack { Id = "nope", Count = 3 },
+                new ConsumableStack { Id = ConsumableCatalog.MpPotion, Count = -2 },
+            };
+            data.Bag.Items.Add(Item(1));
+            data.Storage.Items.Add(Item(1)); // duplicate uid
+            data.Storage.Items.Add(Item(2));
+            data.Storage.Capacity = 1;
+            data.GetOrAddClass(0).Progress.LearnedSkills = new List<string> { "a", "a", "", null };
+
+            SaveRules.Sanitize(data);
+            Assert.AreEqual(1, data.Bag.Consumables.Count);
+            Assert.AreEqual(ConsumableStack.MaxStack, data.Bag.CountOf(ConsumableCatalog.HpPotion));
+            Assert.AreEqual(1, data.Storage.Items.Count);
+            Assert.AreEqual(2, data.Storage.Items[0].Uid);
+            Assert.AreEqual(Storage.DefaultCapacity, data.Storage.Capacity);
+            CollectionAssert.AreEqual(new[] { "a" }, data.FindClass(0).Progress.LearnedSkills);
+        }
+    }
+}

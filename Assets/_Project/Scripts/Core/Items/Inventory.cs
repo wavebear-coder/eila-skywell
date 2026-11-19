@@ -15,6 +15,8 @@ namespace ProjectJ.Core.Items
         public int Shards;
         /// <summary>균열 핵: raid material for +11 and above (source arrives with raids).</summary>
         public int RiftCores;
+        /// <summary>Stackable consumables (potions). Do not use bag slots.</summary>
+        public List<ConsumableStack> Consumables = new List<ConsumableStack>();
 
         [field: NonSerialized] public event Action Changed;
 
@@ -73,6 +75,43 @@ namespace ProjectJ.Core.Items
             if (item == null) return false;
             Items.Remove(item);
             Shards += item.DismantleShards;
+            Changed?.Invoke();
+            return true;
+        }
+
+        public int CountOf(string consumableId)
+        {
+            var s = Consumables.Find(c => c.Id == consumableId);
+            return s != null ? s.Count : 0;
+        }
+
+        /// <summary>Adds up to the stack cap; returns how many were actually added.</summary>
+        public int AddConsumable(string consumableId, int count)
+        {
+            if (string.IsNullOrEmpty(consumableId) || count <= 0) return 0;
+            var s = Consumables.Find(c => c.Id == consumableId);
+            if (s == null) Consumables.Add(s = new ConsumableStack { Id = consumableId });
+            int added = Math.Min(count, ConsumableStack.MaxStack - s.Count);
+            s.Count += added;
+            if (added > 0) Changed?.Invoke();
+            return added;
+        }
+
+        public bool TryTakeConsumable(string consumableId)
+        {
+            var s = Consumables.Find(c => c.Id == consumableId);
+            if (s == null || s.Count <= 0) return false;
+            s.Count--;
+            if (s.Count == 0) Consumables.Remove(s);
+            Changed?.Invoke();
+            return true;
+        }
+
+        /// <summary>Pays <paramref name="gold"/> if affordable.</summary>
+        public bool TrySpendGold(int gold)
+        {
+            if (gold < 0 || Gold < gold) return false;
+            Gold -= gold;
             Changed?.Invoke();
             return true;
         }

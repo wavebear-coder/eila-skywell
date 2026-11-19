@@ -15,6 +15,14 @@ namespace ProjectJ.Core.Combat
         Mark,
         /// <summary>Attack × (1 + magnitude).</summary>
         AttackUp,
+        /// <summary>힘의 물약: Attack × (1 + magnitude), stacks with <see cref="AttackUp"/>.</summary>
+        StrengthUp,
+        /// <summary>명중의 물약: + magnitude to hit (offsets the target's evasion).</summary>
+        AccuracyUp,
+        /// <summary>회피의 물약: + magnitude chance to dodge attacks.</summary>
+        EvasionUp,
+        /// <summary>방어의 물약: Defense × (1 + magnitude).</summary>
+        DefenseUp,
     }
 
     /// <summary>
@@ -23,7 +31,7 @@ namespace ProjectJ.Core.Combat
     /// </summary>
     public sealed class StatusSet
     {
-        private const int KindCount = 6;
+        private const int KindCount = 10;
         private readonly float[] _until = new float[KindCount];
         private readonly float[] _magnitude = new float[KindCount];
         private readonly object[] _source = new object[KindCount];

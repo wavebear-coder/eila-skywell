@@ -17,6 +17,12 @@ namespace ProjectJ.Gameplay
         public LootTableData LootTable;
         public float AggroRange = 6f;
         public float LeashRange = 12f;
+        [Tooltip("Chance to dodge player attacks (0..1). -1 = by level: 1.2% per level above 1, max 15%. " +
+                 "명중의 물약 offsets it.")]
+        public float Evasion = -1f;
+
+        /// <summary>Evasion actually used in combat (see <see cref="Evasion"/>).</summary>
+        public float EffectiveEvasion => Evasion >= 0f ? Evasion : Mathf.Min(0.15f, Mathf.Max(0, Level - 1) * 0.012f);
 
         [Header("Presentation")]
         [Tooltip("Optional real art. When empty a generated placeholder sprite is used.")]

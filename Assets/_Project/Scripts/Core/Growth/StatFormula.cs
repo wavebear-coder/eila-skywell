@@ -47,6 +47,14 @@ namespace ProjectJ.Core.Growth
             equipment.ApplyTo(Derive(profile, level, primary + equipment.Primary));
 
         /// <summary>Multiplier applied to heals cast by the character.</summary>
+        /// <summary>MP pool: 50 + 6/level + 4/지능 + 3/정신.</summary>
+        public static float MaxMana(int level, PrimaryStats primary) =>
+            50f + 6f * Math.Max(0, level - 1) + 4f * Math.Max(0f, primary.Intelligence) + 3f * Math.Max(0f, primary.Spirit);
+
+        /// <summary>MP per second: 1.5 + 1% of max + 0.15/정신.</summary>
+        public static float ManaRegen(float maxMana, PrimaryStats primary) =>
+            1.5f + maxMana * 0.01f + 0.15f * Math.Max(0f, primary.Spirit);
+
         public static float HealPower(PrimaryStats primary) => 1f + Math.Max(0f, primary.Spirit) * HealPowerPerSpirit;
     }
 }

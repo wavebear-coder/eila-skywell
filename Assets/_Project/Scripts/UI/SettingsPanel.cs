@@ -10,7 +10,9 @@ namespace ProjectJ.UI
     internal sealed class SettingsPanel
     {
         private readonly GameObject _root, _confirm;
-        private readonly Text _status;
+        private readonly Text _status, _shakeLabel;
+        private readonly Image _shakeBg, _fpsBg, _potionBg;
+        private readonly Text _fpsLabel, _potionLabel;
 
         public bool IsOpen => _root.activeSelf;
 
@@ -35,7 +37,7 @@ namespace ProjectJ.UI
             rt.anchorMin = rt.anchorMax = new Vector2(0f, 1f);
             rt.pivot = new Vector2(0f, 1f);
             rt.anchoredPosition = new Vector2(60f, -120f);
-            rt.sizeDelta = new Vector2(880f, 260f);
+            rt.sizeDelta = new Vector2(580f, 300f); // right side: toggles
             _status.horizontalOverflow = HorizontalWrapMode.Wrap;
             _status.supportRichText = true;
 
@@ -49,6 +51,33 @@ namespace ProjectJ.UI
 
             var reset = NewButton(frame, "ResetData", "데이터 초기화", 30, new Color(0.6f, 0.25f, 0.25f), () => _confirm.SetActive(true));
             Anchor(reset.background.rectTransform, new Vector2(0.5f, 0f), new Vector2(200f, 80f), new Vector2(320f, 72f));
+
+            var shake = NewButton(frame, "ScreenShakeToggle", "", 28, Color.white, () =>
+            {
+                GameSettings.ScreenShake = !GameSettings.ScreenShake;
+                RefreshShake();
+            });
+            Anchor(shake.background.rectTransform, new Vector2(1f, 1f), new Vector2(-190f, -150f), new Vector2(300f, 64f));
+            _shakeBg = shake.background;
+            _shakeLabel = shake.label;
+            var fps = NewButton(frame, "FrameRateToggle", "", 28, Color.white, () =>
+            {
+                GameSettings.HighFrameRate = !GameSettings.HighFrameRate;
+                RefreshShake();
+            });
+            Anchor(fps.background.rectTransform, new Vector2(1f, 1f), new Vector2(-190f, -230f), new Vector2(300f, 64f));
+            _fpsBg = fps.background;
+            _fpsLabel = fps.label;
+
+            var potion = NewButton(frame, "AutoPotionToggle", "", 28, Color.white, () =>
+            {
+                GameSettings.AutoPotion = !GameSettings.AutoPotion;
+                RefreshShake();
+            });
+            Anchor(potion.background.rectTransform, new Vector2(1f, 1f), new Vector2(-190f, -310f), new Vector2(300f, 64f));
+            _potionBg = potion.background;
+            _potionLabel = potion.label;
+            RefreshShake();
 
             // Confirmation overlay.
             var confirm = NewImage("Confirm", frame, new Color(0.05f, 0.05f, 0.07f, 0.97f));
@@ -77,6 +106,20 @@ namespace ProjectJ.UI
             _root.SetActive(open);
             _confirm.SetActive(false);
             if (open) Refresh();
+        }
+
+        private void RefreshShake()
+        {
+            bool on = GameSettings.ScreenShake;
+            _shakeBg.color = on ? new Color(0.25f, 0.62f, 0.95f, 0.9f) : new Color(0.2f, 0.2f, 0.24f, 0.9f);
+            _shakeLabel.text = on ? "화면 흔들림 ON" : "화면 흔들림 OFF";
+            if (_fpsBg == null) return; // first call happens before the other toggles exist
+            bool high = GameSettings.HighFrameRate;
+            _fpsBg.color = high ? new Color(0.85f, 0.55f, 0.25f, 0.9f) : new Color(0.25f, 0.62f, 0.95f, 0.9f);
+            _fpsLabel.text = high ? "60 FPS (고성능)" : "30 FPS (절전)";
+            bool auto = GameSettings.AutoPotion;
+            _potionBg.color = auto ? new Color(0.25f, 0.62f, 0.95f, 0.9f) : new Color(0.2f, 0.2f, 0.24f, 0.9f);
+            _potionLabel.text = auto ? "자동 물약 ON" : "자동 물약 OFF";
         }
 
         public void Refresh()

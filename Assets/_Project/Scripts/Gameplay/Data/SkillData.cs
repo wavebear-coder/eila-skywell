@@ -45,6 +45,8 @@ namespace ProjectJ.Gameplay
         public ComboRole Combo = ComboRole.None;
         [Min(1)] public int UnlockLevel = 1;
         [Min(0f)] public float Cooldown = 5f;
+        [Tooltip("MP per cast. -1 = automatic: 4 + 1.6 × cooldown (rounded).")]
+        public int ManaCost = -1;
         [Tooltip("Damage multiplier (heal multiplier for heals, max-HP fraction for shields).")]
         [Min(0f)] public float DamageMultiplier = 1f;
         [Tooltip("Shape-specific extra: guard-gauge bonus, constellation area multiplier.")]
@@ -67,5 +69,7 @@ namespace ProjectJ.Gameplay
         public bool PlacesStar;
 
         public Color EffectColor = Color.white;
+
+        public int EffectiveManaCost => ManaCost >= 0 ? ManaCost : Mathf.RoundToInt(4f + 1.6f * Cooldown);
     }
 }

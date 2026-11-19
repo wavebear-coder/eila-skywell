@@ -14,13 +14,13 @@ namespace ProjectJ.Gameplay
         private const int CharW = 64, CharH = 96;
         private const float PixelsPerUnit = 64f;
 
-        private static Sprite _white, _softCircle, _ring;
+        private static Sprite _white, _softCircle, _ring, _spark, _vignette, _arrow, _disc;
         private static readonly Dictionary<Color, Sprite[]> CharacterCache = new Dictionary<Color, Sprite[]>();
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics()
         {
-            _white = _softCircle = _ring = null;
+            _white = _softCircle = _ring = _spark = _vignette = _arrow = _disc = null;
             CharacterCache.Clear();
         }
 
@@ -41,6 +41,54 @@ namespace ProjectJ.Gameplay
             float a = d > 1f ? 0f : Mathf.Clamp01(1f - Mathf.Abs(d - 0.9f) * 12f) + (d < 0.9f ? 0.18f : 0f);
             return new Color(1f, 1f, 1f, Mathf.Clamp01(a));
         }), 128f, new Vector2(0.5f, 0.5f)));
+
+        /// <summary>1 unit four-point star burst with a soft core (hit spark), pivot centre.</summary>
+        public static Sprite Spark => _spark != null ? _spark : (_spark = BuildSmooth(Fill(96, 96, (x, y) =>
+        {
+            float dx = Mathf.Abs(x + 0.5f - 48f) / 48f, dy = Mathf.Abs(y + 0.5f - 48f) / 48f;
+            float r = Mathf.Sqrt(dx * dx + dy * dy);
+            // Two thin diamonds (+ and ×) make an 8-ray burst; the core glow fills the middle.
+            float plus = Mathf.Clamp01(1f - (dx * 7f + dy)) + Mathf.Clamp01(1f - (dy * 7f + dx));
+            float u = (dx + dy) * 0.7071f, v = Mathf.Abs(dx - dy) * 0.7071f;
+            float cross = (Mathf.Clamp01(1f - (v * 9f + u * 1.5f)) ) * 0.7f;
+            float core = Mathf.Clamp01(1f - r * 2.6f);
+            return new Color(1f, 1f, 1f, Mathf.Clamp01(plus + cross + core));
+        }), 96f));
+
+        /// <summary>Screen-edge vignette: clear centre, opaque edges (HUD damage flash), stretched to fill.</summary>
+        public static Sprite Vignette => _vignette != null ? _vignette : (_vignette = BuildSmooth(Fill(128, 72, (x, y) =>
+        {
+            float dx = (x + 0.5f) / 64f - 1f, dy = (y + 0.5f) / 36f - 1f;
+            float d = Mathf.Sqrt(dx * dx * 0.8f + dy * dy * 0.8f);
+            return new Color(1f, 1f, 1f, Mathf.Clamp01((d - 0.55f) * 1.8f));
+        }), 64f));
+
+        /// <summary>Map marker: arrow head pointing up (+y) with a dark outline, pivot centre.</summary>
+        public static Sprite Arrow => _arrow != null ? _arrow : (_arrow = BuildSmooth(Fill(48, 48, (x, y) =>
+        {
+            var p = new Vector2(x + 0.5f, y + 0.5f);
+            Vector2 tip = new Vector2(24f, 44f), l = new Vector2(7f, 5f), r = new Vector2(41f, 5f), notch = new Vector2(24f, 15f);
+            bool inner = (InTriangle(p, tip, l, notch) || InTriangle(p, tip, notch, r));
+            if (!inner) return Color.clear;
+            // Shrunk copy = fill; the rest is the outline.
+            Vector2 c = new Vector2(24f, 24f);
+            Vector2 q = c + (p - c) * 1.18f;
+            bool fill = InTriangle(q, tip, l, notch) || InTriangle(q, tip, notch, r);
+            return fill ? Color.white : new Color(0.1f, 0.1f, 0.1f, 1f);
+        }), 48f));
+
+        /// <summary>Crisp anti-aliased disc (map dots, zones), pivot centre.</summary>
+        public static Sprite Disc => _disc != null ? _disc : (_disc = BuildSmooth(Fill(64, 64, (x, y) =>
+        {
+            float d = Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), new Vector2(32f, 32f));
+            return new Color(1f, 1f, 1f, Mathf.Clamp01(32f - d));
+        }), 64f));
+
+        private static Sprite BuildSmooth(Texture2D tex, float ppu)
+        {
+            tex.filterMode = FilterMode.Bilinear;
+            return Build(tex, ppu, new Vector2(0.5f, 0.5f));
+        }
 
         /// <summary>Five rows (S, SW, W, NW, N), pivot at feet.</summary>
         public static Sprite[] CharacterRows(Color body)

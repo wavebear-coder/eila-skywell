@@ -12,6 +12,9 @@ namespace ProjectJ.Gameplay
         public float MaxRadius = 14f;
         public float RespawnDelay = 5f;
         public int Seed = 7;
+        [Tooltip("Leave a monster-free wedge (e.g. the road to town). Width 0 = full ring.")]
+        public float GapDirectionDeg = 90f;
+        [Range(0f, 180f)] public float GapWidthDeg;
 
         private readonly List<(Combatant unit, float diedAt)> _units = new List<(Combatant, float)>();
 
@@ -22,7 +25,10 @@ namespace ProjectJ.Gameplay
             var rng = new System.Random(Seed);
             for (int i = 0; i < Count; i++)
             {
-                float angle = (float)(rng.NextDouble() * Mathf.PI * 2f);
+                // Angles are sampled over the ring minus the gap, so the count stays the same.
+                float gap = GapWidthDeg * Mathf.Deg2Rad;
+                float start = gap > 0f ? GapDirectionDeg * Mathf.Deg2Rad + gap * 0.5f : 0f;
+                float angle = start + (float)(rng.NextDouble() * (Mathf.PI * 2f - gap));
                 float radius = Mathf.Lerp(MinRadius, MaxRadius, (float)rng.NextDouble());
                 Vector3 pos = transform.position + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * radius;
                 SpawnAt(pos);

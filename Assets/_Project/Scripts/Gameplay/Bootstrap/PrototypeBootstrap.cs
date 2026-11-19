@@ -38,7 +38,34 @@ namespace ProjectJ.Gameplay
         public CharacterData FarMonsterData;
         [Min(0)] public int FarMonsterCount;
         public Vector3 FarZoneCenter = new Vector3(0f, 0f, -58f);
+        [Tooltip("Centre of the first two monster rings.")]
+        public Vector3 FieldCenter = Vector3.zero;
+        [Tooltip("Player start / respawn / raid return point. Put it inside the town.")]
         public Vector3 PlayerSpawn = Vector3.zero;
+
+        [Header("Town (safe zone)")]
+        [Tooltip("0 = no town (tests). Inside: no combat, fast regen, respawn point.")]
+        [Min(0f)] public float TownRadius;
+        public Vector3 TownCenter = new Vector3(0f, 0f, 52f);
+        public string TownName = "해오름 마을";
+        [Tooltip("Monster-free wedge in the field rings facing the town (degrees, 0 = none).")]
+        [Range(0f, 180f)] public float TownRoadWidthDeg;
+        [Min(0f)] public float RecallTime = 3f;
+        [Tooltip("Spawn the town NPCs (shop, skill books, storage, teleporter) when there is a town.")]
+        public bool SpawnTownNpcs = true;
+
+        [Header("Rules")]
+        [Tooltip("Player skills cost MP. Off by default so tests keep free casting.")]
+        public bool UseMana;
+        [Tooltip("Skills above Lv.1 need their skill book from the town. Off by default for tests.")]
+        public bool RequireSkillBooks;
+
+        [Tooltip("Walkable ground on the XZ plane (x, z, width, depth). Drawn on the map.")]
+        public Rect WorldRect = new Rect(-50f, -110f, 100f, 190f);
+
+        [Header("Feel")]
+        [Tooltip("Hit sparks, camera shake and hit-stop. Off by default so tests keep exact timing.")]
+        public bool HitFeedbackEnabled;
 
         [Header("Raid")]
         public CharacterData RaidBossData;
@@ -74,6 +101,10 @@ namespace ProjectJ.Gameplay
         public MonsterSpawner Spawner { get; private set; }
         public MonsterSpawner OuterSpawner { get; private set; }
         public MonsterSpawner FarSpawner { get; private set; }
+        public SafeZone Town { get; private set; }
+        /// <summary>창고 (account-wide, saved).</summary>
+        public Storage Storage => SaveState.Storage ?? (SaveState.Storage = new Storage());
+        private float _nextAutoPotion;
         public ClassData CurrentClass { get; private set; }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -89,14 +120,23 @@ namespace ProjectJ.Gameplay
             Instance = this;
             if (Application.isMobilePlatform)
             {
-                Application.targetFrameRate = 60; // Android defaults to 30
+                ApplyFrameRate(GameSettings.HighFrameRate);
+                GameSettings.FrameRateChanged += ApplyFrameRate;
                 Screen.sleepTimeout = SleepTimeout.NeverSleep;
             }
+        }
+
+        /// <summary>30 fps by default on phones (battery / heat); 60 when the player opts in.</summary>
+        private static void ApplyFrameRate(bool high)
+        {
+            QualitySettings.vSyncCount = 0;
+            Application.targetFrameRate = high ? 60 : 30;
         }
 
         private void OnDestroy()
         {
             if (_dirty) SaveNow();
+            GameSettings.FrameRateChanged -= ApplyFrameRate;
             if (Instance == this) Instance = null;
         }
 
@@ -110,6 +150,11 @@ namespace ProjectJ.Gameplay
         private void Update()
         {
             if (_dirty && UseSaveFile && Time.unscaledTime >= _dirtyAt + AutosaveDelay) SaveNow();
+            if (GameSettings.AutoPotion && Player != null && Time.time >= _nextAutoPotion)
+            {
+                _nextAutoPotion = Time.time + 0.2f;
+                ConsumableService.TickAuto(Player, Bag);
+            }
         }
 
         /// <summary>Something worth saving changed; written after <see cref="AutosaveDelay"/> (batched).</summary>
@@ -166,6 +211,25 @@ namespace ProjectJ.Gameplay
             LoadStatus = status;
             ApplySave(SaveState);
             if (status == SaveLoadStatus.New) ImportLegacyLockout(SaveState);
+            GrandfatherSkills();
+        }
+
+        /// <summary>
+        /// Save v2 introduced skill books: characters that had already reached a skill's level keep it.
+        /// Runs once per save (flag stored), so new characters must buy their books.
+        /// </summary>
+        private void GrandfatherSkills()
+        {
+            if (SaveState.SkillsGrandfathered) return;
+            SaveState.SkillsGrandfathered = true;
+            foreach (var pair in _progress)
+            {
+                var cls = FindClass(pair.Key);
+                if (cls == null || cls.Skills == null) continue;
+                foreach (var skill in cls.Skills)
+                    if (skill != null && skill.UnlockLevel > 1 && pair.Value.Level >= skill.UnlockLevel) pair.Value.Learn(skill.Id);
+            }
+            MarkDirty();
         }
 
         private void ApplySave(SaveData data)
@@ -210,6 +274,15 @@ namespace ProjectJ.Gameplay
             Raid.ArenaMaterial = RaidArenaMaterial;
             Raid.Setup(this, new SaveLockoutStore(SaveState, MarkDirty));
 
+            if (TownRadius > 0f)
+            {
+                Town = SafeZone.Create(TownName, TownCenter, TownRadius);
+                if (SpawnTownNpcs) CreateTownNpcs();
+            }
+
+            if (HitFeedbackEnabled && FindAnyObjectByType<HitFeedback>() == null)
+                new GameObject("HitFeedback").AddComponent<HitFeedback>();
+
             if (FindAnyObjectByType<DamageNumberSpawner>() == null)
                 new GameObject("DamageNumbers").AddComponent<DamageNumberSpawner>();
 
@@ -218,12 +291,78 @@ namespace ProjectJ.Gameplay
             else if (RememberLastClass) startId = GameSettings.LastClass(StartingClass);
             SpawnPlayer(FindClass(startId) ?? Classes[0], PlayerSpawn);
 
-            Spawner = CreateSpawner("Monsters", MonsterData, MonsterCount, 6f, 14f, seed: 7);
+            Spawner = CreateSpawner("Monsters", MonsterData, MonsterCount, 6f, 14f, seed: 7, center: FieldCenter);
             if (OuterMonsterData != null && OuterMonsterCount > 0)
-                OuterSpawner = CreateSpawner("Monsters (Outer)", OuterMonsterData, OuterMonsterCount, 18f, 30f, seed: 11);
+                OuterSpawner = CreateSpawner("Monsters (Outer)", OuterMonsterData, OuterMonsterCount, 18f, 30f, seed: 11,
+                    center: FieldCenter, gapWidth: TownRoadWidthDeg);
             if (FarMonsterData != null && FarMonsterCount > 0)
                 FarSpawner = CreateSpawner("Monsters (Far)", FarMonsterData, FarMonsterCount, 3f, 11f, seed: 13, center: FarZoneCenter);
         }
+
+        /// <summary>Four NPCs around the well, in front of the houses (north half of the town).</summary>
+        private void CreateTownNpcs()
+        {
+            var root = Town.transform;
+            Vector3 c = TownCenter;
+            float r = Mathf.Min(5.2f, TownRadius * 0.45f);
+            TownNpc.Spawn(NpcRole.Shop, "모라", "잡화상", c + new Vector3(-r, 0f, 0.5f), new Color(0.95f, 0.7f, 0.3f), root);
+            TownNpc.Spawn(NpcRole.SkillBooks, "에델", "스킬서 상인", c + new Vector3(r, 0f, 0.5f), new Color(0.55f, 0.45f, 0.95f), root);
+            TownNpc.Spawn(NpcRole.Storage, "구스타", "창고지기", c + new Vector3(-r * 0.6f, 0f, r * 0.85f), new Color(0.55f, 0.4f, 0.3f), root);
+            TownNpc.Spawn(NpcRole.Teleporter, "세린", "텔레포터", c + new Vector3(r * 0.6f, 0f, r * 0.85f), new Color(0.35f, 0.8f, 0.85f), root);
+        }
+
+        /// <summary>Teleporter targets: the safe-ish entrance of each active hunting ground.</summary>
+        public List<TeleportDestination> TeleportDestinations()
+        {
+            var list = new List<TeleportDestination>();
+            if (Spawner != null && MonsterCount > 0)
+                list.Add(new TeleportDestination(AreaName(MonsterData, "이끼 들판"), FieldCenter + new Vector3(0f, 0f, 2f), 20, MonsterData != null ? MonsterData.Level : 1));
+            if (OuterSpawner != null)
+                list.Add(new TeleportDestination(AreaName(OuterMonsterData, "가시 덤불"), FieldCenter + new Vector3(0f, 0f, 24f), 60, OuterMonsterData.Level));
+            if (FarSpawner != null)
+                list.Add(new TeleportDestination(AreaName(FarMonsterData, "수정 협곡"), FarZoneCenter + new Vector3(0f, 0f, 19f), 150, FarMonsterData.Level));
+            return list;
+        }
+
+        /// <summary>Starts the channelled return to town. False if there is no town, in a raid, or already there.</summary>
+        public bool BeginRecall()
+        {
+            if (Player == null || Town == null || (Raid != null && Raid.IsActive)) return false;
+            if (Town.Contains(Player.transform.position)) return false;
+            return Player.BeginRecall(PlayerSpawn, RecallTime);
+        }
+
+        /// <summary>Named circles for the map: the town plus each active hunting ground (ring = inner radius > 0).</summary>
+        public List<MapArea> MapAreas()
+        {
+            var list = new List<MapArea>();
+            if (Town != null)
+                list.Add(new MapArea(Town.DisplayName, Town.Center, Town.Radius, 0f, new Color(1f, 0.82f, 0.4f), true));
+            if (Spawner != null && MonsterCount > 0)
+                list.Add(new MapArea(AreaName(MonsterData, "이끼 들판"), FieldCenter, 15f, 0f, new Color(0.45f, 0.85f, 0.4f), false));
+            if (OuterSpawner != null)
+                list.Add(new MapArea(AreaName(OuterMonsterData, "가시 덤불"), FieldCenter, 32f, 17f, new Color(0.95f, 0.6f, 0.3f), false));
+            if (FarSpawner != null)
+                list.Add(new MapArea(AreaName(FarMonsterData, "수정 협곡"), FarZoneCenter, 17f, 0f, new Color(0.6f, 0.55f, 1f), false));
+            return list;
+        }
+
+        /// <summary>Region label for the HUD: town name, or the hunting ground the position is in.</summary>
+        public string DescribeLocation(Vector3 p, out bool safe)
+        {
+            var zone = SafeZone.At(p);
+            safe = zone != null;
+            if (safe) return zone.DisplayName;
+            if (Raid != null && Raid.IsActive) return "균열의 제단";
+            if (FarSpawner != null && CombatantRegistry.FlatDistance(p, FarZoneCenter) <= 20f) return AreaName(FarMonsterData, "수정 협곡");
+            float d = CombatantRegistry.FlatDistance(p, FieldCenter);
+            if (d <= 16f) return AreaName(MonsterData, "이끼 들판");
+            if (OuterSpawner != null && d <= 33f) return AreaName(OuterMonsterData, "가시 덤불");
+            return "거친 들판";
+        }
+
+        private static string AreaName(CharacterData monster, string area) =>
+            monster != null ? $"{area} (Lv.{monster.Level})" : area;
 
         public ClassData FindClass(ClassId id)
         {
@@ -273,9 +412,12 @@ namespace ProjectJ.Gameplay
             progression.Changed += MarkDirty;
             var controller = player.gameObject.AddComponent<PlayerController>();
             controller.Configure(data);
+            controller.SpawnPoint = PlayerSpawn; // class switch in the field still respawns in town
+            progression.RequireSkillBooks = RequireSkillBooks;
             var caster = player.gameObject.AddComponent<SkillCaster>();
             caster.Mechanic = data.Mechanic;
             caster.SetSkills(data.Skills);
+            caster.UsesMana = UseMana;
 
             var cam = EnsureCamera();
             cam.Target = player.transform;
@@ -286,10 +428,16 @@ namespace ProjectJ.Gameplay
         }
 
         private MonsterSpawner CreateSpawner(string label, CharacterData data, int count, float minRadius, float maxRadius, int seed,
-            Vector3? center = null)
+            Vector3? center = null, float gapWidth = 0f)
         {
             var spawner = new GameObject(label).AddComponent<MonsterSpawner>();
             spawner.transform.position = center ?? PlayerSpawn;
+            if (gapWidth > 0f)
+            {
+                Vector3 toTown = TownCenter - spawner.transform.position;
+                spawner.GapDirectionDeg = Mathf.Atan2(toTown.z, toTown.x) * Mathf.Rad2Deg;
+                spawner.GapWidthDeg = gapWidth;
+            }
             spawner.Monster = data;
             spawner.Count = count;
             spawner.MinRadius = minRadius;

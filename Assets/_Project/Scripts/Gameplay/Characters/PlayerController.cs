@@ -27,10 +27,22 @@ namespace ProjectJ.Gameplay
         private Combatant _self;
         private InputAction _move, _attack;
         private CooldownTimer _attackTimer;
-        private Vector3 _spawnPoint;
         private float _lockedUntil, _respawnAt = -1f;
+        private float _recallStart = -1f, _recallDuration;
+        private Vector3 _recallTo;
 
         public Combatant Self => _self;
+
+        /// <summary>Time.time when HP/MP potions can be drunk again (shared cooldown).</summary>
+        public float PotionReadyAt { get; set; }
+
+        /// <summary>Where a fallen player comes back (town). Defaults to the position the player was created at.</summary>
+        public Vector3 SpawnPoint { get; set; }
+
+        /// <summary>Raised when a recall finishes (true) or is interrupted (false).</summary>
+        public event System.Action<bool> RecallEnded;
+        public bool IsRecalling => _recallStart >= 0f;
+        public float RecallProgress => IsRecalling ? Mathf.Clamp01((Time.time - _recallStart) / _recallDuration) : 0f;
         public Combatant CurrentTarget { get; private set; }
 
         /// <summary>Chase radius: never shorter than the attack range plus a margin (ranged classes).</summary>
@@ -60,7 +72,7 @@ namespace ProjectJ.Gameplay
         {
             _body = GetComponent<CharacterController>();
             _self = GetComponent<Combatant>();
-            _spawnPoint = transform.position;
+            SpawnPoint = transform.position;
 
             _move = new InputAction("Move", InputActionType.Value);
             _move.AddBinding("<Gamepad>/leftStick"); // also driven by the on-screen joystick
@@ -83,6 +95,7 @@ namespace ProjectJ.Gameplay
             _move.Enable();
             _attack.Enable();
             _self.Died += OnDied;
+            _self.Damaged += OnDamaged;
         }
 
         private void OnDisable()
@@ -90,6 +103,7 @@ namespace ProjectJ.Gameplay
             _move.Disable();
             _attack.Disable();
             _self.Died -= OnDied;
+            _self.Damaged -= OnDamaged;
         }
 
         private void OnDestroy()
@@ -98,8 +112,32 @@ namespace ProjectJ.Gameplay
             _attack.Dispose();
         }
 
+        private void OnDamaged(DamageResult result, Combatant source)
+        {
+            if (IsRecalling && result.Amount > 0) CancelRecall();
+        }
+
+        /// <summary>Channel for <paramref name="duration"/> seconds, then teleport. Moving or taking damage cancels.</summary>
+        public bool BeginRecall(Vector3 destination, float duration)
+        {
+            if (_self.IsDead || IsRecalling) return false;
+            _recallTo = destination;
+            _recallDuration = Mathf.Max(0.01f, duration);
+            _recallStart = Time.time;
+            CurrentTarget = null;
+            return true;
+        }
+
+        public void CancelRecall()
+        {
+            if (!IsRecalling) return;
+            _recallStart = -1f;
+            RecallEnded?.Invoke(false);
+        }
+
         private void OnDied()
         {
+            CancelRecall();
             _respawnAt = Time.time + RespawnDelay;
             _self.IsMoving = false;
             CurrentTarget = null;
@@ -120,6 +158,23 @@ namespace ProjectJ.Gameplay
             }
 
             Vector2 input = InputOverride ?? _move.ReadValue<Vector2>();
+            if (IsRecalling)
+            {
+                if (input.sqrMagnitude > 0.01f) CancelRecall();
+                else
+                {
+                    Idle();
+                    if (Time.time >= _recallStart + _recallDuration)
+                    {
+                        _recallStart = -1f;
+                        Teleport(_recallTo);
+                        var cam = Camera.main != null ? Camera.main.GetComponent<QuarterViewCamera>() : null;
+                        if (cam != null && cam.Target == transform) cam.SnapToTarget();
+                        RecallEnded?.Invoke(true);
+                    }
+                    return;
+                }
+            }
             if (input.sqrMagnitude > 0.01f && _self.CanMove)
             {
                 CameraFacing.GroundAxes(out var right, out var forward);
@@ -194,7 +249,9 @@ namespace ProjectJ.Gameplay
         private void Respawn()
         {
             _respawnAt = -1f;
-            Teleport(_spawnPoint);
+            Teleport(SpawnPoint);
+            var cam = Camera.main != null ? Camera.main.GetComponent<QuarterViewCamera>() : null;
+            if (cam != null && cam.Target == transform) cam.SnapToTarget();
             _self.Revive();
         }
 

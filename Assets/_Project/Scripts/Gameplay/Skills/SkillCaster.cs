@@ -14,8 +14,10 @@ namespace ProjectJ.Gameplay
         OnCooldown,
         NoTarget,
         Unavailable,
-        /// <summary>Character level is below the skill's UnlockLevel.</summary>
+        /// <summary>Character level is below the skill's UnlockLevel, or its skill book isn't learned.</summary>
         Locked,
+        /// <summary>Not enough MP.</summary>
+        NoMana,
     }
 
     /// <summary>
@@ -44,6 +46,28 @@ namespace ProjectJ.Gameplay
 
         /// <summary>Only the player's caster reads the keyboard.</summary>
         public bool ReadKeyboard = true;
+
+        /// <summary>Skills cost MP (player). Companions cast for free.</summary>
+        public bool UsesMana;
+        public float Mana { get; private set; }
+        public float MaxMana => _progression != null ? _progression.MaxMana : 50f;
+        private bool _manaInit;
+
+        public int ManaCost(int slot) => Valid(slot) && UsesMana ? _skills[slot].EffectiveManaCost : 0;
+
+        public void RestoreMana(float amount)
+        {
+            if (amount > 0f) Mana = Mathf.Min(MaxMana, Mana + amount);
+        }
+
+        public void RefillMana() => Mana = MaxMana;
+
+        /// <summary>Test/debug hook: sets MP directly (clamped).</summary>
+        public void SetMana(float value)
+        {
+            _manaInit = true;
+            Mana = Mathf.Clamp(value, 0f, MaxMana);
+        }
 
         public ComboTracker Combo { get; } = new ComboTracker();
         public GuardGauge Guard { get; } = new GuardGauge();
@@ -95,8 +119,17 @@ namespace ProjectJ.Gameplay
             _stars = gameObject.AddComponent<StarField>();
         }
 
-        private void OnEnable() => _self.Damaged += OnDamaged;
-        private void OnDisable() => _self.Damaged -= OnDamaged;
+        private void OnEnable()
+        {
+            _self.Damaged += OnDamaged;
+            _self.Revived += RefillMana;
+        }
+
+        private void OnDisable()
+        {
+            _self.Damaged -= OnDamaged;
+            _self.Revived -= RefillMana;
+        }
 
         private void OnDestroy()
         {
@@ -111,6 +144,16 @@ namespace ProjectJ.Gameplay
 
         private void Update()
         {
+            if (UsesMana)
+            {
+                if (_progression == null) _progression = GetComponent<PlayerProgression>();
+                if (!_manaInit)
+                {
+                    _manaInit = true;
+                    Mana = MaxMana;
+                }
+                if (!_self.IsDead && _progression != null) Mana = Mathf.Min(MaxMana, Mana + _progression.ManaRegen * Time.deltaTime);
+            }
             if (!ReadKeyboard) return;
             var kb = Keyboard.current;
             if (kb == null) return;
@@ -134,6 +177,8 @@ namespace ProjectJ.Gameplay
             var skill = _skills[slot];
             float now = Time.time;
             if (!_cooldowns[slot].IsReady(now)) return CastResult.OnCooldown;
+            int cost = ManaCost(slot);
+            if (cost > 0 && Mana < cost) return CastResult.NoMana;
 
             // Aim at the current/nearest enemy if one is close; otherwise use current facing.
             var aim = AimTarget(Mathf.Max(skill.Range, skill.Radius) + 2f);
@@ -146,6 +191,7 @@ namespace ProjectJ.Gameplay
             var result = Execute(skill, now);
             if (result == CastResult.Success)
             {
+                if (cost > 0) Mana = Mathf.Max(0f, Mana - cost);
                 _cooldowns[slot].Duration = skill.Cooldown;
                 _cooldowns[slot].TryTrigger(now);
             }

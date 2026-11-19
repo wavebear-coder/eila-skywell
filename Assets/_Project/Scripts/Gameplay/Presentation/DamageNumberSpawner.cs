@@ -17,6 +17,8 @@ namespace ProjectJ.Gameplay
             public float Born;
             public Color Color;
             public float Life;
+            public float Size;
+            public float Pop;
         }
 
         private static DamageNumberSpawner _instance;
@@ -56,6 +58,11 @@ namespace ProjectJ.Gameplay
 
         private void OnAnyDamaged(Combatant target, DamageResult result, Combatant source)
         {
+            if (result.IsMiss)
+            {
+                Show(Jitter(target), "MISS", new Color(0.8f, 0.8f, 0.85f), 0.04f, Lifetime);
+                return;
+            }
             if (result.Amount <= 0 && result.Absorbed > 0)
             {
                 Show(Jitter(target), "흡수", new Color(0.6f, 0.85f, 1f), 0.045f, Lifetime);
@@ -65,15 +72,17 @@ namespace ProjectJ.Gameplay
             var color = target.Team == Team.Player
                 ? new Color(1f, 0.35f, 0.35f)
                 : result.IsCritical ? new Color(1f, 0.85f, 0.2f) : Color.white;
-            Show(Jitter(target), text, color, result.IsCritical ? 0.07f : 0.05f, Lifetime);
+            Show(Jitter(target), text, color, result.IsCritical ? 0.075f : 0.05f, Lifetime, result.IsCritical ? 1.8f : 1.35f);
         }
 
-        private void Show(Vector3 origin, string text, Color color, float size, float life)
+        private void Show(Vector3 origin, string text, Color color, float size, float life, float pop = 1f)
         {
             var p = _pool.Count > 0 ? _pool.Pop() : CreatePopup();
             p.Text.gameObject.SetActive(true);
             p.Text.text = text;
-            p.Text.characterSize = size;
+            p.Size = size;
+            p.Pop = pop;
+            p.Text.characterSize = size * pop;
             p.Color = color;
             p.Origin = origin;
             p.Born = Time.time;
@@ -111,6 +120,9 @@ namespace ProjectJ.Gameplay
                     continue;
                 }
                 p.Text.transform.position = p.Origin + Vector3.up * (Rise * (1f - (1f - t) * (1f - t)));
+                // Pop: starts oversized and snaps down to normal size in the first ~12% of its life.
+                float pop = t < 0.12f ? Mathf.Lerp(p.Pop, 1f, t / 0.12f) : 1f;
+                p.Text.characterSize = p.Size * pop;
                 CameraFacing.Billboard(p.Text.transform);
                 var c = p.Color;
                 c.a = t < 0.6f ? 1f : 1f - (t - 0.6f) / 0.4f;

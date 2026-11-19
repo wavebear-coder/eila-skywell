@@ -8,12 +8,32 @@ namespace ProjectJ.Core.Combat
         public readonly bool IsCritical;
         /// <summary>Portion soaked up by a shield (not included in <see cref="Amount"/>).</summary>
         public readonly int Absorbed;
+        /// <summary>The attack was dodged (evasion beat accuracy): no damage.</summary>
+        public readonly bool IsMiss;
 
-        public DamageResult(int amount, bool isCritical, int absorbed = 0)
+        public DamageResult(int amount, bool isCritical, int absorbed = 0, bool isMiss = false)
         {
             Amount = amount;
             IsCritical = isCritical;
             Absorbed = absorbed;
+            IsMiss = isMiss;
+        }
+
+        public static DamageResult Miss => new DamageResult(0, false, 0, true);
+    }
+
+    /// <summary>Dodge rule: miss chance = target evasion − attacker accuracy, clamped to [0, MaxMiss].</summary>
+    public static class HitChance
+    {
+        public const float MaxMiss = 0.75f;
+
+        public static float MissChance(float accuracy, float evasion) => Math.Max(0f, Math.Min(MaxMiss, evasion - accuracy));
+
+        /// <summary>Rolls only when there is a chance to miss, so a 0% matchup consumes no random numbers.</summary>
+        public static bool Rolls(float accuracy, float evasion, IRandomSource random)
+        {
+            float chance = MissChance(accuracy, evasion);
+            return chance > 0f && random.NextFloat() < chance;
         }
     }
 

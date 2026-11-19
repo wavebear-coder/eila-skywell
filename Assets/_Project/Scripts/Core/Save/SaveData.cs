@@ -13,7 +13,8 @@ namespace ProjectJ.Core.Save
     [Serializable]
     public sealed class SaveData
     {
-        public const int CurrentVersion = 1;
+        /// <summary>v2: consumables in the bag, storage (창고), learned skill books.</summary>
+        public const int CurrentVersion = 2;
 
         public int Version = CurrentVersion;
         public string SavedAtUtc = "";
@@ -24,6 +25,12 @@ namespace ProjectJ.Core.Save
         public List<ClassSave> Classes = new List<ClassSave>();
         public string LockoutWeekKey = "";
         public int LockoutClears;
+        public Storage Storage = new Storage();
+        /// <summary>
+        /// Skill books arrived in v2. Characters that already reached a skill's level before that keep it
+        /// (granted once by the game layer, which knows the skill list), then this flag is set.
+        /// </summary>
+        public bool SkillsGrandfathered;
 
         public ClassSave FindClass(int classId) => Classes.Find(c => c.ClassId == classId);
 

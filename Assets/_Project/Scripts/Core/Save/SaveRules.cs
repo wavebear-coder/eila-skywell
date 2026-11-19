@@ -19,7 +19,10 @@ namespace ProjectJ.Core.Save
         {
             if (data == null) throw new ArgumentNullException(nameof(data));
             if (data.Version > SaveData.CurrentVersion) return SaveCheck.FromNewerVersion;
-            // v0 → v1: nothing to convert yet (first versioned format). Future steps go here, in order.
+            // v0 → v1: nothing to convert (first versioned format).
+            // v1 → v2: new fields (consumables, storage, learned skills) default to empty; skills already
+            //          unlocked by level are granted by the game layer while SkillsGrandfathered is false.
+            if (data.Version < 2) data.SkillsGrandfathered = false;
             data.Version = SaveData.CurrentVersion;
             return SaveCheck.Ok;
         }
@@ -41,6 +44,11 @@ namespace ProjectJ.Core.Save
             var seen = new HashSet<long>();
             long maxUid = data.LastItemUid;
             bag.Items = CleanItems(bag.Items, seen, ref maxUid);
+            bag.Consumables = CleanConsumables(bag.Consumables);
+
+            if (data.Storage == null) data.Storage = new Storage();
+            data.Storage.Capacity = Math.Max(Storage.DefaultCapacity, data.Storage.Capacity);
+            data.Storage.Items = CleanItems(data.Storage.Items, seen, ref maxUid);
 
             var classSeen = new HashSet<int>();
             data.Classes.RemoveAll(c => c == null || !classSeen.Add(c.ClassId));
@@ -50,6 +58,10 @@ namespace ProjectJ.Core.Save
                 p.Level = Math.Max(1, Math.Min(LevelCurve.MaxLevel, p.Level));
                 p.Exp = p.Level >= LevelCurve.MaxLevel ? 0 : Math.Max(0, Math.Min(p.Exp, LevelCurve.ExpToNext(p.Level) - 1));
                 p.FreePoints = Math.Max(0, p.FreePoints);
+                var learned = new List<string>();
+                foreach (var id in p.LearnedSkills ?? new List<string>())
+                    if (!string.IsNullOrEmpty(id) && !learned.Contains(id)) learned.Add(id);
+                p.LearnedSkills = learned;
 
                 var slots = new HashSet<int>();
                 var kept = new List<EquippedItem>();
@@ -80,6 +92,21 @@ namespace ProjectJ.Core.Save
                 kept.Add(item);
             }
             return kept;
+        }
+
+        /// <summary>Merges duplicate ids, drops unknown ids and empty stacks, clamps to the stack cap.</summary>
+        private static List<ConsumableStack> CleanConsumables(List<ConsumableStack> stacks)
+        {
+            var merged = new List<ConsumableStack>();
+            if (stacks == null) return merged;
+            foreach (var s in stacks)
+            {
+                if (s == null || s.Count <= 0 || ConsumableCatalog.Find(s.Id) == null) continue;
+                var into = merged.Find(m => m.Id == s.Id);
+                if (into == null) merged.Add(into = new ConsumableStack { Id = s.Id });
+                into.Count = Math.Min(ConsumableStack.MaxStack, into.Count + s.Count);
+            }
+            return merged;
         }
 
         private static bool IsReal(ItemInstance item) => item != null && !string.IsNullOrEmpty(item.TemplateId) && item.Uid > 0;
