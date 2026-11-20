@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using ProjectJ.Core.Combat;
 using ProjectJ.Core.Spatial;
+using ProjectJ.Core.Items;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -27,10 +28,17 @@ namespace ProjectJ.Gameplay
     [RequireComponent(typeof(Combatant))]
     public sealed class SkillCaster : MonoBehaviour
     {
+        private float _mpRegenTimer;
+
+        /// <summary>WellEmpowered skills: damage ×1.3 (and ground circles radius ×1.5) when cast in/on an own well.</summary>
+        public const float WellDamageBonus = 1.3f, WellRadiusBonus = 1.5f;
+
         private const float DashDuration = 0.15f;
         public const int MaxTraps = 2;
 
         public event Action<int, CastResult> CastAttempted;
+        /// <summary>A finisher consumed a combo of at least 2 stages (콤보 완성). Argument: the stage.</summary>
+        public event Action<int> ComboFinished;
 
         private readonly List<Combatant> _hits = new List<Combatant>();
         private readonly List<Vector3> _points = new List<Vector3>();
@@ -152,7 +160,21 @@ namespace ProjectJ.Gameplay
                     _manaInit = true;
                     Mana = MaxMana;
                 }
-                if (!_self.IsDead && _progression != null) Mana = Mathf.Min(MaxMana, Mana + _progression.ManaRegen * Time.deltaTime);
+                if (!_self.IsDead && _progression != null)
+                {
+                    Mana = Mathf.Min(MaxMana, Mana + _progression.ManaRegen * Time.deltaTime);
+                    // MP 재생 (equipment special option): every 5 s, restore that % of max MP at once.
+                    if (_self.Stats.MpRegen > 0f)
+                    {
+                        _mpRegenTimer += Time.deltaTime;
+                        if (_mpRegenTimer >= ItemStats.RegenPeriodSeconds)
+                        {
+                            _mpRegenTimer -= ItemStats.RegenPeriodSeconds;
+                            Mana = Mathf.Min(MaxMana, Mana + MaxMana * _self.Stats.MpRegen);
+                        }
+                    }
+                    else _mpRegenTimer = 0f;
+                }
             }
             if (!ReadKeyboard) return;
             var kb = Keyboard.current;
@@ -160,6 +182,9 @@ namespace ProjectJ.Gameplay
             if (kb.digit1Key.wasPressedThisFrame || kb.jKey.wasPressedThisFrame) TryCast(0);
             if (kb.digit2Key.wasPressedThisFrame || kb.kKey.wasPressedThisFrame) TryCast(1);
             if (kb.digit3Key.wasPressedThisFrame || kb.lKey.wasPressedThisFrame) TryCast(2);
+            if (kb.digit4Key.wasPressedThisFrame || kb.uKey.wasPressedThisFrame) TryCast(3);
+            if (kb.digit5Key.wasPressedThisFrame || kb.iKey.wasPressedThisFrame) TryCast(4);
+            if (kb.digit6Key.wasPressedThisFrame || kb.oKey.wasPressedThisFrame) TryCast(5);
         }
 
         public CastResult TryCast(int slot)
@@ -192,7 +217,7 @@ namespace ProjectJ.Gameplay
             if (result == CastResult.Success)
             {
                 if (cost > 0) Mana = Mathf.Max(0f, Mana - cost);
-                _cooldowns[slot].Duration = skill.Cooldown;
+                _cooldowns[slot].Duration = skill.Cooldown * (1f - Mathf.Min(ItemStats.MaxCooldownReduction, _self.Stats.CooldownReduction));
                 _cooldowns[slot].TryTrigger(now);
             }
             return result;
@@ -231,8 +256,10 @@ namespace ProjectJ.Gameplay
                 {
                     Vector3 point = AimPoint(skill.Range, skill.Range);
                     _self.NotifyAttacked();
-                    HitArea(point, skill.Radius, skill.DamageMultiplier, skill);
-                    GroundEffect.Spawn(point, skill.Radius * 2f, skill.EffectColor, 0.45f);
+                    bool onWell = skill.WellEmpowered && IsInsideOwnWell(point);
+                    float radius = skill.Radius * (onWell ? WellRadiusBonus : 1f);
+                    HitArea(point, radius, skill.DamageMultiplier * (onWell ? WellDamageBonus : 1f), skill);
+                    GroundEffect.Spawn(point, radius * 2f, skill.EffectColor, 0.45f);
                     if (skill.PlacesStar) _stars.Place(point, skill.Duration);
                     return CastResult.Success;
                 }
@@ -243,9 +270,10 @@ namespace ProjectJ.Gameplay
                     Vector3 end = start + dir * skill.Range;
                     _self.NotifyAttacked();
                     CollectAlongSegment(start, end, skill.Radius);
+                    float lineMult = skill.DamageMultiplier * (skill.WellEmpowered && IsInsideOwnWell(start) ? WellDamageBonus : 1f);
                     foreach (var h in _hits)
                     {
-                        CombatService.Hit(_self, h, skill.DamageMultiplier);
+                        CombatService.Hit(_self, h, lineMult);
                         CombatService.ApplyStatus(skill, h, _self);
                     }
                     GroundEffect.SpawnLine(start, end, skill.Radius * 2f, skill.EffectColor, 0.35f);
@@ -421,8 +449,27 @@ namespace ProjectJ.Gameplay
             }
         }
 
-        private float ComboMultiplier(SkillData skill, float now) =>
-            skill.DamageMultiplier * (skill.Combo == ComboRole.Finisher ? Combo.ConsumeFinisher(now) : 1f);
+        private float ComboMultiplier(SkillData skill, float now)
+        {
+            if (skill.Combo != ComboRole.Finisher) return skill.DamageMultiplier;
+            int stage = Combo.GetStage(now);
+            float mult = skill.DamageMultiplier * Combo.ConsumeFinisher(now);
+            if (stage >= 2) ComboFinished?.Invoke(stage);
+            return mult;
+        }
+
+        /// <summary>True if <paramref name="position"/> lies inside one of this caster's active healing wells.</summary>
+        public bool IsInsideOwnWell(Vector3 position)
+        {
+            foreach (var w in _wells)
+            {
+                if (w == null || w.IsExpired) continue;
+                var d = w.transform.position - position;
+                d.y = 0f;
+                if (d.sqrMagnitude <= w.Radius * w.Radius) return true;
+            }
+            return false;
+        }
 
         private void RegisterCombo(SkillData skill, int hitCount, float now)
         {

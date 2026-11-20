@@ -14,10 +14,18 @@ MonoBehaviour:
   m_EditorClassIdentifier: ProjectJ.Gameplay::ProjectJ.Gameplay.ItemData
   Id: set_rift_plate
   DisplayName: "\uADE0\uC5F4\uAD70\uC8FC\uC758 \uAC11\uC8FC"
-  ShortName: "\uADE0\uAC11"
+  ShortName: "\uAC11\uC8FC"
   SlotType: 3
   MainStat: 1
-  MainBase: 16
-  MainPerLevel: 2.4
+  MainBase: 8
+  MainPerLevel: 1.6
+  SubStat: 1
+  SubBase: 0
+  SubPerLevel: 0
+  Tier: 0
+  TierMultiplier: 1.25
+  ClassExclusive: 0
+  RequiredClass: 0
+  IconKey: 
   OptionPool: 09000000020000000a00000006000000i
   SetId: rift_lord

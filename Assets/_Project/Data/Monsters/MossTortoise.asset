@@ -1,0 +1,42 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f2965c42a347541f188b89204ca070ac, type: 3}
+  m_Name: MossTortoise
+  m_EditorClassIdentifier: ProjectJ.Gameplay::ProjectJ.Gameplay.CharacterData
+  DisplayName: "\uC774\uB07C \uAC70\uBD81"
+  Stats:
+    MaxHealth: 805
+    Attack: 29.7
+    Defense: 26.3
+    CritChance: 0.05
+    CritMultiplier: 1.5
+    MoveSpeed: 2.2
+    AttackRange: 1.4
+    AttackInterval: 1.8
+    Accuracy: 0
+    Evasion: 0
+    SkillDamage: 0
+    BasicAttackDamage: 0
+    CooldownReduction: 0
+    DamageReduction: 0
+    Lifesteal: 0
+    HpRegen: 0
+    MpRegen: 0
+  Level: 7
+  ExpReward: 95
+  LootTable: {fileID: 11400000, guid: a7cd9f38bb88946918b9fbd2f7ab238a, type: 2}
+  AggroRange: 6
+  LeashRange: 12
+  Evasion: -1
+  Sprites: {fileID: 0}
+  PlaceholderColor: {r: 0.33, g: 0.55, b: 0.34, a: 1}
+  Scale: 1

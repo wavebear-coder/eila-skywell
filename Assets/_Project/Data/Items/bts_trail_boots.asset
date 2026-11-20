@@ -16,7 +16,16 @@ MonoBehaviour:
   DisplayName: "\uAE38\uC7A1\uC774 \uC7A5\uD654"
   ShortName: "\uC7A5\uD654"
   SlotType: 5
-  MainStat: 5
-  MainBase: 3
-  MainPerLevel: 0.05
-  OptionPool: 07000000050000000100000009000000i
+  MainStat: 2
+  MainBase: 20
+  MainPerLevel: 6
+  SubStat: 1
+  SubBase: 2.4
+  SubPerLevel: 0.48000002
+  Tier: 1
+  TierMultiplier: 1
+  ClassExclusive: 0
+  RequiredClass: 0
+  IconKey: 
+  OptionPool: 0700000005000000090000000d000000i
+  SetId: 

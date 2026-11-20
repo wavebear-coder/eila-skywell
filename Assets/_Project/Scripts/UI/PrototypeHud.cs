@@ -23,8 +23,12 @@ namespace ProjectJ.UI
         // basic attack in the corner, skills arced around it, toggle + mechanic label above.
         private static readonly Vector2 AttackPos = new Vector2(-170f, 170f);
         private const float AttackSize = 220f;
-        private static readonly Vector2[] SkillPositions = { new Vector2(-430f, 130f), new Vector2(-400f, 330f), new Vector2(-200f, 400f) };
-        private static readonly float[] SkillSizes = { 160f, 160f, 180f };
+        private static readonly Vector2[] SkillPositions =
+        {
+            new Vector2(-430f, 130f), new Vector2(-400f, 330f), new Vector2(-200f, 400f), new Vector2(-610f, 150f), new Vector2(-600f, 330f),
+            new Vector2(-780f, 380f),
+        };
+        private static readonly float[] SkillSizes = { 160f, 160f, 180f, 145f, 145f, 145f };
         private static readonly Vector2 AutoTogglePos = new Vector2(-200f, 550f);
         private static readonly Vector2 MechanicPos = new Vector2(-440f, 450f);
         private static readonly Color AttackIdleColor = new Color(0.55f, 0.45f, 0.38f, 0.85f);
@@ -515,8 +519,8 @@ namespace ProjectJ.UI
         {
             var boot = PrototypeBootstrap.Instance;
             if (boot == null) return;
-            string hp = $"HP\n{boot.Bag.CountOf(Core.Items.ConsumableCatalog.HpPotion)}";
-            string mp = $"MP\n{boot.Bag.CountOf(Core.Items.ConsumableCatalog.MpPotion)}";
+            string hp = boot.Bag.CountOf(Core.Items.ConsumableCatalog.HpPotion).ToString();
+            string mp = boot.Bag.CountOf(Core.Items.ConsumableCatalog.MpPotion).ToString();
             if (_hpPotionText.text != hp) _hpPotionText.text = hp;
             if (_mpPotionText.text != mp) _mpPotionText.text = mp;
         }
@@ -563,10 +567,20 @@ namespace ProjectJ.UI
                 var b = NewButton(_canvas, name, "", 26, color, () => UsePotion(id));
                 b.background.sprite = PlaceholderSprites.SoftCircle;
                 Anchor(b.background.rectTransform, new Vector2(1f, 0f), pos, new Vector2(110f, 110f));
+                // Potion icon behind the count; hold for the description (tap still drinks).
+                var def = Core.Items.ConsumableCatalog.Find(id);
+                var icon = NewImage("Icon", b.background.transform, Color.white, ItemIcons.Consumable(def));
+                Stretch(icon.rectTransform, 20f);
+                icon.raycastTarget = false;
+                icon.preserveAspect = true;
+                icon.transform.SetAsFirstSibling();
+                b.label.alignment = TextAnchor.LowerRight;
+                Stretch(b.label.rectTransform, 12f);
+                LongPressTooltip.Attach(b.background.gameObject, () => ItemTooltips.Consumable(def));
                 return (b.label, b.background);
             }
-            (_hpPotionText, _) = Make("HpPotion", new Vector2(-640f, 95f), new Color(0.75f, 0.2f, 0.22f, 0.9f), Core.Items.ConsumableCatalog.HpPotion);
-            (_mpPotionText, _) = Make("MpPotion", new Vector2(-640f, 225f), new Color(0.2f, 0.35f, 0.8f, 0.9f), Core.Items.ConsumableCatalog.MpPotion);
+            (_hpPotionText, _) = Make("HpPotion", new Vector2(-790f, 95f), new Color(0.75f, 0.2f, 0.22f, 0.9f), Core.Items.ConsumableCatalog.HpPotion);
+            (_mpPotionText, _) = Make("MpPotion", new Vector2(-790f, 225f), new Color(0.2f, 0.35f, 0.8f, 0.9f), Core.Items.ConsumableCatalog.MpPotion);
 
             _buffText = NewText("Buffs", _canvas, 24, TextAnchor.MiddleLeft);
             var rt = _buffText.rectTransform;

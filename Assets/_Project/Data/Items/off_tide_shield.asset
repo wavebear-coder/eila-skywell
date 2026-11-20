@@ -14,9 +14,18 @@ MonoBehaviour:
   m_EditorClassIdentifier: ProjectJ.Gameplay::ProjectJ.Gameplay.ItemData
   Id: off_tide_shield
   DisplayName: "\uBB3C\uACB0 \uBC29\uD328"
-  ShortName: "\uBB3C\uACB0"
+  ShortName: "\uBC29\uD328"
   SlotType: 1
   MainStat: 1
-  MainBase: 6
-  MainPerLevel: 1.2
+  MainBase: 8
+  MainPerLevel: 1.6
+  SubStat: 1
+  SubBase: 0
+  SubPerLevel: 0
+  Tier: 1
+  TierMultiplier: 1
+  ClassExclusive: 1
+  RequiredClass: 0
+  IconKey: tower_shield
   OptionPool: 09000000020000000100000006000000i
+  SetId: 

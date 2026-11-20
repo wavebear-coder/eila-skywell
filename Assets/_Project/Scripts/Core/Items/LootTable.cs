@@ -20,7 +20,7 @@ namespace ProjectJ.Core.Items
         public float ItemChance = 0.2f;
         public List<LootEntry> Entries = new List<LootEntry>();
         /// <summary>Weight per <see cref="ItemGrade"/> (index = grade).</summary>
-        public float[] GradeWeights = { 70f, 22f, 7f, 1f, 0f };
+        public float[] GradeWeights = { 70f, 22f, 7f, 1f, 0f, 0f };
         public int GoldMin, GoldMax;
         public float ShardChance;
         public int ShardMin, ShardMax;
@@ -60,7 +60,7 @@ namespace ProjectJ.Core.Items
         public static ItemGrade PickGrade(float[] weights, IRandomSource random)
         {
             int index = PickWeighted(weights, random);
-            return index < 0 ? ItemGrade.Worn : (ItemGrade)Math.Min(index, ItemGrades.Count - 1);
+            return index < 0 ? ItemGrade.Normal : (ItemGrade)Math.Min(index, ItemGrades.Count - 1);
         }
 
         private static LootEntry? PickEntry(List<LootEntry> entries, IRandomSource random)

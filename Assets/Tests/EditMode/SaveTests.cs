@@ -23,7 +23,7 @@ namespace ProjectJ.Tests.EditMode
             var sword = Item(10);
             sword.Enhance = 6;
             sword.EnhanceFailures = 2;
-            sword.Options.Add(new ItemOption(ItemStat.CritPct, 2.5f));
+            sword.Options.Add(new ItemOption(ItemStat.Crit, 2.5f));
             data.Bag.Items.Add(sword);
             var cls = data.GetOrAddClass(1);
             cls.Progress.Level = 12;
@@ -51,7 +51,7 @@ namespace ProjectJ.Tests.EditMode
             var sword = back.Bag.Items[0];
             Assert.AreEqual(6, sword.Enhance);
             Assert.AreEqual(2, sword.EnhanceFailures);
-            Assert.AreEqual(ItemStat.CritPct, sword.Options[0].Stat);
+            Assert.AreEqual(ItemStat.Crit, sword.Options[0].Stat);
             Assert.AreEqual(2.5f, sword.Options[0].Value);
             Assert.IsNull(sword.SetId);
 

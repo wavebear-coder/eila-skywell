@@ -51,7 +51,7 @@ namespace ProjectJ.Tests.PlayMode
         private static PlayerController Player => PrototypeBootstrap.Player;
         private static PlayerProgression Progression => Player.GetComponent<PlayerProgression>();
 
-        private ItemInstance AddToBag(string templateId, ItemGrade grade = ItemGrade.Worn, int level = 1)
+        private ItemInstance AddToBag(string templateId, ItemGrade grade = ItemGrade.Normal, int level = 1)
         {
             var item = ItemGenerator.Generate(ItemCatalog.FindTemplate(templateId), grade, level, new Core.Combat.SystemRandomSource(1));
             Assert.IsTrue(_boot.Bag.TryAdd(item));
@@ -110,6 +110,7 @@ namespace ProjectJ.Tests.PlayMode
             yield return Boot();
             float attack = Player.Self.Stats.Attack;
             var weapon = AddToBag("wpn_shard_blade");
+            weapon.Options.Clear(); // 노말 now rolls one option line; isolate the main stat
 
             Assert.AreEqual(EquipResult.Success, Progression.Equipment.Equip(_boot.Bag, weapon.Uid, Progression.Level));
             Assert.AreEqual(attack + weapon.MainValue, Player.Self.Stats.Attack, 1e-3);

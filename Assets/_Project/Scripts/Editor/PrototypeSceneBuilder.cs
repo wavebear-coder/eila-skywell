@@ -49,26 +49,31 @@ namespace ProjectJ.EditorTools
             for (int i = 0; i < items.Length; i++)
             {
                 var item = defaultItems[i];
-                items[i] = LoadOrCreate($"{ItemsDir}/{item.Id}.asset", () => item);
+                items[i] = Sync($"{ItemsDir}/{item.Id}.asset", item);
             }
-            var mossLoot = LoadOrCreate($"{LootDir}/loot_moss_blob.asset", () => DefaultContent.CreateMossLoot(items));
-            var thornLoot = LoadOrCreate($"{LootDir}/loot_thornshell.asset", () => DefaultContent.CreateThornshellLoot(items));
-            var golemLoot = LoadOrCreate($"{LootDir}/loot_crystal_golem.asset", () => DefaultContent.CreateGolemLoot(items));
-            var monsterData = LoadOrCreate($"{MonstersDir}/MossBlob.asset", () => DefaultContent.CreateMossBlob(items));
-            var outerMonsterData = LoadOrCreate($"{MonstersDir}/Thornshell.asset", () => DefaultContent.CreateThornshell(items));
-            AssignLoot(monsterData, mossLoot);
-            AssignLoot(outerMonsterData, thornLoot);
-            var farMonsterData = LoadOrCreate($"{MonstersDir}/CrystalGolem.asset", () => DefaultContent.CreateCrystalGolem(items));
-            AssignLoot(farMonsterData, golemLoot);
+            // Item and loot data are owned by DefaultContent: existing assets are overwritten (GUIDs kept).
+            var mossLoot = Sync($"{LootDir}/loot_moss_blob.asset", DefaultContent.CreateMossLoot(items));
+            var thornLoot = Sync($"{LootDir}/loot_thornshell.asset", DefaultContent.CreateThornshellLoot(items));
+            var golemLoot = Sync($"{LootDir}/loot_crystal_golem.asset", DefaultContent.CreateGolemLoot(items));
+            // Field species are code-owned too (GDD §6 level curve): synced, with the region loot assets.
+            var defaultSpecies = DefaultContent.CreateFieldSpecies(items);
+            var species = new CharacterData[defaultSpecies.Length];
+            for (int i = 0; i < species.Length; i++)
+            {
+                var d = defaultSpecies[i];
+                int region = HuntingGrounds.RegionOf(d.Level);
+                d.LootTable = region == 0 ? mossLoot : region == 1 ? thornLoot : golemLoot;
+                species[i] = Sync($"{MonstersDir}/{d.name}.asset", d);
+            }
 
-            var raidBoss = LoadOrCreate($"{RaidDir}/Morgen.asset", DefaultContent.CreateMorgen);
-            var raidAdd = LoadOrCreate($"{RaidDir}/Riftling.asset", DefaultContent.CreateRiftling);
+            var raidBoss = Sync($"{RaidDir}/Morgen.asset", DefaultContent.CreateMorgen());
+            var raidAdd = Sync($"{RaidDir}/Riftling.asset", DefaultContent.CreateRiftling());
             var defaultSet = DefaultContent.CreateRaidSetItems();
             var raidSet = new ItemData[defaultSet.Length];
             for (int i = 0; i < raidSet.Length; i++)
             {
                 var item = defaultSet[i];
-                raidSet[i] = LoadOrCreate($"{RaidDir}/Items/{item.Id}.asset", () => item);
+                raidSet[i] = Sync($"{RaidDir}/Items/{item.Id}.asset", item);
             }
             var arenaMat = LoadOrCreateMaterial("RaidArena", new Color(0.28f, 0.24f, 0.33f));
 
@@ -106,13 +111,12 @@ namespace ProjectJ.EditorTools
             var ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
             ground.name = "Ground";
             ground.transform.SetParent(env, false);
-            ground.transform.localScale = new Vector3(10f, 1f, 19f); // 100 × 190 m (town + field + southern zone)
+            ground.transform.localScale = new Vector3(10f, 1f, 19f); // 100 × 190 m (town + three hunting regions)
             ground.transform.localPosition = new Vector3(0f, 0f, -15f);
             ground.GetComponent<MeshRenderer>().sharedMaterial = groundMat;
             ground.isStatic = true;
             BuildBoundary(env, new Vector3(0f, 0f, -15f), new Vector2(100f, 190f));
-            ScatterProps(env, rockMat, shardMat);
-            ScatterZoneThree(env, shardMat, boot: null);
+            BuildHuntingGrounds(env, rockMat, shardMat);
             BuildTown(env,
                 LoadOrCreateMaterial("TownStone", new Color(0.66f, 0.62f, 0.55f)),
                 LoadOrCreateMaterial("TownWall", new Color(0.86f, 0.8f, 0.68f)),
@@ -127,16 +131,15 @@ namespace ProjectJ.EditorTools
             boot.StartingClass = ClassId.BladeDancer;
             boot.RememberLastClass = true;
             boot.UseSaveFile = true;
-            boot.MonsterData = monsterData;
-            boot.MonsterCount = 8;
-            boot.OuterMonsterData = outerMonsterData;
-            boot.OuterMonsterCount = 6;
-            boot.FarMonsterData = farMonsterData;
-            boot.FarMonsterCount = 7;
+            boot.MonsterData = species[0];
+            boot.MonsterCount = 0; // the old rings are replaced by the level spots
+            boot.OuterMonsterCount = 0;
+            boot.FarMonsterCount = 0;
+            boot.FieldSpecies = species;
+            boot.MonstersPerSpot = 4;
             boot.FieldCenter = Vector3.zero;
             boot.TownRadius = TownRadius;
             boot.TownCenter = TownCenter;
-            boot.TownRoadWidthDeg = 60f;
             boot.PlayerSpawn = TownCenter + new Vector3(0f, 0f, -4f); // just south of the well
             boot.HitFeedbackEnabled = true;
             boot.UseMana = true;
@@ -166,9 +169,18 @@ namespace ProjectJ.EditorTools
             string dir = $"{ClassesDir}/{id}";
             string classPath = $"{dir}/{id}.asset";
             var existing = AssetDatabase.LoadAssetAtPath<ClassData>(classPath);
-            if (existing != null) return existing;
-
             var def = DefaultContent.CreateClass(id);
+            if (existing != null)
+            {
+                // Skills are code-owned: sync every skill asset (GUIDs kept) and the slot list; body/stat tuning stays.
+                var synced = new SkillData[def.Skills.Length];
+                for (int i = 0; i < def.Skills.Length; i++) synced[i] = Sync($"{dir}/Skills/{def.Skills[i].Id}.asset", def.Skills[i]);
+                existing.Skills = synced;
+                existing.AttackPerSpirit = def.AttackPerSpirit;
+                EditorUtility.SetDirty(existing);
+                return existing;
+            }
+
             var body = def.Body;
             body.name = $"{id}_Body";
             def.Body = LoadOrCreate($"{dir}/{id}_Body.asset", () => body);
@@ -180,33 +192,79 @@ namespace ProjectJ.EditorTools
             return LoadOrCreate(classPath, () => def);
         }
 
-        /// <summary>Monsters created before Phase 3 have no loot reference; fill it without touching tuned values.</summary>
-        private static void AssignLoot(CharacterData monster, LootTableData loot)
+        /// <summary>
+        /// GDD §6 사냥터: a tinted ground band per region, a faint disc under each level spot, and rocks / shards
+        /// scattered between the spots (never inside one). Region 3 gets mostly crystal shards.
+        /// </summary>
+        private static void BuildHuntingGrounds(Transform parent, Material rockMat, Material shardMat)
         {
-            if (monster.LootTable != null && AssetDatabase.Contains(monster.LootTable)) return;
-            monster.LootTable = loot;
-            EditorUtility.SetDirty(monster);
-        }
-
-        /// <summary>Third hunting ground (Lv.12): a ring of tall shards marks it, path left open towards spawn.</summary>
-        private static void ScatterZoneThree(Transform parent, Material shardMat, PrototypeBootstrap boot)
-        {
-            var center = new Vector3(0f, 0f, -58f);
-            var rng = new System.Random(99);
-            for (int i = 0; i < 18; i++)
+            var root = new GameObject("HuntingGrounds").transform;
+            root.SetParent(parent, false);
+            for (int r = 0; r < HuntingGrounds.Regions.Length; r++)
             {
-                float a = i / 18f * Mathf.PI * 2f;
-                if (Mathf.Abs(Mathf.DeltaAngle(a * Mathf.Rad2Deg, 90f)) < 25f) continue; // opening facing spawn (north)
-                float r = 15f + (float)rng.NextDouble() * 3f;
-                float h = 2.5f + (float)rng.NextDouble() * 2.5f;
+                var region = HuntingGrounds.Regions[r];
+                HuntingGrounds.RegionBounds(r, out float north, out float south);
+                var band = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                band.name = $"Region {region.Name}";
+                band.transform.SetParent(root, false);
+                band.transform.localPosition = new Vector3(0f, 0.004f, (north + south) * 0.5f);
+                band.transform.localScale = new Vector3(98f, 0.002f, north - south);
+                Object.DestroyImmediate(band.GetComponent<Collider>());
+                band.GetComponent<MeshRenderer>().sharedMaterial =
+                    LoadOrCreateMaterial($"Region{r + 1}", Color.Lerp(new Color(0.46f, 0.55f, 0.36f), region.Color, 0.22f));
+                band.isStatic = true;
+            }
+
+            var spotMats = new Material[HuntingGrounds.Regions.Length];
+            for (int r = 0; r < spotMats.Length; r++)
+                spotMats[r] = LoadOrCreateMaterial($"Region{r + 1}Spot",
+                    Color.Lerp(new Color(0.42f, 0.5f, 0.33f), HuntingGrounds.Regions[r].Color, 0.4f));
+            foreach (var spot in HuntingGrounds.Spots)
+            {
+                var disc = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                disc.name = $"Spot Lv.{spot.Level}";
+                disc.transform.SetParent(root, false);
+                disc.transform.localPosition = spot.Position + new Vector3(0f, 0.006f, 0f);
+                disc.transform.localScale = new Vector3(HuntingGrounds.SpotRadius * 2f, 0.002f, HuntingGrounds.SpotRadius * 2f);
+                Object.DestroyImmediate(disc.GetComponent<Collider>());
+                disc.GetComponent<MeshRenderer>().sharedMaterial = spotMats[spot.Region];
+                disc.isStatic = true;
+            }
+
+            var rng = new System.Random(42);
+            float R(float min, float max) => Mathf.Lerp(min, max, (float)rng.NextDouble());
+            int placed = 0;
+            for (int attempt = 0; attempt < 600 && placed < 70; attempt++)
+            {
+                var pos = new Vector3(R(-46f, 46f), 0f, R(-95f, 36f));
+                bool blocked = false;
+                foreach (var spot in HuntingGrounds.Spots)
+                    if (CombatantRegistry.FlatDistance(pos, spot.Position) < HuntingGrounds.SpotRadius + 1.5f) { blocked = true; break; }
+                if (blocked || Mathf.Abs(pos.x) < 3f) continue; // keep the centre path south from the town gate clear
+                placed++;
+                int region = HuntingGrounds.RegionAt(pos);
+                bool shard = region == 2 ? placed % 3 != 0 : placed % 5 == 0;
                 var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                go.name = "Zone3 Shard";
-                go.transform.SetParent(parent, false);
+                go.transform.SetParent(root, false);
                 go.isStatic = true;
-                go.transform.localScale = new Vector3(0.7f, h, 0.7f);
-                go.transform.localPosition = center + new Vector3(Mathf.Cos(a) * r, h * 0.45f, Mathf.Sin(a) * r);
-                go.transform.localRotation = Quaternion.Euler((float)rng.NextDouble() * 20f - 10f, (float)rng.NextDouble() * 360f, 0f);
-                go.GetComponent<MeshRenderer>().sharedMaterial = shardMat;
+                if (shard)
+                {
+                    go.name = "Shard";
+                    float h = R(1.6f, 3.6f);
+                    go.transform.localScale = new Vector3(R(0.35f, 0.7f), h, R(0.35f, 0.7f));
+                    go.transform.localPosition = pos + Vector3.up * (h * 0.45f);
+                    go.transform.localRotation = Quaternion.Euler(R(-12f, 12f), R(0f, 360f), R(-12f, 12f));
+                    go.GetComponent<MeshRenderer>().sharedMaterial = shardMat;
+                }
+                else
+                {
+                    go.name = "Rock";
+                    var sz = new Vector3(R(0.6f, 1.6f), R(0.4f, 1f), R(0.6f, 1.6f));
+                    go.transform.localScale = sz;
+                    go.transform.localPosition = pos + Vector3.up * (sz.y * 0.4f);
+                    go.transform.localRotation = Quaternion.Euler(R(-8f, 8f), R(0f, 360f), R(-8f, 8f));
+                    go.GetComponent<MeshRenderer>().sharedMaterial = rockMat;
+                }
             }
         }
 
@@ -309,40 +367,22 @@ namespace ProjectJ.EditorTools
             }
         }
 
-        private static void ScatterProps(Transform parent, Material rockMat, Material shardMat)
+        /// <summary>Creates the asset, or overwrites an existing one with <paramref name="fresh"/> (same GUID, so references hold).</summary>
+        private static T Sync<T>(string path, T fresh) where T : ScriptableObject
         {
-            var rng = new System.Random(42);
-            float R(float min, float max) => Mathf.Lerp(min, max, (float)rng.NextDouble());
-
-            for (int i = 0; i < 40; i++)
+            var existing = AssetDatabase.LoadAssetAtPath<T>(path);
+            if (existing == null)
             {
-                float angle = R(0f, Mathf.PI * 2f);
-                float radius = R(5f, 36f); // keep the spawn clearing open
-                var pos = new Vector3(Mathf.Cos(angle) * radius, 0f, Mathf.Sin(angle) * radius);
-                bool shard = i % 4 == 0;
-
-                var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                go.transform.SetParent(parent, false);
-                go.isStatic = true;
-                if (shard)
-                {
-                    go.name = "Shard";
-                    float h = R(1.6f, 3.2f);
-                    go.transform.localScale = new Vector3(R(0.35f, 0.6f), h, R(0.35f, 0.6f));
-                    go.transform.localPosition = pos + Vector3.up * (h * 0.45f);
-                    go.transform.localRotation = Quaternion.Euler(R(-12f, 12f), R(0f, 360f), R(-12f, 12f));
-                    go.GetComponent<MeshRenderer>().sharedMaterial = shardMat;
-                }
-                else
-                {
-                    go.name = "Rock";
-                    var s = new Vector3(R(0.6f, 1.6f), R(0.4f, 1f), R(0.6f, 1.6f));
-                    go.transform.localScale = s;
-                    go.transform.localPosition = pos + Vector3.up * (s.y * 0.4f);
-                    go.transform.localRotation = Quaternion.Euler(R(-8f, 8f), R(0f, 360f), R(-8f, 8f));
-                    go.GetComponent<MeshRenderer>().sharedMaterial = rockMat;
-                }
+                EnsureFolder(Path.GetDirectoryName(path));
+                AssetDatabase.CreateAsset(fresh, path);
+                return fresh;
             }
+            string assetName = existing.name;
+            EditorUtility.CopySerialized(fresh, existing);
+            existing.name = assetName;
+            EditorUtility.SetDirty(existing);
+            Object.DestroyImmediate(fresh);
+            return existing;
         }
 
         private static T LoadOrCreate<T>(string path, System.Func<T> create) where T : ScriptableObject

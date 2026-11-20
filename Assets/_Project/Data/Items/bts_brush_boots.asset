@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0f7238e7913344c6db1f44cffdfcf0d5, type: 3}
+  m_Name: bts_brush_boots
+  m_EditorClassIdentifier: ProjectJ.Gameplay::ProjectJ.Gameplay.ItemData
+  Id: bts_brush_boots
+  DisplayName: "\uB364\uBD88\uAC78\uC74C \uC7A5\uD654"
+  ShortName: "\uC7A5\uD654"
+  SlotType: 5
+  MainStat: 2
+  MainBase: 20
+  MainPerLevel: 6
+  SubStat: 1
+  SubBase: 2.4
+  SubPerLevel: 0.48000002
+  Tier: 2
+  TierMultiplier: 1.15
+  ClassExclusive: 0
+  RequiredClass: 0
+  IconKey: 
+  OptionPool: 0700000005000000090000000d000000i
+  SetId: 

@@ -127,19 +127,19 @@ namespace ProjectJ.Tests.EditMode
 
             var one = new StatBonus();
             ItemSets.AddBonuses(worn, ref one);
-            Assert.AreEqual(0f, one[ItemStat.CritPct]);
+            Assert.AreEqual(0f, one[ItemStat.Crit]);
 
             worn[(int)EquipSlot.Armor] = SetPiece(ItemSlotType.Armor);
             var two = new StatBonus();
             ItemSets.AddBonuses(worn, ref two);
-            Assert.AreEqual(5f, two[ItemStat.CritPct]);
+            Assert.AreEqual(50f, two[ItemStat.Crit], "치명타 50 = +5%");
             Assert.AreEqual(0f, two[ItemStat.AttackSpeedPct]);
 
             worn[(int)EquipSlot.Gloves] = SetPiece(ItemSlotType.Gloves);
             worn[(int)EquipSlot.Boots] = SetPiece(ItemSlotType.Boots);
             var four = new StatBonus();
             ItemSets.AddBonuses(worn, ref four);
-            Assert.AreEqual(5f, four[ItemStat.CritPct], "2-piece still counted once");
+            Assert.AreEqual(50f, four[ItemStat.Crit], "2-piece still counted once");
             Assert.AreEqual(10f, four[ItemStat.AttackSpeedPct]);
             Assert.AreEqual(200f, four[ItemStat.MaxHealth]);
         }
@@ -155,7 +155,7 @@ namespace ProjectJ.Tests.EditMode
             bag.TryAdd(b);
             set.Equip(bag, a.Uid, 1);
             set.Equip(bag, b.Uid, 1);
-            Assert.AreEqual(5f, set.ComputeBonus()[ItemStat.CritPct]);
+            Assert.AreEqual(50f, set.ComputeBonus()[ItemStat.Crit]);
         }
     }
 }

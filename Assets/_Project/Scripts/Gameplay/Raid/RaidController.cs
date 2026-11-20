@@ -24,6 +24,8 @@ namespace ProjectJ.Gameplay
         public bool Rewarded;
         public int Gold, Shards, Cores, Exp;
         public ItemInstance Item;
+        /// <summary>Grade 2/1 buff potions (raid-only grades).</summary>
+        public List<ConsumableStack> Potions = new List<ConsumableStack>();
     }
 
     /// <summary>Weekly lockout persisted in PlayerPrefs until the Phase 6 save file exists.</summary>
@@ -65,15 +67,23 @@ namespace ProjectJ.Gameplay
         public float ArenaRadius = 16f;
         public float CountdownSeconds = 3f;
         public float TimeLimit = 300f;
-        public int RecommendedLevel = 5;
+        [Tooltip("입장 최소 레벨 (첫 레이드는 Lv.30부터). 세트 장비 아이템 레벨의 최솟값으로도 쓴다.")]
+        [Min(1)] public int RequiredLevel = 30;
+        public int RecommendedLevel => RequiredLevel;
 
         [Header("Rewards (per rewarded clear)")]
-        public int RewardGold = 600;
+        public int RewardGold = 1500;
         public int RewardShards = 25;
         public int RewardCores = 3;
-        public int RewardExp = 400;
-        [Tooltip("Set item grade weights: 바랜, 단단한, 빛나는, 별빛, 샘의")]
-        public float[] SetGradeWeights = { 0f, 0f, 60f, 30f, 10f };
+        public int RewardExp = 3000;
+        [Tooltip("Set item grade weights: 노말, 매직, 고급, 영웅, 전설, 신화")]
+        public float[] SetGradeWeights = { 0f, 0f, 55f, 30f, 13f, 2f };
+        [Tooltip("Chance a set drop is from the player's class set (else the common set 균열의 눈).")]
+        [Range(0f, 1f)] public float ClassSetChance = 0.7f;
+        [Tooltip("2등급 버프 물약 개수 (힘·명중·회피·방어 중 무작위). 2·1등급은 레이드에서만 얻는다.")]
+        [Min(0)] public int RewardGrade2Potions = 2;
+        [Tooltip("1등급 버프 물약 1개가 추가로 나올 확률")]
+        [Range(0f, 1f)] public float RewardGrade1Chance = 0.3f;
 
         public event Action<RaidState> StateChanged;
         public event Action<string, Color> Announce;
@@ -100,11 +110,21 @@ namespace ProjectJ.Gameplay
             Lockout = new WeeklyLockout(store ?? new PlayerPrefsLockoutStore(), clock ?? (() => DateTime.Now));
         }
 
+        private static int PlayerLevel
+        {
+            get
+            {
+                var p = PrototypeBootstrap.Player != null ? PrototypeBootstrap.Player.GetComponent<PlayerProgression>() : null;
+                return p != null ? p.Level : 1;
+            }
+        }
+
         public bool CanStart(out string reason)
         {
             reason = null;
             if (IsActive) reason = "이미 레이드 중입니다";
             else if (_boot == null || PrototypeBootstrap.Player == null || BossData == null) reason = "레이드를 준비할 수 없습니다";
+            else if (PlayerLevel < RequiredLevel) reason = $"Lv.{RequiredLevel}부터 입장할 수 있습니다";
             else if (Lockout.Remaining <= 0) reason = "이번 주 보상 횟수를 모두 사용했습니다";
             return reason == null;
         }
@@ -243,6 +263,8 @@ namespace ProjectJ.Gameplay
                     _boot.Bag.Items.Add(rewards.Item); // raid rewards may exceed bag capacity rather than vanish
                     _boot.Bag.NotifyChanged();
                 }
+                rewards.Potions = ConsumableCatalog.RollRaidPotions(Random, RewardGrade2Potions, RewardGrade1Chance);
+                foreach (var p in rewards.Potions) _boot.Bag.AddConsumable(p.Id, p.Count);
                 var progression = PrototypeBootstrap.Player != null ? PrototypeBootstrap.Player.GetComponent<PlayerProgression>() : null;
                 if (progression != null) progression.GainExp(RewardExp);
             }
@@ -256,12 +278,29 @@ namespace ProjectJ.Gameplay
             SetState(RaidState.Defeat);
         }
 
+        /// <summary>
+        /// One set piece: ClassSetChance for the player's class set, otherwise the common set. Legacy sets never
+        /// drop. Falls back to any droppable piece if a pool is empty.
+        /// </summary>
         private ItemInstance RollSetItem()
         {
             if (SetItems == null || SetItems.Length == 0) return null;
-            int index = Mathf.Min(SetItems.Length - 1, (int)(Random.NextFloat() * SetItems.Length));
-            var template = ItemCatalog.FindTemplate(SetItems[index].Id) ?? SetItems[index].ToTemplate();
-            int level = Mathf.Max(RecommendedLevel, PrototypeBootstrap.Player.GetComponent<PlayerProgression>().Level);
+            var progression = PrototypeBootstrap.Player.GetComponent<PlayerProgression>();
+            int classId = progression != null && progression.Class != null ? (int)progression.Class.Id : -1;
+            string classSet = classId >= 0 && classId < ItemSets.ClassSets.Length ? ItemSets.ClassSets[classId] : null;
+            bool wantClass = Random.NextFloat() < ClassSetChance;
+
+            var pool = new List<ItemData>();
+            foreach (var d in SetItems)
+                if (d != null && d.SetId == (wantClass ? classSet : ItemSets.RiftEye)) pool.Add(d);
+            if (pool.Count == 0)
+                foreach (var d in SetItems)
+                    if (d != null && !string.IsNullOrEmpty(d.SetId) && d.SetId != ItemSets.RiftLord) pool.Add(d);
+            if (pool.Count == 0) return null;
+
+            var pick = pool[Mathf.Min(pool.Count - 1, (int)(Random.NextFloat() * pool.Count))];
+            var template = ItemCatalog.FindTemplate(pick.Id) ?? pick.ToTemplate();
+            int level = Mathf.Max(RecommendedLevel, progression != null ? progression.Level : 1);
             return ItemGenerator.Generate(template, LootRoller.PickGrade(SetGradeWeights, Random), level, Random);
         }
 

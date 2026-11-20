@@ -46,7 +46,24 @@ namespace ProjectJ.Tests.PlayMode
         private static PlayerProgression Progression => Player.GetComponent<PlayerProgression>();
         private static SkillCaster Caster => Player.GetComponent<SkillCaster>();
         private static Vector3 PlayerPos => Player.transform.position;
-        private static void UnlockAllSkills() => Progression.GainExp(800); // → Lv.5
+        /// <summary>Levels up until every skill (Lv.1/3/5/8/12) is unlocked.</summary>
+        /// <summary>Lv.12: every skill except the Lv.50 crowd-control one.</summary>
+        private static void UnlockAllSkills() => ReachLevel(12);
+
+        private static void ReachLevel(int level)
+        {
+            while (Progression.Level < level) Progression.GainExp(ProjectJ.Core.Growth.LevelCurve.ExpToNext(Progression.Level));
+        }
+
+        /// <summary>A still monster that survives high-level hits (status checks need it alive).</summary>
+        private Combatant TankyMonster(Vector3 offset)
+        {
+            var m = StillMonster(offset);
+            var stats = m.Stats;
+            stats.MaxHealth = 1000000f;
+            m.SetStats(stats);
+            return m;
+        }
 
         private Combatant StillMonster(Vector3 offset)
         {
@@ -142,13 +159,18 @@ namespace ProjectJ.Tests.PlayMode
         // ---------- 방벽수 ----------
 
         [UnityTest]
-        public IEnumerator Bulwark_ShieldBash_Stuns()
+        public IEnumerator Bulwark_ShieldBash_NoStun_Lv50SubjugateStuns()
         {
             yield return Boot(ClassId.Bulwark);
-            var monster = StillMonster(new Vector3(1.5f, 0f, 0f));
+            var monster = TankyMonster(new Vector3(1.5f, 0f, 0f));
             Assert.AreEqual(CastResult.Success, Caster.TryCast(0));
-            Assert.IsTrue(monster.Status.Has(StatusKind.Stun, Time.time));
+            Assert.IsFalse(monster.Status.Has(StatusKind.Stun, Time.time), "Lv.1 방패강타 has no stun any more");
             Assert.Less(monster.Health, monster.Stats.MaxHealth);
+
+            Assert.AreEqual(CastResult.Locked, Caster.TryCast(5), "성채 진압 needs Lv.50");
+            ReachLevel(50);
+            Assert.AreEqual(CastResult.Success, Caster.TryCast(5));
+            Assert.IsTrue(monster.Status.Has(StatusKind.Stun, Time.time));
         }
 
         [UnityTest]
@@ -217,17 +239,22 @@ namespace ProjectJ.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator Tracker_Trap_SpringsAndRoots()
+        public IEnumerator Tracker_Trap_Springs_OnlyLv50SnareRoots()
         {
             yield return Boot(ClassId.Tracker);
             UnlockAllSkills();
-            var monster = StillMonster(new Vector3(4f, 0f, 0f));
+            var monster = TankyMonster(new Vector3(4f, 0f, 0f));
             Assert.AreEqual(CastResult.Success, Caster.TryCast(1));
             Assert.AreEqual(1, Caster.ActiveTraps);
             yield return new WaitForSeconds(0.5f); // arm delay 0.3s
-            Assert.IsTrue(monster.Status.Has(StatusKind.Root, Time.time));
             Assert.Less(monster.Health, monster.Stats.MaxHealth);
+            Assert.IsFalse(monster.Status.Has(StatusKind.Root, Time.time), "가시 덫 only damages");
             Assert.AreEqual(0, Caster.ActiveTraps);
+
+            ReachLevel(50);
+            Assert.AreEqual(CastResult.Success, Caster.TryCast(5));
+            yield return new WaitForSeconds(0.5f);
+            Assert.IsTrue(monster.Status.Has(StatusKind.Root, Time.time), "속박 올가미 roots");
         }
 
         [UnityTest]
@@ -264,7 +291,10 @@ namespace ProjectJ.Tests.PlayMode
             UnlockAllSkills();
             Player.Self.ReceiveDamage(new DamageResult(100, false), null);
             float hp = Player.Self.Health;
-            Assert.AreEqual(CastResult.Success, Caster.TryCast(2));
+            int blessing = -1;
+            for (int i = 0; i < Caster.Skills.Count; i++) if (Caster.Skills[i].Id == "wk_blessing") blessing = i;
+            Assert.GreaterOrEqual(blessing, 0);
+            Assert.AreEqual(CastResult.Success, Caster.TryCast(blessing));
             Assert.Greater(Player.Self.Health, hp);
             Assert.IsTrue(Player.Self.Status.Has(StatusKind.AttackUp, Time.time));
             Assert.Greater(CombatService.EffectiveAttack(Player.Self, null).Attack, Player.Self.Stats.Attack);

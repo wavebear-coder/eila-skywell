@@ -63,11 +63,11 @@ namespace ProjectJ.Tests.PlayMode
             // Blade Dancer: level 5, a point in 힘, an enhanced weapon worn, currencies, a spare item.
             Progression.GainExp(800);
             Progression.TryAllocate(Core.Growth.PrimaryStat.Strength);
-            var weapon = ItemGenerator.Generate(ItemCatalog.FindTemplate("wpn_shard_blade"), ItemGrade.Starlit, 3, new SystemRandomSource(1));
+            var weapon = ItemGenerator.Generate(ItemCatalog.FindTemplate("wpn_shard_blade"), ItemGrade.Heroic, 3, new SystemRandomSource(1));
             weapon.Enhance = 4;
             Boot0.Bag.TryAdd(weapon);
             Progression.Equipment.Equip(Boot0.Bag, weapon.Uid, Progression.Level);
-            var spare = ItemGenerator.Generate(ItemCatalog.FindTemplate("rng_ember_ring"), ItemGrade.Shining, 2, new SystemRandomSource(2));
+            var spare = ItemGenerator.Generate(ItemCatalog.FindTemplate("rng_ember_ring"), ItemGrade.Rare, 2, new SystemRandomSource(2));
             Boot0.Bag.TryAdd(spare);
             Boot0.Bag.AddCurrency(777, 33, 4);
             float attack = PrototypeBootstrap.Player.Self.Stats.Attack;
@@ -100,7 +100,7 @@ namespace ProjectJ.Tests.PlayMode
             Assert.AreEqual(4, worn.Enhance);
             Assert.AreEqual(attack, PrototypeBootstrap.Player.Self.Stats.Attack, 1e-3, "stats rebuilt from saved gear");
 
-            var fresh = ItemGenerator.Generate(ItemCatalog.FindTemplate("hlm_moss_hood"), ItemGrade.Worn, 1, new SystemRandomSource(3));
+            var fresh = ItemGenerator.Generate(ItemCatalog.FindTemplate("hlm_moss_hood"), ItemGrade.Normal, 1, new SystemRandomSource(3));
             Assert.Greater(fresh.Uid, spare.Uid, "item ids keep increasing after load");
         }
 

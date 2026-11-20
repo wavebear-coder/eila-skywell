@@ -59,18 +59,10 @@ namespace ProjectJ.EditorTools
             }
 
             sb.AppendLine();
-            sb.AppendLine("## 2. 레벨업 속도");
-            sb.AppendLine($"| Lv → Lv+1 | 필요 EXP | {moss.DisplayName}(Lv.{moss.Level}) | {thorn.DisplayName}(Lv.{thorn.Level}) | {golem.DisplayName}(Lv.{golem.Level}) | 최적 처치 수 |");
-            sb.AppendLine("|---|---|---|---|---|---|");
-            foreach (int lv in new[] { 1, 2, 3, 4, 5, 8, 10, 12, 15, 17, 20, 30, 45, 59 })
-            {
-                int a = BalanceMath.KillsForLevel(lv, moss.ExpReward, moss.Level);
-                int b = BalanceMath.KillsForLevel(lv, thorn.ExpReward, thorn.Level);
-                int c = BalanceMath.KillsForLevel(lv, golem.ExpReward, golem.Level);
-                sb.AppendLine($"| {lv} | {LevelCurve.ExpToNext(lv):N0} | {a:N0} | {b:N0} | {c:N0} | {Mathf.Min(a, Mathf.Min(b, c)):N0} |");
-            }
+            sb.AppendLine("## 2. 레벨업 속도 · 사냥터");
+            sb.Append(GearBalance.HuntingReport());
             sb.AppendLine();
-            sb.AppendLine("*MVP 사냥터는 Lv.1 / Lv.5 / Lv.12 — 처치 수가 수십 회를 넘는 구간부터 다음 사냥터가 필요.*");
+            sb.AppendLine("*같은 레벨 구역에서만 사냥한다고 가정. 레벨 차 3 초과 몬스터는 EXP가 레벨당 20%씩 감소.*");
 
             sb.AppendLine();
             sb.AppendLine("## 3. 강화 기대 비용 (아이템 Lv.5)");
@@ -98,9 +90,10 @@ namespace ProjectJ.EditorTools
             sb.AppendLine(LootRow(moss.DisplayName, mossLoot));
             sb.AppendLine(LootRow(thorn.DisplayName, thornLoot));
             sb.AppendLine(LootRow(golem.DisplayName, golemLoot));
-            sb.AppendLine("| 레이드 클리어(주 3회) | 600 | 25 | 세트 1개 (균열 핵 3) |");
+            sb.AppendLine("| 레이드 클리어(주 3회, Lv.30부터) | 1,500 | 25 | 세트 1개 (균열 핵 3) |");
 
             Directory.CreateDirectory(Path.GetDirectoryName(OutputPath));
+            sb.Append(GearBalance.Report());
             File.WriteAllText(OutputPath, sb.ToString());
             Debug.Log($"[ProjectJ] Balance report written: {OutputPath}");
         }

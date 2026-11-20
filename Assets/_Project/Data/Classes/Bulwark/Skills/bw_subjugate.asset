@@ -1,0 +1,33 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4f56d0dcfbcd540f3b251f51816848e1, type: 3}
+  m_Name: bw_subjugate
+  m_EditorClassIdentifier: ProjectJ.Gameplay::ProjectJ.Gameplay.SkillData
+  Id: bw_subjugate
+  DisplayName: "\uC131\uCC44 \uC9C4\uC555"
+  Shape: 1
+  Combo: 0
+  UnlockLevel: 50
+  Cooldown: 15
+  ManaCost: -1
+  DamageMultiplier: 1.6
+  BonusMultiplier: 0
+  Range: 0
+  Radius: 3.2
+  Status: 3
+  StatusDuration: 1.5
+  StatusMagnitude: 0
+  Duration: 0
+  TickInterval: 0.5
+  PlacesStar: 0
+  WellEmpowered: 0
+  EffectColor: {r: 0.5, g: 0.7, b: 1, a: 1}

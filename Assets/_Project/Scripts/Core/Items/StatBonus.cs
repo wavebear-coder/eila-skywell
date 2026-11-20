@@ -27,9 +27,19 @@ namespace ProjectJ.Core.Items
             s.Attack += this[ItemStat.Attack];
             s.Defense += this[ItemStat.Defense];
             s.MaxHealth += this[ItemStat.MaxHealth];
-            s.CritChance = Math.Min(StatFormula.MaxCritChance, s.CritChance + this[ItemStat.CritPct] / 100f);
+            s.CritChance = Math.Min(StatFormula.MaxCritChance, s.CritChance + StatRatings.CritChance(this[ItemStat.Crit]));
             s.AttackInterval /= 1f + Math.Max(0f, this[ItemStat.AttackSpeedPct]) / 100f;
-            s.MoveSpeed *= 1f + Math.Max(0f, this[ItemStat.MoveSpeedPct]) / 100f;
+            s.MoveSpeed += Math.Max(0f, StatRatings.MoveSpeed(this[ItemStat.MoveSpeed]));
+            s.Accuracy += StatRatings.Accuracy(this[ItemStat.Accuracy]);
+            s.Evasion += StatRatings.Evasion(this[ItemStat.Evasion]);
+            s.CritMultiplier += this[ItemStat.CritDamagePct] / 100f;
+            s.SkillDamage += this[ItemStat.SkillDamagePct] / 100f;
+            s.BasicAttackDamage += this[ItemStat.BasicAttackDamagePct] / 100f;
+            s.CooldownReduction = Math.Min(ItemStats.MaxCooldownReduction, s.CooldownReduction + this[ItemStat.CooldownReductionPct] / 100f);
+            s.DamageReduction = Math.Min(ItemStats.MaxDamageReduction, s.DamageReduction + this[ItemStat.DamageReductionPct] / 100f);
+            s.Lifesteal += this[ItemStat.LifestealPct] / 100f;
+            s.HpRegen += this[ItemStat.HpRegenPct] / 100f;
+            s.MpRegen += this[ItemStat.MpRegen] / 100f;
             return s;
         }
     }

@@ -87,6 +87,26 @@ namespace ProjectJ.UI
             b.button.interactable = interactable;
             return b.button;
         }
+
+        /// <summary>Item icon cell at the left of a row (hold for the description).</summary>
+        public static Image Icon(RectTransform row, float x, float size, Sprite icon, Color frame, Func<string> tooltip,
+            string topLeft = null, string bottomRight = null, Color? tint = null)
+        {
+            var cell = ItemSlot.Create(row, "Icon", icon, frame, tooltip, topLeft, bottomRight, tint);
+            var rt = cell.rectTransform;
+            rt.anchorMin = rt.anchorMax = new Vector2(0f, 0.5f);
+            rt.pivot = new Vector2(0f, 0.5f);
+            rt.anchoredPosition = new Vector2(x, 0f);
+            rt.sizeDelta = new Vector2(size, size);
+            return cell;
+        }
+
+        /// <summary>Transparent first row: "hold an icon to see what it is".</summary>
+        public void HoldHint()
+        {
+            var row = AddRow(44f, new Color(0f, 0f, 0f, 0f));
+            Label(row, "<color=#AAAAAA>아이콘을 길게 누르면 설명을 볼 수 있습니다.</color>", 12f, _width - 40f, 22);
+        }
     }
 
     /// <summary>Shared modal frame: dim background, title, gold readout, close button.</summary>
@@ -154,7 +174,7 @@ namespace ProjectJ.UI
         protected static string Hex(Color c) => ColorUtility.ToHtmlStringRGB(c);
     }
 
-    /// <summary>잡화상: HP/MP potions and the four buff families in grades 5 … 1.</summary>
+    /// <summary>잡화상: HP/MP potions and the four buff families in grades 5 … 3 (icons; hold for details).</summary>
     internal sealed class ShopPanel : TownWindow
     {
         private readonly ScrollList _list;
@@ -169,14 +189,15 @@ namespace ProjectJ.UI
         {
             _list.Clear();
             var bag = Boot.Bag;
-            foreach (var def in ConsumableCatalog.All)
+            _list.HoldHint();
+            foreach (var def in ConsumableCatalog.ShopStock)
             {
-                var row = _list.AddRow(76f);
-                var color = def.IsBuff ? GradeTint(def.Grade) : def.Kind == ConsumableKind.HealHp ? new Color(1f, 0.45f, 0.45f) : new Color(0.5f, 0.7f, 1f);
-                ScrollList.Label(row, $"<color=#{Hex(color)}>{def.Name}</color>", 20f, 300f, 28);
-                ScrollList.Label(row, $"<color=#CCCCCC>{def.Describe()}</color>", 320f, 300f, 22);
-                ScrollList.Label(row, $"<color=#FFD25A>{def.Price:N0}</color> 골드", 620f, 170f, 24);
-                ScrollList.Label(row, $"보유 {bag.CountOf(def.Id)}", 790f, 120f, 22);
+                var row = _list.AddRow(100f);
+                var d = def;
+                ScrollList.Icon(row, 14f, 88f, ItemIcons.Consumable(def), ItemSlot.ConsumableFrame(def),
+                    () => ItemTooltips.Consumable(d), ItemSlot.GradeBadge(def));
+                ScrollList.Label(row, $"<color=#FFD25A>{def.Price:N0}</color> 골드", 140f, 240f, 28);
+                ScrollList.Label(row, $"<color=#AAAAAA>보유</color> {bag.CountOf(def.Id)}", 400f, 200f, 26);
                 string id = def.Id;
                 ScrollList.Button(row, "10개", 14f, 100f, BuyColor, () => Buy(id, 10), bag.Gold >= def.Price * 10);
                 ScrollList.Button(row, "1개", 124f, 100f, BuyColor, () => Buy(id, 1), bag.Gold >= def.Price);
@@ -189,18 +210,6 @@ namespace ProjectJ.UI
             Say(ok, msg);
         }
 
-        /// <summary>5등급 grey … 1등급 orange (same feel as item grades, but independent).</summary>
-        public static Color GradeTint(int grade)
-        {
-            switch (grade)
-            {
-                case 1: return new Color(1f, 0.6f, 0.25f);
-                case 2: return new Color(0.8f, 0.5f, 1f);
-                case 3: return new Color(0.4f, 0.7f, 1f);
-                case 4: return new Color(0.5f, 0.95f, 0.5f);
-                default: return new Color(0.85f, 0.85f, 0.85f);
-            }
-        }
     }
 
     /// <summary>스킬서 상인: per-class tabs; books for every skill above Lv.1, learned per class.</summary>
@@ -254,16 +263,22 @@ namespace ProjectJ.UI
             var data = Boot.FindClass(_selected);
             if (data == null) return;
             var progress = Boot.ProgressOf(_selected);
+            _list.HoldHint();
             foreach (var skill in data.Skills)
             {
                 if (skill == null) continue;
-                var row = _list.AddRow(96f);
+                var row = _list.AddRow(100f);
                 bool innate = skill.UnlockLevel <= 1;
                 bool known = innate || progress.Knows(skill.Id);
                 bool levelOk = progress.Level >= skill.UnlockLevel;
-                ScrollList.Label(row, $"<color=#{Hex(Color.Lerp(skill.EffectColor, Color.white, 0.4f))}>{skill.DisplayName}</color>", 20f, 300f, 30);
-                ScrollList.Label(row, $"<color=#CCCCCC>Lv.{skill.UnlockLevel} · 쿨타임 {skill.Cooldown:0.#}초 · MP {skill.EffectiveManaCost}</color>",
-                    320f, 420f, 22);
+                var sk = skill;
+                string clsName = data.DisplayName;
+                ScrollList.Icon(row, 14f, 88f, ItemIcons.SkillBook, new Color(0.14f, 0.15f, 0.2f), () => ItemTooltips.SkillBook(sk, clsName),
+                    null, $"<size=18>Lv.{skill.UnlockLevel}</size>", Color.Lerp(skill.EffectColor, Color.white, 0.25f));
+                // Every book shares one icon, so the skill name stays readable next to it.
+                ScrollList.Label(row, $"<color=#{Hex(Color.Lerp(skill.EffectColor, Color.white, 0.4f))}>{skill.DisplayName}</color>" +
+                                      $"\n<size=20><color=#AAAAAA>쿨타임 {skill.Cooldown:0.#}초 · MP {skill.EffectiveManaCost}</color></size>",
+                    120f, 600f, 28);
                 if (innate)
                 {
                     ScrollList.Label(row, "<color=#8CFFA0>기본 스킬</color>", 760f, 200f, 24);
@@ -315,6 +330,7 @@ namespace ProjectJ.UI
             _storageTitle.text = $"창고 {storage.Items.Count}/{storage.Capacity}";
 
             _bag.Clear();
+            _bag.HoldHint();
             foreach (var item in bag.Items) Row(_bag, item, "맡기기", !storage.IsFull, uid =>
             {
                 bool ok = TownServices.Deposit(Boot, uid, out var msg);
@@ -335,10 +351,12 @@ namespace ProjectJ.UI
 
         private static void Row(ScrollList list, ItemInstance item, string action, bool can, Action<long> onClick)
         {
-            var row = list.AddRow(70f);
-            string enh = item.Enhance > 0 ? $"+{item.Enhance} " : "";
-            ScrollList.Label(row, $"<color=#{Hex(ItemCatalog.GradeColor(item.Grade))}>{enh}{item.DisplayName}</color>", 16f, 380f, 24);
-            ScrollList.Label(row, $"<color=#AAAAAA>Lv.{item.ItemLevel}</color>", 400f, 90f, 22);
+            var row = list.AddRow(96f);
+            var it = item;
+            ScrollList.Icon(row, 12f, 84f, ItemIcons.For(item), ItemSlot.EquipmentFrame(item), () => ItemTooltips.Equipment(it),
+                item.Enhance > 0 ? $"<color=#FFD25A>+{item.Enhance}</color>" : null, $"<size=18>Lv.{item.ItemLevel}</size>");
+            ScrollList.Label(row, $"<color=#{Hex(ItemCatalog.GradeColor(item.Grade))}>{ItemGrades.DisplayName(item.Grade)}</color> " +
+                                  $"<color=#CCCCCC>{ItemTooltips.TypeName(item.SlotType)}</color>", 112f, 300f, 24);
             long uid = item.Uid;
             ScrollList.Button(row, action, 10f, 130f, new Color(0.3f, 0.5f, 0.4f), () => onClick(uid), can);
         }
@@ -393,15 +411,17 @@ namespace ProjectJ.UI
             _list.Clear();
             var bag = Boot.Bag;
             int shown = 0;
+            _list.HoldHint();
             foreach (var def in ConsumableCatalog.All)
             {
                 int n = bag.CountOf(def.Id);
                 if (n <= 0) continue;
                 shown++;
-                var row = _list.AddRow(76f);
-                var color = def.IsBuff ? ShopPanel.GradeTint(def.Grade) : Color.white;
-                ScrollList.Label(row, $"<color=#{Hex(color)}>{def.Name}</color>  ×{n}", 20f, 380f, 26);
-                ScrollList.Label(row, $"<color=#CCCCCC>{def.Describe()}</color>", 400f, 330f, 22);
+                var row = _list.AddRow(100f);
+                var d = def;
+                ScrollList.Icon(row, 14f, 88f, ItemIcons.Consumable(def), ItemSlot.ConsumableFrame(def),
+                    () => ItemTooltips.Consumable(d), ItemSlot.GradeBadge(def));
+                ScrollList.Label(row, $"<color=#CCCCCC>보유</color> {n}", 140f, 240f, 26);
                 string id = def.Id;
                 ScrollList.Button(row, "사용", 14f, 130f, new Color(0.3f, 0.55f, 0.4f), () =>
                 {

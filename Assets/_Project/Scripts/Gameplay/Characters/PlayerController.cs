@@ -1,4 +1,5 @@
 using ProjectJ.Core.Combat;
+using ProjectJ.Core.Items;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -143,8 +144,25 @@ namespace ProjectJ.Gameplay
             CurrentTarget = null;
         }
 
+        private float _hpRegenTimer;
+
+        /// <summary>HP 재생 (equipment special option): every 5 s, restore that % of max HP at once.</summary>
+        private void TickHpRegen()
+        {
+            if (_self == null || _self.IsDead || _self.Stats.HpRegen <= 0f)
+            {
+                _hpRegenTimer = 0f;
+                return;
+            }
+            _hpRegenTimer += Time.deltaTime;
+            if (_hpRegenTimer < ItemStats.RegenPeriodSeconds) return;
+            _hpRegenTimer -= ItemStats.RegenPeriodSeconds;
+            _self.Regenerate(_self.Stats.MaxHealth * _self.Stats.HpRegen);
+        }
+
         private void Update()
         {
+            TickHpRegen();
             if (_self.IsDead)
             {
                 if (RespawnEnabled && _respawnAt >= 0f && Time.time >= _respawnAt) Respawn();
@@ -224,7 +242,7 @@ namespace ProjectJ.Gameplay
                 _self.NotifyAttacked();
                 if (RangedBasicAttack)
                     GroundEffect.SpawnLine(transform.position, CurrentTarget.transform.position, 0.12f, TracerColor, 0.12f);
-                CombatService.Hit(_self, CurrentTarget, 1f);
+                CombatService.Hit(_self, CurrentTarget, 1f, HitKind.Basic);
             }
         }
 

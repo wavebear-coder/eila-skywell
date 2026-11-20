@@ -51,6 +51,37 @@ namespace ProjectJ.Tests.EditMode
         }
 
         [Test]
+        public void ShopStock_IsHpMpAndBuffGrades5To3_Only()
+        {
+            var stock = ConsumableCatalog.ShopStock;
+            Assert.AreEqual(2 + 4 * 3, stock.Count);
+            foreach (var def in stock) Assert.IsTrue(!def.IsBuff || def.Grade >= 3, def.Id);
+            foreach (var kind in new[] { ConsumableKind.Strength, ConsumableKind.Accuracy, ConsumableKind.Evasion, ConsumableKind.Defense })
+            {
+                Assert.IsTrue(ConsumableCatalog.Find(ConsumableCatalog.BuffId(kind, 3)).SoldInShop);
+                Assert.IsFalse(ConsumableCatalog.Find(ConsumableCatalog.BuffId(kind, 2)).SoldInShop);
+                Assert.IsFalse(ConsumableCatalog.Find(ConsumableCatalog.BuffId(kind, 1)).SoldInShop);
+            }
+        }
+
+        [Test]
+        public void RaidPotions_AreGrade2_PlusChanceOfGrade1_Merged()
+        {
+            // Roll 0.1 → always the first family (힘); final 0.1 < 0.3 → grade 1 drops.
+            var got = ConsumableCatalog.RollRaidPotions(new CountingRandom(0.1f), 2, 0.3f);
+            Assert.AreEqual(2, got.Count);
+            Assert.AreEqual(ConsumableCatalog.BuffId(ConsumableKind.Strength, 2), got[0].Id);
+            Assert.AreEqual(2, got[0].Count, "same potion is merged into one stack");
+            Assert.AreEqual(ConsumableCatalog.BuffId(ConsumableKind.Strength, 1), got[1].Id);
+            foreach (var s in got) Assert.IsFalse(ConsumableCatalog.Find(s.Id).SoldInShop, "raid gives raid-only grades");
+
+            var noLuck = ConsumableCatalog.RollRaidPotions(new CountingRandom(0.9f), 2, 0.3f);
+            Assert.AreEqual(1, noLuck.Count, "0.9 ≥ 0.3 → no grade 1");
+            Assert.AreEqual(ConsumableCatalog.BuffId(ConsumableKind.Defense, 2), noLuck[0].Id);
+            Assert.AreEqual(0, ConsumableCatalog.RollRaidPotions(new CountingRandom(0f), 0, 0f).Count);
+        }
+
+        [Test]
         public void Consumables_StackCapAndTake()
         {
             var bag = new Inventory();
@@ -185,7 +216,9 @@ namespace ProjectJ.Tests.EditMode
                 new ConsumableStack { Id = "nope", Count = 3 },
                 new ConsumableStack { Id = ConsumableCatalog.MpPotion, Count = -2 },
             };
-            data.Bag.Items.Add(Item(1));
+            var corrupt = Item(1);
+            corrupt.Grade = (ItemGrade)9; // unknown grade from a hand-edited save
+            data.Bag.Items.Add(corrupt);
             data.Storage.Items.Add(Item(1)); // duplicate uid
             data.Storage.Items.Add(Item(2));
             data.Storage.Capacity = 1;
@@ -194,6 +227,7 @@ namespace ProjectJ.Tests.EditMode
             SaveRules.Sanitize(data);
             Assert.AreEqual(1, data.Bag.Consumables.Count);
             Assert.AreEqual(ConsumableStack.MaxStack, data.Bag.CountOf(ConsumableCatalog.HpPotion));
+            Assert.AreEqual(ItemGrade.Mythic, data.Bag.Items[0].Grade, "grade clamped to the last real grade");
             Assert.AreEqual(1, data.Storage.Items.Count);
             Assert.AreEqual(2, data.Storage.Items[0].Uid);
             Assert.AreEqual(Storage.DefaultCapacity, data.Storage.Capacity);

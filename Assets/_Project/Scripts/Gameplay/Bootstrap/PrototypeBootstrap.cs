@@ -40,6 +40,13 @@ namespace ProjectJ.Gameplay
         public Vector3 FarZoneCenter = new Vector3(0f, 0f, -58f);
         [Tooltip("Centre of the first two monster rings.")]
         public Vector3 FieldCenter = Vector3.zero;
+        [Header("Hunting grounds (GDD §6: one spot per level)")]
+        [Tooltip("9 species in level order (3 per region, HuntingGrounds.SpeciesIndex). Empty = no level spots (tests).")]
+        public CharacterData[] FieldSpecies;
+        [Min(0)] public int MonstersPerSpot = 4;
+        [Tooltip("Spot monsters sleep while the player is farther than this (mobile cost). 0 = always awake.")]
+        [Min(0f)] public float SpotActiveRange = 55f;
+
         [Tooltip("Player start / respawn / raid return point. Put it inside the town.")]
         public Vector3 PlayerSpawn = Vector3.zero;
 
@@ -101,6 +108,9 @@ namespace ProjectJ.Gameplay
         public MonsterSpawner Spawner { get; private set; }
         public MonsterSpawner OuterSpawner { get; private set; }
         public MonsterSpawner FarSpawner { get; private set; }
+        /// <summary>Level spot spawners (index = level − 1); empty without <see cref="FieldSpecies"/>.</summary>
+        public List<MonsterSpawner> SpotSpawners { get; } = new List<MonsterSpawner>();
+        public bool HasHuntingGrounds => SpotSpawners.Count > 0;
         public SafeZone Town { get; private set; }
         /// <summary>창고 (account-wide, saved).</summary>
         public Storage Storage => SaveState.Storage ?? (SaveState.Storage = new Storage());
@@ -212,6 +222,29 @@ namespace ProjectJ.Gameplay
             ApplySave(SaveState);
             if (status == SaveLoadStatus.New) ImportLegacyLockout(SaveState);
             GrandfatherSkills();
+            RefreshItemsFromTemplates();
+        }
+
+        /// <summary>
+        /// Re-derives template-owned values (name, both main stats, class restriction) for every stored item so
+        /// retuned or newly split item data applies to old saves, then returns exclusive gear worn by the wrong
+        /// class to the bag. Random options, grade, level and enhancement are untouched.
+        /// </summary>
+        private void RefreshItemsFromTemplates()
+        {
+            void Refresh(ItemInstance item)
+            {
+                var t = item != null ? ItemCatalog.FindTemplate(item.TemplateId) : null;
+                if (t != null) ItemGenerator.ApplyTemplate(item, t);
+            }
+            foreach (var item in Bag.Items) Refresh(item);
+            if (SaveState?.Storage != null) foreach (var item in SaveState.Storage.Items) Refresh(item);
+            foreach (var pair in _equipment)
+            {
+                foreach (var item in pair.Value.Slots) Refresh(item);
+                pair.Value.ReturnForeignItems(Bag, (int)pair.Key);
+            }
+            MarkDirty();
         }
 
         /// <summary>
@@ -297,6 +330,23 @@ namespace ProjectJ.Gameplay
                     center: FieldCenter, gapWidth: TownRoadWidthDeg);
             if (FarMonsterData != null && FarMonsterCount > 0)
                 FarSpawner = CreateSpawner("Monsters (Far)", FarMonsterData, FarMonsterCount, 3f, 11f, seed: 13, center: FarZoneCenter);
+            CreateHuntingGrounds();
+        }
+
+        /// <summary>One spawner per level spot, each with its region species scaled to the spot level.</summary>
+        private void CreateHuntingGrounds()
+        {
+            if (FieldSpecies == null || FieldSpecies.Length < HuntingGrounds.SpeciesCount || MonstersPerSpot <= 0) return;
+            foreach (var spot in HuntingGrounds.Spots)
+            {
+                var species = FieldSpecies[HuntingGrounds.SpeciesIndex(spot.Level)];
+                if (species == null) continue;
+                var data = HuntingGrounds.AtLevel(species, spot.Level);
+                var spawner = CreateSpawner($"Spot Lv.{spot.Level} {species.DisplayName}", data, MonstersPerSpot, 1.5f,
+                    HuntingGrounds.SpotRadius - 1f, seed: 100 + spot.Level, center: spot.Position);
+                spawner.ActiveRange = SpotActiveRange;
+                SpotSpawners.Add(spawner);
+            }
         }
 
         /// <summary>Four NPCs around the well, in front of the houses (north half of the town).</summary>
@@ -315,6 +365,14 @@ namespace ProjectJ.Gameplay
         public List<TeleportDestination> TeleportDestinations()
         {
             var list = new List<TeleportDestination>();
+            if (HasHuntingGrounds)
+            {
+                // Region entrance: just north of the region's first spot.
+                foreach (var region in HuntingGrounds.Regions)
+                    list.Add(new TeleportDestination(HuntingGrounds.RegionLabel(System.Array.IndexOf(HuntingGrounds.Regions, region)),
+                        HuntingGrounds.PositionOf(region.MinLevel) + new Vector3(0f, 0f, HuntingGrounds.SpotRadius + 2f),
+                        region.TeleportPrice, region.MinLevel));
+            }
             if (Spawner != null && MonsterCount > 0)
                 list.Add(new TeleportDestination(AreaName(MonsterData, "이끼 들판"), FieldCenter + new Vector3(0f, 0f, 2f), 20, MonsterData != null ? MonsterData.Level : 1));
             if (OuterSpawner != null)
@@ -338,6 +396,19 @@ namespace ProjectJ.Gameplay
             var list = new List<MapArea>();
             if (Town != null)
                 list.Add(new MapArea(Town.DisplayName, Town.Center, Town.Radius, 0f, new Color(1f, 0.82f, 0.4f), true));
+            if (HasHuntingGrounds)
+            {
+                foreach (var spot in HuntingGrounds.Spots)
+                    list.Add(new MapArea($"Lv.{spot.Level}", spot.Position, HuntingGrounds.SpotRadius, 0f,
+                        HuntingGrounds.Regions[spot.Region].Color, false));
+                // Region names between the two rows (label only).
+                for (int r = 0; r < HuntingGrounds.Regions.Length; r++)
+                {
+                    var region = HuntingGrounds.Regions[r];
+                    Vector3 a = HuntingGrounds.PositionOf(region.MinLevel), b = HuntingGrounds.PositionOf(region.MaxLevel);
+                    list.Add(new MapArea(HuntingGrounds.RegionLabel(r), new Vector3(0f, 0f, (a.z + b.z) * 0.5f), 0f, 0f, region.Color, false));
+                }
+            }
             if (Spawner != null && MonsterCount > 0)
                 list.Add(new MapArea(AreaName(MonsterData, "이끼 들판"), FieldCenter, 15f, 0f, new Color(0.45f, 0.85f, 0.4f), false));
             if (OuterSpawner != null)
@@ -354,6 +425,12 @@ namespace ProjectJ.Gameplay
             safe = zone != null;
             if (safe) return zone.DisplayName;
             if (Raid != null && Raid.IsActive) return "균열의 제단";
+            if (HasHuntingGrounds)
+            {
+                if (HuntingGrounds.TryFindSpot(p, out var spot)) return HuntingGrounds.SpotName(spot.Level);
+                int region = HuntingGrounds.RegionAt(p);
+                return region >= 0 ? HuntingGrounds.RegionLabel(region) : "거친 들판";
+            }
             if (FarSpawner != null && CombatantRegistry.FlatDistance(p, FarZoneCenter) <= 20f) return AreaName(FarMonsterData, "수정 협곡");
             float d = CombatantRegistry.FlatDistance(p, FieldCenter);
             if (d <= 16f) return AreaName(MonsterData, "이끼 들판");

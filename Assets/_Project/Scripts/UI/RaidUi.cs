@@ -62,7 +62,7 @@ namespace ProjectJ.UI
             if (raid == null) return;
 
             var sb = new StringBuilder();
-            sb.Append($"권장 레벨 Lv.{raid.RecommendedLevel}+  ·  파티: 나 + AI 동료 4명 (나머지 직업, 같은 레벨)\n");
+            sb.Append($"입장 레벨 Lv.{raid.RequiredLevel}+  ·  파티: 나 + AI 동료 4명 (나머지 직업, 같은 레벨)\n");
             sb.Append($"<color=#AAAAAA>쓰러지면 레이드가 끝날 때까지 부활하지 않습니다 · 제한 시간 {Mathf.RoundToInt(raid.TimeLimit / 60f)}분</color>\n\n");
             sb.Append("<b>패턴</b>\n");
             sb.Append("1페이즈 — 위협 수치가 가장 높은 대상을 공격 (방벽수 위협 ×3) · <color=#FF7766>붉은 원</color> 균열 강타\n");
@@ -73,18 +73,36 @@ namespace ProjectJ.UI
             sb.Append($"<b>이번 주 보상</b>  <color=#FFD25A>{remaining}/{raid.Lockout.ClearsPerWeek}회 남음</color>");
             sb.Append($"  <color=#AAAAAA>(초기화 {raid.Lockout.NextReset:M월 d일} 월요일 00:00)</color>\n");
             sb.Append($"골드 {raid.RewardGold} · 파편 조각 {raid.RewardShards} · <color=#E39CFF>균열 핵 {raid.RewardCores}</color> · ");
-            sb.Append($"EXP {raid.RewardExp} · 균열군주 세트 장비 1개 (빛나는 60% / 별빛 30% / 샘의 10%)");
+            sb.Append($"EXP {raid.RewardExp} · 세트 장비 1개 — 직업 세트 70% · 균열의 눈 30% ({GradeOdds(raid.SetGradeWeights)})\n");
+            sb.Append($"<color=#AAAAAA>버프 물약 2등급 ×{raid.RewardGrade2Potions} · 1등급 {raid.RewardGrade1Chance * 100f:0}% 확률</color>");
             _body.text = sb.ToString();
 
-            bool can = raid.CanStart(out _);
+            bool can = raid.CanStart(out var why);
             _enter.interactable = can;
-            _enterLabel.text = can ? "입장" : remaining <= 0 ? "이번 주 완료" : "입장 불가";
+            _enterLabel.text = can ? "입장" : remaining <= 0 ? "이번 주 완료"
+                : why != null && why.StartsWith("Lv.") ? $"Lv.{raid.RequiredLevel} 필요" : "입장 불가";
         }
 
         private void OnEnter()
         {
             var boot = PrototypeBootstrap.Instance;
             if (boot != null && boot.Raid != null && boot.Raid.Begin()) SetOpen(false);
+        }
+
+        /// <summary>"고급 55% / 영웅 30% / …" from a grade weight table (zero weights skipped).</summary>
+        private static string GradeOdds(float[] weights)
+        {
+            float total = 0f;
+            foreach (var w in weights) total += Mathf.Max(0f, w);
+            if (total <= 0f) return "-";
+            var parts = new System.Collections.Generic.List<string>();
+            for (int i = 0; i < weights.Length && i < Core.Items.ItemGrades.Count; i++)
+            {
+                if (weights[i] <= 0f) continue;
+                var g = (Core.Items.ItemGrade)i;
+                parts.Add($"<color=#{ColorUtility.ToHtmlStringRGB(ItemCatalog.GradeColor(g))}>{Core.Items.ItemGrades.DisplayName(g)}</color> {weights[i] / total * 100f:0.#}%");
+            }
+            return string.Join(" / ", parts);
         }
     }
 
@@ -234,10 +252,17 @@ namespace ProjectJ.UI
                 return;
             }
             string item = r.Item != null
-                ? $"<color=#{ColorUtility.ToHtmlStringRGB(ItemCatalog.GradeColor(r.Item.Grade))}>{r.Item.DisplayName}</color>"
+                ? $"<color=#{ColorUtility.ToHtmlStringRGB(ItemCatalog.GradeColor(r.Item.Grade))}>{Core.Items.ItemGrades.DisplayName(r.Item.Grade)} {r.Item.DisplayName}</color>"
                 : "-";
+            var potions = new System.Collections.Generic.List<string>();
+            foreach (var p in r.Potions)
+            {
+                var def = Core.Items.ConsumableCatalog.Find(p.Id);
+                if (def != null) potions.Add($"<color=#{ColorUtility.ToHtmlStringRGB(ItemTooltips.GradeTint(def.Grade))}>{def.Name}</color> ×{p.Count}");
+            }
+            string potionLine = potions.Count > 0 ? $"\n획득 물약: {string.Join(", ", potions)}" : "";
             _resultBody.text = $"골드 +{r.Gold}   파편 조각 +{r.Shards}   <color=#E39CFF>균열 핵 +{r.Cores}</color>   EXP +{r.Exp}\n\n" +
-                               $"획득 장비: {item}\n<color=#AAAAAA>남은 주간 보상 {raid.Lockout.Remaining}/{raid.Lockout.ClearsPerWeek}회</color>";
+                               $"획득 장비: {item}{potionLine}\n<color=#AAAAAA>남은 주간 보상 {raid.Lockout.Remaining}/{raid.Lockout.ClearsPerWeek}회</color>";
         }
     }
 }

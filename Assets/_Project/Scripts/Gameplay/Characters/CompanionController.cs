@@ -117,7 +117,7 @@ namespace ProjectJ.Gameplay
             _self.NotifyAttacked();
             if (RangedBasicAttack)
                 GroundEffect.SpawnLine(transform.position, CurrentTarget.transform.position, 0.12f, TracerColor, 0.12f);
-            CombatService.Hit(_self, CurrentTarget, 1f);
+            CombatService.Hit(_self, CurrentTarget, 1f, HitKind.Basic);
         }
 
         private Combatant ChooseTarget()

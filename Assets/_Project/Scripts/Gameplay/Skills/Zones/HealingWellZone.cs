@@ -12,6 +12,7 @@ namespace ProjectJ.Gameplay
         private Color _color;
 
         public bool IsExpired => Time.time >= _expiresAt;
+        public float Radius => _skill != null ? _skill.Radius : 0f;
 
         public static HealingWellZone Place(Combatant owner, SkillData skill, Vector3 position)
         {

@@ -18,14 +18,16 @@ MonoBehaviour:
   Combo: 0
   UnlockLevel: 1
   Cooldown: 5
-  DamageMultiplier: 1
+  ManaCost: -1
+  DamageMultiplier: 1.15
   BonusMultiplier: 0
   Range: 0
   Radius: 2.2
-  Status: 3
-  StatusDuration: 1
+  Status: 0
+  StatusDuration: 0
   StatusMagnitude: 0
   Duration: 0
   TickInterval: 0.5
   PlacesStar: 0
+  WellEmpowered: 0
   EffectColor: {r: 0.6, g: 0.75, b: 1, a: 1}

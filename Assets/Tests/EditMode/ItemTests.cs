@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Collections.Generic;
 using NUnit.Framework;
 using ProjectJ.Core.Combat;
@@ -25,7 +26,7 @@ namespace ProjectJ.Tests.EditMode
             MainStat = ItemStat.Attack,
             MainBase = 10f,
             MainPerLevel = 2f,
-            OptionPool = new[] { ItemStat.Strength, ItemStat.Agility, ItemStat.CritPct, ItemStat.AttackSpeedPct, ItemStat.Luck },
+            OptionPool = new[] { ItemStat.Strength, ItemStat.Agility, ItemStat.Crit, ItemStat.AttackSpeedPct, ItemStat.Luck },
         };
 
         private static ItemInstance MakeItem(ItemSlotType type, int level = 1, ItemStat main = ItemStat.Attack, float value = 5f) =>
@@ -33,15 +34,20 @@ namespace ProjectJ.Tests.EditMode
 
         // ---------- generation ----------
 
-        [TestCase(ItemGrade.Worn, 0)]
-        [TestCase(ItemGrade.Sturdy, 1)]
-        [TestCase(ItemGrade.Shining, 2)]
-        [TestCase(ItemGrade.Starlit, 3)]
-        [TestCase(ItemGrade.Wellspring, 4)]
-        public void Generate_OptionLinesFollowGrade_AndAreDistinct(ItemGrade grade, int lines)
+        // 일반: 노말 0, 매직 1, 고급 2, 영웅+ 3 · 특수: 전설 1, 신화 2
+        [TestCase(ItemGrade.Normal, 0, 0)]
+        [TestCase(ItemGrade.Magic, 1, 0)]
+        [TestCase(ItemGrade.Rare, 2, 0)]
+        [TestCase(ItemGrade.Heroic, 3, 0)]
+        [TestCase(ItemGrade.Legendary, 3, 1)]
+        [TestCase(ItemGrade.Mythic, 3, 2)]
+        public void Generate_OptionLinesFollowGrade_AndAreDistinct(ItemGrade grade, int regular, int special)
         {
             var item = ItemGenerator.Generate(Sword(), grade, 1, new SystemRandomSource(3));
-            Assert.AreEqual(lines, item.Options.Count);
+            Assert.AreEqual(regular, item.Options.Count(o => !ItemStats.IsSpecial(o.Stat)));
+            Assert.AreEqual(special, item.Options.Count(o => ItemStats.IsSpecial(o.Stat)));
+            foreach (var o in item.Options.Where(o => ItemStats.IsSpecial(o.Stat)))
+                CollectionAssert.Contains(ItemStats.SpecialPool(ItemSlotType.Weapon), o.Stat, "special comes from the slot's pool");
             var seen = new HashSet<ItemStat>();
             foreach (var o in item.Options) Assert.IsTrue(seen.Add(o.Stat), $"duplicate option {o.Stat}");
         }
@@ -49,8 +55,8 @@ namespace ProjectJ.Tests.EditMode
         [Test]
         public void Generate_MainStatScalesWithLevelAndGrade()
         {
-            var worn = ItemGenerator.Generate(Sword(), ItemGrade.Worn, 1, new SequenceRandom(0f));
-            var high = ItemGenerator.Generate(Sword(), ItemGrade.Wellspring, 6, new SequenceRandom(0f));
+            var worn = ItemGenerator.Generate(Sword(), ItemGrade.Normal, 1, new SequenceRandom(0f));
+            var high = ItemGenerator.Generate(Sword(), ItemGrade.Legendary, 6, new SequenceRandom(0f));
             Assert.AreEqual(10f, worn.MainValue);
             Assert.AreEqual((10f + 2f * 5) * 2f, high.MainValue);
             Assert.AreEqual(6, high.RequiredLevel);
@@ -58,15 +64,41 @@ namespace ProjectJ.Tests.EditMode
         }
 
         [Test]
+        public void SixGrades_NamedInOrder_StrongerEachStep_AndOldSaveValuesKeepTheirSlot()
+        {
+            Assert.AreEqual(6, ItemGrades.Count);
+            CollectionAssert.AreEqual(new[] { "노말", "매직", "고급", "영웅", "전설", "신화" },
+                new[] { ItemGrade.Normal, ItemGrade.Magic, ItemGrade.Rare, ItemGrade.Heroic, ItemGrade.Legendary, ItemGrade.Mythic }
+                    .Select(ItemGrades.DisplayName).ToArray());
+            for (int g = 1; g < ItemGrades.Count; g++)
+                Assert.Greater(ItemGrades.MainMultiplier((ItemGrade)g), ItemGrades.MainMultiplier((ItemGrade)(g - 1)));
+            // Saves store the int: 0..4 were 바랜…샘의 and now read as 노말…전설.
+            Assert.AreEqual(ItemGrade.Legendary, (ItemGrade)4);
+            Assert.AreEqual(ItemGrade.Mythic, ItemGrades.Clamp((ItemGrade)99));
+            Assert.AreEqual(ItemGrade.Normal, ItemGrades.Clamp((ItemGrade)(-3)));
+        }
+
+        [Test]
+        public void DisplayName_IsEnhancePlusName_WithoutGradeWord()
+        {
+            var item = ItemGenerator.Generate(Sword(), ItemGrade.Heroic, 1, new SystemRandomSource(1));
+            Assert.AreEqual("검", item.DisplayName);
+            item.Enhance = 3;
+            Assert.AreEqual("+3 검", item.DisplayName);
+        }
+
+        [Test]
         public void Generate_OptionCountCappedByPoolSize()
         {
             var t = Sword();
             t.OptionPool = new[] { ItemStat.Luck };
-            Assert.AreEqual(1, ItemGenerator.Generate(t, ItemGrade.Wellspring, 1, new SystemRandomSource(1)).Options.Count);
+            var item = ItemGenerator.Generate(t, ItemGrade.Legendary, 1, new SystemRandomSource(1));
+            Assert.AreEqual(1, item.Options.Count(o => !ItemStats.IsSpecial(o.Stat)), "regular lines capped by the template pool");
+            Assert.AreEqual(1, item.Options.Count(o => ItemStats.IsSpecial(o.Stat)));
         }
 
         [TestCase(ItemStat.Strength)]
-        [TestCase(ItemStat.CritPct)]
+        [TestCase(ItemStat.Crit)]
         [TestCase(ItemStat.MaxHealth)]
         public void RollOption_StaysWithinRange(ItemStat stat)
         {
@@ -178,15 +210,15 @@ namespace ProjectJ.Tests.EditMode
         {
             var bag = new Inventory();
             var set = new EquipmentSet();
-            var r1 = MakeItem(ItemSlotType.Ring, main: ItemStat.CritPct, value: 1f);
-            var r2 = MakeItem(ItemSlotType.Ring, main: ItemStat.CritPct, value: 2f);
+            var r1 = MakeItem(ItemSlotType.Ring, main: ItemStat.Crit, value: 1f);
+            var r2 = MakeItem(ItemSlotType.Ring, main: ItemStat.Crit, value: 2f);
             bag.TryAdd(r1);
             bag.TryAdd(r2);
             set.Equip(bag, r1.Uid, 1);
             set.Equip(bag, r2.Uid, 1);
             Assert.AreSame(r1, set[EquipSlot.Ring1]);
             Assert.AreSame(r2, set[EquipSlot.Ring2]);
-            Assert.AreEqual(3f, set.ComputeBonus()[ItemStat.CritPct], 1e-5);
+            Assert.AreEqual(3f, set.ComputeBonus()[ItemStat.Crit], 1e-5);
         }
 
         [Test]
@@ -228,8 +260,8 @@ namespace ProjectJ.Tests.EditMode
             var bonus = new StatBonus();
             bonus.Add(ItemStat.Strength, 5f);
             bonus.Add(ItemStat.Attack, 7f);
-            bonus.Add(ItemStat.CritPct, 10f);
-            bonus.Add(ItemStat.MoveSpeedPct, 25f);
+            bonus.Add(ItemStat.Crit, 100f);      // rating: 10 = 1% → +10%
+            bonus.Add(ItemStat.MoveSpeed, 100f); // rating: 1 = 0.01 m/s → +1 m/s
             bonus.Add(ItemStat.AttackSpeedPct, 100f);
 
             var s = StatFormula.Derive(profile, 1, default, bonus);

@@ -55,7 +55,7 @@ namespace ProjectJ.Tests.PlayMode
         {
             yield return Boot();
             _boot.Bag.AddCurrency(100_000, 1_000);
-            var weapon = ItemGenerator.Generate(ItemCatalog.FindTemplate("wpn_shard_blade"), ItemGrade.Worn, 1, new SystemRandomSource(1));
+            var weapon = ItemGenerator.Generate(ItemCatalog.FindTemplate("wpn_shard_blade"), ItemGrade.Normal, 1, new SystemRandomSource(1));
             _boot.Bag.TryAdd(weapon);
             Progression.Equipment.Equip(_boot.Bag, weapon.Uid, 1);
             float attack = Self.Stats.Attack;
@@ -74,7 +74,7 @@ namespace ProjectJ.Tests.PlayMode
         {
             yield return Boot();
             _boot.Bag.AddCurrency(100_000, 1_000);
-            var helmet = ItemGenerator.Generate(ItemCatalog.FindTemplate("hlm_moss_hood"), ItemGrade.Worn, 1, new SystemRandomSource(1));
+            var helmet = ItemGenerator.Generate(ItemCatalog.FindTemplate("hlm_moss_hood"), ItemGrade.Normal, 1, new SystemRandomSource(1));
             helmet.Enhance = 9;
             _boot.Bag.TryAdd(helmet);
             Progression.Equipment.Equip(_boot.Bag, helmet.Uid, 1);

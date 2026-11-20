@@ -67,6 +67,8 @@ namespace ProjectJ.Gameplay
         [Min(0.1f)] public float TickInterval = 0.5f;
         [Tooltip("별자리술사: also place a star where it lands.")]
         public bool PlacesStar;
+        [Tooltip("샘지기: stronger when used in/on one of the caster's healing wells (×1.3 damage; ground circles also ×1.5 radius).")]
+        public bool WellEmpowered;
 
         public Color EffectColor = Color.white;
 

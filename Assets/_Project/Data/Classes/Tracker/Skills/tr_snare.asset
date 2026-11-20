@@ -13,19 +13,21 @@ MonoBehaviour:
   m_Name: tr_snare
   m_EditorClassIdentifier: ProjectJ.Gameplay::ProjectJ.Gameplay.SkillData
   Id: tr_snare
-  DisplayName: "\uC62C\uAC00\uBBF8 \uB36B"
+  DisplayName: "\uAC00\uC2DC \uB36B"
   Shape: 8
   Combo: 0
   UnlockLevel: 3
   Cooldown: 8
-  DamageMultiplier: 1.2
+  ManaCost: -1
+  DamageMultiplier: 1.4
   BonusMultiplier: 0
   Range: 6
   Radius: 1.8
-  Status: 2
-  StatusDuration: 2.5
+  Status: 0
+  StatusDuration: 0
   StatusMagnitude: 0
   Duration: 15
   TickInterval: 0.5
   PlacesStar: 0
+  WellEmpowered: 0
   EffectColor: {r: 0.85, g: 0.7, b: 0.35, a: 1}

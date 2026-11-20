@@ -43,13 +43,14 @@ namespace ProjectJ.Gameplay
         /// <summary>Grade colours for bag cells, pickups and names (placeholder palette).</summary>
         public static Color GradeColor(ItemGrade grade)
         {
-            switch (grade)
+            switch (ItemGrades.Clamp(grade))
             {
-                case ItemGrade.Sturdy: return new Color(0.55f, 0.85f, 0.55f);
-                case ItemGrade.Shining: return new Color(0.45f, 0.75f, 1f);
-                case ItemGrade.Starlit: return new Color(0.78f, 0.55f, 1f);
-                case ItemGrade.Wellspring: return new Color(0.4f, 1f, 0.9f);
-                default: return new Color(0.72f, 0.7f, 0.66f);
+                case ItemGrade.Magic: return new Color(0.45f, 0.9f, 0.45f);      // 매직: 초록
+                case ItemGrade.Rare: return new Color(0.35f, 0.65f, 1f);         // 고급: 파랑
+                case ItemGrade.Heroic: return new Color(0.76f, 0.45f, 1f);       // 영웅: 보라
+                case ItemGrade.Legendary: return new Color(1f, 0.66f, 0.2f);     // 전설: 주황
+                case ItemGrade.Mythic: return new Color(1f, 0.3f, 0.35f);        // 신화: 붉은색
+                default: return new Color(0.8f, 0.8f, 0.78f);                    // 노말: 회백색
             }
         }
     }

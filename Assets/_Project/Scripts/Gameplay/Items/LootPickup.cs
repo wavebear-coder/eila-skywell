@@ -32,7 +32,7 @@ namespace ProjectJ.Gameplay
         public int Shards { get; private set; }
 
         public static LootPickup SpawnItem(Vector3 at, ItemInstance item, Inventory bag) =>
-            Spawn(at, bag, item, 0, 0, ItemCatalog.GradeColor(item.Grade), item.Grade >= ItemGrade.Shining ? 0.55f : 0.42f);
+            Spawn(at, bag, item, 0, 0, ItemCatalog.GradeColor(item.Grade), item.Grade >= ItemGrade.Rare ? 0.55f : 0.42f);
 
         public static LootPickup SpawnCurrency(Vector3 at, int gold, int shards, Inventory bag) =>
             Spawn(at, bag, null, gold, shards, gold > 0 ? new Color(1f, 0.82f, 0.3f) : new Color(0.55f, 0.85f, 1f), 0.3f);
@@ -59,7 +59,7 @@ namespace ProjectJ.Gameplay
             sr.sortingOrder = 1;
             p._sprite = sprite.transform;
 
-            if (item != null && item.Grade >= ItemGrade.Shining)
+            if (item != null && item.Grade >= ItemGrade.Rare)
                 GroundDecal.Disc(go.transform, at, 1.1f, new Color(color.r, color.g, color.b, 0.35f), PlaceholderSprites.Ring);
             return p;
         }

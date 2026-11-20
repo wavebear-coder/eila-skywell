@@ -43,6 +43,8 @@ namespace ProjectJ.Gameplay
         public float AttackPerStrength;
         public float AttackPerAgility;
         public float AttackPerIntelligence;
+        [Tooltip("Attack per 정신 (샘지기).")]
+        public float AttackPerSpirit;
         public float HealthPerLevel = 15f;
 
         [Header("Basic attack")]
@@ -60,6 +62,7 @@ namespace ProjectJ.Gameplay
             AttackPerStrength = AttackPerStrength,
             AttackPerAgility = AttackPerAgility,
             AttackPerIntelligence = AttackPerIntelligence,
+            AttackPerSpirit = AttackPerSpirit,
             HealthPerLevel = HealthPerLevel,
         };
 

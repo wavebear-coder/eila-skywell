@@ -42,6 +42,9 @@ namespace ProjectJ.Core.Items
 
         public bool IsBuff => Kind != ConsumableKind.HealHp && Kind != ConsumableKind.HealMp;
 
+        /// <summary>The shop (잡화상) only stocks HP/MP and buff grades 5 … <see cref="ConsumableCatalog.ShopBestGrade"/>.</summary>
+        public bool SoldInShop => !IsBuff || Grade >= ConsumableCatalog.ShopBestGrade;
+
         /// <summary>Short Korean effect line for shop/bag rows.</summary>
         public string Describe()
         {
@@ -76,9 +79,39 @@ namespace ProjectJ.Core.Items
 
         private static readonly List<ConsumableDef> AllDefs = Build();
         private static readonly Dictionary<string, ConsumableDef> ById = Index(AllDefs);
+        private static readonly List<ConsumableDef> ShopDefs = AllDefs.FindAll(d => d.SoldInShop);
 
         /// <summary>Shop order: HP, MP, then each buff family from grade 5 to 1.</summary>
         public static IReadOnlyList<ConsumableDef> All => AllDefs;
+
+        /// <summary>Best buff grade the shop sells (grades 2 and 1 are not for sale).</summary>
+        public const int ShopBestGrade = 3;
+
+        /// <summary>What the 잡화상 sells, in shop order.</summary>
+        public static IReadOnlyList<ConsumableDef> ShopStock => ShopDefs;
+
+        private static readonly ConsumableKind[] BuffKinds =
+            { ConsumableKind.Strength, ConsumableKind.Accuracy, ConsumableKind.Evasion, ConsumableKind.Defense };
+
+        /// <summary>
+        /// Raid clear potions (the only source of grades 2 and 1): <paramref name="grade2Count"/> grade-2 buff potions of
+        /// random families, plus one grade-1 potion with <paramref name="grade1Chance"/>. Same ids are merged.
+        /// </summary>
+        public static List<ConsumableStack> RollRaidPotions(Combat.IRandomSource rng, int grade2Count, float grade1Chance)
+        {
+            var result = new List<ConsumableStack>();
+            void Add(int grade)
+            {
+                int k = Math.Min(BuffKinds.Length - 1, (int)(rng.NextFloat() * BuffKinds.Length));
+                string id = BuffId(BuffKinds[k], grade);
+                var stack = result.Find(s => s.Id == id);
+                if (stack != null) stack.Count++;
+                else result.Add(new ConsumableStack { Id = id, Count = 1 });
+            }
+            for (int i = 0; i < grade2Count; i++) Add(2);
+            if (grade1Chance > 0f && rng.NextFloat() < grade1Chance) Add(1);
+            return result;
+        }
 
         public static ConsumableDef Find(string id) => id != null && ById.TryGetValue(id, out var d) ? d : null;
 

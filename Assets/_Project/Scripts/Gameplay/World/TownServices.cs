@@ -38,6 +38,11 @@ namespace ProjectJ.Gameplay
                 message = "구매할 수 없습니다";
                 return false;
             }
+            if (!def.SoldInShop)
+            {
+                message = "상점에서 판매하지 않는 물약입니다";
+                return false;
+            }
             var bag = boot.Bag;
             count = Mathf.Min(count, ConsumableStack.MaxStack - bag.CountOf(id));
             if (count <= 0)

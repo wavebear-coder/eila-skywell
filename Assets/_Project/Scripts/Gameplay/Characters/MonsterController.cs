@@ -86,7 +86,7 @@ namespace ProjectJ.Gameplay
                     if (_attackTimer.TryTrigger(Time.time))
                     {
                         _self.NotifyAttacked();
-                        CombatService.Hit(_self, target, 1f);
+                        CombatService.Hit(_self, target, 1f, HitKind.Basic);
                     }
                     break;
             }

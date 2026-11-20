@@ -18,6 +18,7 @@ MonoBehaviour:
   Combo: 0
   UnlockLevel: 1
   Cooldown: 6
+  ManaCost: -1
   DamageMultiplier: 0.7
   BonusMultiplier: 0
   Range: 8
@@ -28,4 +29,5 @@ MonoBehaviour:
   Duration: 0
   TickInterval: 0.5
   PlacesStar: 0
+  WellEmpowered: 0
   EffectColor: {r: 1, g: 0.4, b: 0.3, a: 1}

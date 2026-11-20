@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using ProjectJ.Core.Combat;
 using ProjectJ.Core.Growth;
 using ProjectJ.Core.Items;
@@ -64,22 +65,32 @@ namespace ProjectJ.Gameplay
                             move: 4.75f, range: 5.5f, interval: 1.02f, new Color(0.35f, 0.8f, 0.8f), 1f),
                         basePrimary: new PrimaryStats(3, 4, 9, 7, 12, 4), growth: new PrimaryStats(0.1f, 0.3f, 1.0f, 0.8f, 1.4f, 0.3f),
                         perStr: 0f, perAgi: 0f, perInt: 1.0f, hpPerLevel: 15f, ranged: true,
-                        CreateWellkeeperSkills());
+                        CreateWellkeeperSkills(), perSpi: WellkeeperAttackPerSpirit);
                 default:
                     throw new System.ArgumentOutOfRangeException(nameof(id), id, null);
             }
         }
 
-        // ---------- skills (slot order; unlock Lv 1 / 3 / 5) ----------
+        /// <summary>샘지기 정신 → 공격력 (healing and damage grow together).</summary>
+        public const float WellkeeperAttackPerSpirit = 0.6f;
+
+        // ---------- skills (slot order; unlock Lv 1 / 3 / 5 / 8 / 12 / 50) ----------
+        // 상태이상(기절·둔화·속박)은 Lv.50 스킬에만 붙는다. 예외: 추적자 약점 표식(Lv.1).
 
         public static SkillData[] CreateBulwarkSkills() => new[]
         {
-            Skill("bw_shield_bash", "방패강타", SkillShape.Circle, unlock: 1, cooldown: 5f, mult: 1.0f, range: 0f, radius: 2.2f,
-                new Color(0.6f, 0.75f, 1f), status: StatusKind.Stun, statusDuration: 1.0f),
+            Skill("bw_shield_bash", "방패강타", SkillShape.Circle, unlock: 1, cooldown: 5f, mult: 1.15f, range: 0f, radius: 2.2f,
+                new Color(0.6f, 0.75f, 1f)),
             Skill("bw_bastion", "수호의 벽", SkillShape.ShieldSelf, unlock: 3, cooldown: 12f, mult: 0.15f, range: 0f, radius: 0f,
                 new Color(0.55f, 0.85f, 1f), bonus: 0.25f, duration: 6f),
             Skill("bw_retribution", "응징", SkillShape.GuardRelease, unlock: 5, cooldown: 9f, mult: 1.3f, range: 0f, radius: 3f,
                 new Color(1f, 0.85f, 0.45f), bonus: 2.0f),
+            Skill("bw_earthquake", "대지 울림", SkillShape.Circle, unlock: 8, cooldown: 10f, mult: 1.35f, range: 0f, radius: 3.5f,
+                new Color(0.8f, 0.65f, 0.4f)),
+            Skill("bw_rampart_charge", "성채 돌진", SkillShape.Dash, unlock: 12, cooldown: 12f, mult: 1.8f, range: 5f, radius: 1.5f,
+                new Color(0.45f, 0.7f, 1f)),
+            Skill("bw_subjugate", "성채 진압", SkillShape.Circle, unlock: 50, cooldown: 15f, mult: 1.6f, range: 0f, radius: 3.2f,
+                new Color(0.5f, 0.7f, 1f), status: StatusKind.Stun, statusDuration: 1.5f),
         };
 
         public static SkillData[] CreateBladeDancerSkills() => new[]
@@ -90,6 +101,12 @@ namespace ProjectJ.Gameplay
                 new Color(1f, 0.8f, 0.35f), combo: ComboRole.Builder),
             Skill("bd_falling_petal", "낙화일섬", SkillShape.SingleTarget, unlock: 5, cooldown: 8f, mult: 2.2f, range: 3f, radius: 0f,
                 new Color(1f, 0.45f, 0.6f), combo: ComboRole.Finisher),
+            Skill("bd_wind_cleave", "바람가르기", SkillShape.Line, unlock: 8, cooldown: 5f, mult: 1.5f, range: 6f, radius: 0.8f,
+                new Color(0.6f, 1f, 0.9f), combo: ComboRole.Builder),
+            Skill("bd_heaven_storm", "천풍난무", SkillShape.Circle, unlock: 12, cooldown: 14f, mult: 3.0f, range: 0f, radius: 3f,
+                new Color(1f, 0.55f, 0.85f), combo: ComboRole.Finisher),
+            Skill("bd_blade_prison", "칼날 감옥", SkillShape.Circle, unlock: 50, cooldown: 14f, mult: 1.8f, range: 0f, radius: 2.8f,
+                new Color(1f, 0.6f, 0.7f), combo: ComboRole.Builder, status: StatusKind.Root, statusDuration: 1.5f),
         };
 
         public static SkillData[] CreateAstromancerSkills() => new[]
@@ -100,81 +117,129 @@ namespace ProjectJ.Gameplay
                 new Color(1f, 0.6f, 0.35f), duration: 12f, placesStar: true),
             Skill("as_constellation", "성좌 잇기", SkillShape.Constellation, unlock: 5, cooldown: 6f, mult: 1.4f, range: 0f, radius: 0.8f,
                 new Color(0.75f, 0.6f, 1f), bonus: 1.2f),
+            Skill("as_comet_tail", "혜성 꼬리", SkillShape.Line, unlock: 8, cooldown: 7f, mult: 1.7f, range: 9f, radius: 0.8f,
+                new Color(0.55f, 0.85f, 1f)),
+            Skill("as_supernova", "초신성", SkillShape.GroundCircle, unlock: 12, cooldown: 16f, mult: 2.6f, range: 7f, radius: 3f,
+                new Color(1f, 0.95f, 0.75f), duration: 12f, placesStar: true),
+            Skill("as_gravity_nebula", "중력 성운", SkillShape.GroundCircle, unlock: 50, cooldown: 15f, mult: 1.6f, range: 7f, radius: 2.8f,
+                new Color(0.6f, 0.5f, 1f), status: StatusKind.Slow, statusDuration: 3f, statusMagnitude: 0.5f, duration: 12f, placesStar: true),
         };
 
         public static SkillData[] CreateTrackerSkills() => new[]
         {
             Skill("tr_weak_mark", "약점 표식", SkillShape.SingleTarget, unlock: 1, cooldown: 6f, mult: 0.7f, range: 8f, radius: 0f,
                 new Color(1f, 0.4f, 0.3f), status: StatusKind.Mark, statusDuration: 8f, statusMagnitude: 0.3f),
-            Skill("tr_snare", "올가미 덫", SkillShape.Trap, unlock: 3, cooldown: 8f, mult: 1.2f, range: 6f, radius: 1.8f,
-                new Color(0.85f, 0.7f, 0.35f), status: StatusKind.Root, statusDuration: 2.5f, duration: 15f),
+            Skill("tr_snare", "가시 덫", SkillShape.Trap, unlock: 3, cooldown: 8f, mult: 1.4f, range: 6f, radius: 1.8f,
+                new Color(0.85f, 0.7f, 0.35f), duration: 15f),
             Skill("tr_pierce", "관통 사격", SkillShape.Line, unlock: 5, cooldown: 7f, mult: 1.9f, range: 9f, radius: 0.7f,
                 new Color(0.6f, 1f, 0.6f)),
+            Skill("tr_rapid_fire", "연발 사격", SkillShape.SingleTarget, unlock: 8, cooldown: 6f, mult: 2.35f, range: 9f, radius: 0f,
+                new Color(1f, 0.8f, 0.4f)),
+            Skill("tr_arrow_rain", "화살비", SkillShape.GroundCircle, unlock: 12, cooldown: 14f, mult: 2.0f, range: 8f, radius: 3f,
+                new Color(0.7f, 0.9f, 0.5f)),
+            Skill("tr_binding_snare", "속박 올가미", SkillShape.Trap, unlock: 50, cooldown: 12f, mult: 1.4f, range: 6f, radius: 2f,
+                new Color(0.95f, 0.75f, 0.3f), status: StatusKind.Root, statusDuration: 2.5f, duration: 15f),
         };
 
         public static SkillData[] CreateWellkeeperSkills() => new[]
         {
-            Skill("wk_purify", "정화의 빛", SkillShape.SingleTarget, unlock: 1, cooldown: 3f, mult: 1.4f, range: 7f, radius: 0f,
-                new Color(1f, 1f, 0.7f), status: StatusKind.Slow, statusDuration: 2f, statusMagnitude: 0.3f),
+            Skill("wk_purify", "정화의 빛", SkillShape.SingleTarget, unlock: 1, cooldown: 3f, mult: 1.5f, range: 7f, radius: 0f,
+                new Color(1f, 1f, 0.7f)),
             Skill("wk_well", "치유의 샘", SkillShape.HealingWell, unlock: 3, cooldown: 14f, mult: 0.25f, range: 0f, radius: 3f,
                 new Color(0.4f, 1f, 0.7f), duration: 6f, tick: 0.5f),
-            Skill("wk_blessing", "샘의 축복", SkillShape.Blessing, unlock: 5, cooldown: 16f, mult: 1.5f, range: 0f, radius: 6f,
+            Skill("wk_tide_spear", "물살 창", SkillShape.Line, unlock: 5, cooldown: 6f, mult: 1.6f, range: 7f, radius: 0.7f,
+                new Color(0.35f, 0.75f, 1f), wellEmpowered: true),
+            Skill("wk_blessing", "샘의 축복", SkillShape.Blessing, unlock: 8, cooldown: 16f, mult: 1.5f, range: 0f, radius: 6f,
                 new Color(0.6f, 0.95f, 1f), status: StatusKind.AttackUp, statusDuration: 8f, statusMagnitude: 0.25f),
+            Skill("wk_abyss_whirl", "심연의 소용돌이", SkillShape.GroundCircle, unlock: 12, cooldown: 14f, mult: 2.4f, range: 7f, radius: 2.5f,
+                new Color(0.25f, 0.5f, 0.9f), wellEmpowered: true),
+            Skill("wk_judgement_chain", "심판의 사슬", SkillShape.SingleTarget, unlock: 50, cooldown: 14f, mult: 1.8f, range: 7f, radius: 0f,
+                new Color(0.8f, 0.95f, 1f), status: StatusKind.Stun, statusDuration: 1.2f, wellEmpowered: true),
         };
 
         // ---------- monsters ----------
 
-        public static CharacterData CreateMossBlob(ItemData[] items = null)
+        /// <summary>이끼 들판 Lv.1~3 — the standard monster at Lv.1.</summary>
+        public static CharacterData CreateMossBlob(ItemData[] items = null) =>
+            Species("MossBlob", "이끼방울", 1, 1f, 1f, 1f, move: 2.85f, range: 1.3f, interval: 1.4f,
+                new Color(0.42f, 0.72f, 0.36f), 0.8f, CreateMossLoot(items ?? CreateItems()));
+
+        /// <summary>가시 덤불 Lv.10~13.</summary>
+        public static CharacterData CreateThornshell(ItemData[] items = null) =>
+            Species("Thornshell", "가시껍질", 10, 1f, 1f, 1.1f, move: 2.6f, range: 1.4f, interval: 1.6f,
+                new Color(0.78f, 0.5f, 0.3f), 1.05f, CreateThornshellLoot(items ?? CreateItems()));
+
+        /// <summary>수정 협곡 Lv.24~26: slow, tanky, hits hard.</summary>
+        public static CharacterData CreateCrystalGolem(ItemData[] items = null) =>
+            Species("CrystalGolem", "뒤틀린 수정골렘", 24, 1.15f, 1.05f, 1.15f, move: 2.4f, range: 1.6f, interval: 1.8f,
+                new Color(0.45f, 0.75f, 0.95f), 1.25f, CreateGolemLoot(items ?? CreateItems()));
+
+        /// <summary>
+        /// GDD §6: the 9 field species in level order — 3 per region, each covering a third of its levels
+        /// (<see cref="HuntingGrounds.SpeciesIndex"/>). Stats sit on <see cref="MonsterCurve"/> × a per-species shape and
+        /// are rescaled to each spot's level at runtime.
+        /// </summary>
+        public static CharacterData[] CreateFieldSpecies(ItemData[] items = null)
         {
-            var d = Body("MossBlob", "이끼방울", hp: 120f, atk: 9f, def: 5f, crit: 0.05f, critMult: 1.5f,
-                move: 2.85f, range: 1.3f, interval: 1.4f, new Color(0.42f, 0.72f, 0.36f), 0.8f);
-            d.Level = 1;
-            d.ExpReward = 15;
-            d.LootTable = CreateMossLoot(items ?? CreateItems());
+            items = items ?? CreateItems();
+            var moss = CreateMossLoot(items);
+            var thorn = CreateThornshellLoot(items);
+            var golem = CreateGolemLoot(items);
+            var all = new[]
+            {
+                CreateMossBlob(items),
+                Species("GrassRat", "풀숲 들쥐", 4, 0.85f, 1.1f, 0.8f, move: 3.2f, range: 1.2f, interval: 1.1f,
+                    new Color(0.62f, 0.52f, 0.36f), 0.7f, moss),
+                Species("MossTortoise", "이끼 거북", 7, 1.15f, 0.9f, 1.15f, move: 2.2f, range: 1.4f, interval: 1.8f,
+                    new Color(0.33f, 0.55f, 0.34f), 1.0f, moss),
+                CreateThornshell(items),
+                Species("BrambleWolf", "덤불 늑대", 14, 0.9f, 1.15f, 0.85f, move: 3.4f, range: 1.5f, interval: 1.2f,
+                    new Color(0.55f, 0.45f, 0.4f), 0.95f, thorn),
+                Species("ThornSprite", "가시 정령", 17, 0.8f, 1.2f, 0.9f, move: 3f, range: 1.6f, interval: 1.3f,
+                    new Color(0.85f, 0.42f, 0.56f), 0.85f, thorn),
+                Species("CrystalBeetle", "수정 갑충", 20, 1f, 1f, 1.15f, move: 2.7f, range: 1.4f, interval: 1.5f,
+                    new Color(0.5f, 0.8f, 0.9f), 0.9f, golem),
+                CreateCrystalGolem(items),
+                Species("CanyonWarden", "협곡 파수꾼", 27, 1.1f, 1.15f, 1.05f, move: 2.8f, range: 1.8f, interval: 1.6f,
+                    new Color(0.6f, 0.5f, 0.85f), 1.15f, golem),
+            };
+            foreach (var d in all)
+            {
+                if (d.LootTable == null) continue;
+                int r = HuntingGrounds.RegionOf(d.Level);
+                d.LootTable = r == 0 ? moss : r == 1 ? thorn : golem;
+            }
+            return all;
+        }
+
+        private static CharacterData Species(string assetName, string displayName, int level, float hpShape, float atkShape, float defShape,
+            float move, float range, float interval, Color color, float scale, LootTableData loot)
+        {
+            var d = Body(assetName, displayName, hp: Mathf.Round(MonsterCurve.Health(level) * hpShape),
+                atk: Mathf.Round(MonsterCurve.Attack(level) * atkShape * 10f) / 10f,
+                def: Mathf.Round(MonsterCurve.Defense(level) * defShape * 10f) / 10f, crit: 0.05f, critMult: 1.5f,
+                move: move, range: range, interval: interval, color, scale);
+            d.Level = level;
+            d.ExpReward = MonsterCurve.Exp(level);
+            d.LootTable = loot;
             d.AggroRange = 6f;
             d.LeashRange = 12f;
             return d;
         }
 
-        /// <summary>Tougher outer-ring monster (Lv.5) so growth has a next target.</summary>
-        public static CharacterData CreateThornshell(ItemData[] items = null)
-        {
-            var d = Body("Thornshell", "가시껍질", hp: 420f, atk: 22f, def: 18f, crit: 0.05f, critMult: 1.5f,
-                move: 2.6f, range: 1.4f, interval: 1.6f, new Color(0.78f, 0.5f, 0.3f), 1.05f);
-            d.Level = 5;
-            d.ExpReward = 70;
-            d.LootTable = CreateThornshellLoot(items ?? CreateItems());
-            d.AggroRange = 6f;
-            d.LeashRange = 12f;
-            return d;
-        }
-
-        /// <summary>Third hunting ground (Lv.12, south of spawn) so growth continues past Lv.8.</summary>
-        public static CharacterData CreateCrystalGolem(ItemData[] items = null)
-        {
-            var d = Body("CrystalGolem", "뒤틀린 수정골렘", hp: 1400f, atk: 48f, def: 35f, crit: 0.05f, critMult: 1.5f,
-                move: 2.4f, range: 1.6f, interval: 1.8f, new Color(0.45f, 0.75f, 0.95f), 1.25f);
-            d.Level = 12;
-            d.ExpReward = 260;
-            d.AggroRange = 6f;
-            d.LeashRange = 12f;
-            d.LootTable = CreateGolemLoot(items ?? CreateItems());
-            return d;
-        }
-
-        /// <summary>Lv.12 zone: 50% item chance, best field grades, most currency.</summary>
+        /// <summary>수정 협곡 (Lv.20~29): 50% item chance, best field grades, most currency.</summary>
         public static LootTableData CreateGolemLoot(ItemData[] items) =>
-            Loot("loot_crystal_golem", items, itemChance: 0.5f, grades: new[] { 25f, 35f, 27f, 10f, 3f },
+            Loot("loot_crystal_golem", ByTier(items, 3), itemChance: 0.5f, grades: new[] { 25f, 35f, 27f, 10f, 3f, 0f },
                 goldMin: 40, goldMax: 70, shardChance: 0.8f, shardMin: 4, shardMax: 7);
 
         // ---------- raid (GDD §9) ----------
 
-        /// <summary>균열군주 모르겐 — tuned for a Lv.5+ party of five.</summary>
+        /// <summary>균열군주 모르겐 — first raid, tuned for a Lv.30 party of five (companions wear no gear).</summary>
         public static CharacterData CreateMorgen()
         {
-            var d = Body("Morgen", "균열군주 모르겐", hp: 20000f, atk: 40f, def: 30f, crit: 0.05f, critMult: 1.5f,
+            var d = Body("Morgen", "균열군주 모르겐", hp: 58000f, atk: 96f, def: 40f, crit: 0.05f, critMult: 1.5f,
                 move: 3.2f, range: 2.4f, interval: 1.8f, new Color(0.42f, 0.2f, 0.55f), 1.8f);
-            d.Level = 8;
+            d.Level = 30;
             d.ExpReward = 0; // raid clear grants EXP instead
             d.AggroRange = 60f;
             d.LeashRange = 200f;
@@ -184,65 +249,239 @@ namespace ProjectJ.Gameplay
         /// <summary>분열체 — phase 2 add.</summary>
         public static CharacterData CreateRiftling()
         {
-            var d = Body("Riftling", "분열체", hp: 600f, atk: 14f, def: 8f, crit: 0.05f, critMult: 1.5f,
+            var d = Body("Riftling", "분열체", hp: 1700f, atk: 34f, def: 12f, crit: 0.05f, critMult: 1.5f,
                 move: 3.5f, range: 1.4f, interval: 1.2f, new Color(0.7f, 0.45f, 0.9f), 0.9f);
-            d.Level = 8;
-            d.ExpReward = 20;
+            d.Level = 30;
+            d.ExpReward = 60;
             d.AggroRange = 30f;
             d.LeashRange = 60f;
             return d;
         }
 
         /// <summary>Raid set "균열군주의 잔해" (2: 치명 +5% · 4: 공속 +10%, HP +200).</summary>
+        /// <summary>
+        /// Raid set pieces (GDD §7.4): a 6-piece armour set per class (class-exclusive), the common accessory set
+        /// 균열의 눈, and the legacy 균열군주 pieces (registered for old saves, no longer dropped).
+        /// </summary>
         public static ItemData[] CreateRaidSetItems()
         {
-            var items = new[]
+            const float tier = RaidTierMultiplier;
+            var list = new List<ItemData>
             {
-                Item("set_rift_helm", "균열군주의 투구", "균투", ItemSlotType.Helmet, ItemStat.MaxHealth, 60f, 10f,
-                    ItemStat.Vitality, ItemStat.Strength, ItemStat.Intelligence, ItemStat.Defense),
-                Item("set_rift_plate", "균열군주의 갑주", "균갑", ItemSlotType.Armor, ItemStat.Defense, 16f, 2.4f,
-                    ItemStat.Vitality, ItemStat.MaxHealth, ItemStat.Spirit, ItemStat.Strength),
-                Item("set_rift_grip", "균열군주의 손아귀", "균손", ItemSlotType.Gloves, ItemStat.Attack, 8f, 1.2f,
-                    ItemStat.Agility, ItemStat.CritPct, ItemStat.AttackSpeedPct, ItemStat.Intelligence),
-                Item("set_rift_stride", "균열군주의 발걸음", "균발", ItemSlotType.Boots, ItemStat.MoveSpeedPct, 5f, 0.06f,
-                    ItemStat.Agility, ItemStat.Luck, ItemStat.Defense, ItemStat.MaxHealth),
+                // Legacy 균열군주의 잔해 (4 pieces) — kept so saved items still resolve.
+                Legacy(Helmet("set_rift_helm", "균열군주의 투구", 0, tier, ItemStat.Vitality, ItemStat.Strength, ItemStat.Intelligence, ItemStat.Evasion)),
+                Legacy(Armor("set_rift_plate", "균열군주의 갑주", 0, tier, ItemStat.Vitality, ItemStat.MaxHealth, ItemStat.Spirit, ItemStat.Strength)),
+                Legacy(Gloves("set_rift_grip", "균열군주의 손아귀", 0, tier, ItemStat.Agility, ItemStat.Crit, ItemStat.AttackSpeedPct, ItemStat.Accuracy)),
+                Legacy(Boots("set_rift_stride", "균열군주의 발걸음", 0, tier, ItemStat.Agility, ItemStat.Luck, ItemStat.MoveSpeed, ItemStat.Evasion)),
             };
-            foreach (var i in items) i.SetId = ItemSets.RiftLord;
-            return items;
+
+            // id prefix, piece names (투구, 갑옷, 바지, 어깨, 장갑, 신발)
+            (ClassId cls, string set, string prefix, string[] names)[] classSets =
+            {
+                (ClassId.Bulwark, ItemSets.Bulwark, "set_bw",
+                    new[] { "성채 수호자의 투구", "성채 수호자의 흉갑", "성채 수호자의 각반", "성채 수호자의 견갑", "성채 수호자의 건틀릿", "성채 수호자의 전투화" }),
+                (ClassId.BladeDancer, ItemSets.BladeDancer, "set_bd",
+                    new[] { "칼바람 머리띠", "칼바람 무희복", "칼바람 바지", "칼바람 어깨장식", "칼바람 손싸개", "칼바람 무용화" }),
+                (ClassId.Astromancer, ItemSets.Astromancer, "set_am",
+                    new[] { "별무리 관", "별무리 로브", "별무리 하의", "별무리 견대", "별무리 장갑", "별무리 신" }),
+                (ClassId.Tracker, ItemSets.Tracker, "set_tr",
+                    new[] { "추격자의 두건", "추격자의 가죽 조끼", "추격자의 바지", "추격자의 망토", "추격자의 사냥 장갑", "추격자의 장화" }),
+                (ClassId.Wellkeeper, ItemSets.Wellkeeper, "set_wk",
+                    new[] { "심판관의 관", "심판관의 법의", "심판관의 하의", "심판관의 견갑", "심판관의 장갑", "심판관의 신" }),
+            };
+            foreach (var (cls, set, prefix, n) in classSets)
+            {
+                var pieces = new[]
+                {
+                    Helmet($"{prefix}_helm", n[0], 0, tier, ItemStat.Vitality, ItemStat.Spirit, ItemStat.Intelligence, ItemStat.MaxHealth, ItemStat.Evasion),
+                    Armor($"{prefix}_armor", n[1], 0, tier, ItemStat.Vitality, ItemStat.MaxHealth, ItemStat.Strength, ItemStat.Spirit, ItemStat.Defense),
+                    Pants($"{prefix}_pants", n[2], 0, tier, ItemStat.Vitality, ItemStat.MaxHealth, ItemStat.Agility, ItemStat.Defense, ItemStat.Evasion),
+                    Shoulder($"{prefix}_shoulder", n[3], 0, tier, ItemStat.Strength, ItemStat.Vitality, ItemStat.Defense, ItemStat.MaxHealth),
+                    Gloves($"{prefix}_gloves", n[4], 0, tier, ItemStat.Agility, ItemStat.AttackSpeedPct, ItemStat.Crit, ItemStat.Strength, ItemStat.Accuracy),
+                    Boots($"{prefix}_boots", n[5], 0, tier, ItemStat.Agility, ItemStat.MoveSpeed, ItemStat.Vitality, ItemStat.Evasion),
+                };
+                foreach (var p in pieces)
+                {
+                    p.SetId = set;
+                    p.ClassExclusive = true;
+                    p.RequiredClass = cls;
+                    list.Add(p);
+                }
+            }
+
+            foreach (var p in new[]
+            {
+                Necklace("set_eye_necklace", "균열의 눈 목걸이", 0, tier, ItemStat.Intelligence, ItemStat.Spirit, ItemStat.Luck, ItemStat.Crit),
+                Ring("set_eye_ring", "균열의 눈 반지", 0, tier, ItemStat.Strength, ItemStat.Agility, ItemStat.Intelligence, ItemStat.Luck, ItemStat.Accuracy),
+                Bracelet("set_eye_bracelet", "균열의 눈 팔찌", 0, tier, ItemStat.Agility, ItemStat.Luck, ItemStat.MoveSpeed, ItemStat.Accuracy),
+            })
+            {
+                p.SetId = ItemSets.RiftEye;
+                list.Add(p);
+            }
+            return list.ToArray();
         }
 
-        // ---------- items & loot (GDD §7) ----------
+        /// <summary>Raid gear main-stat multiplier (between 2구간 and 3구간).</summary>
+        public const float RaidTierMultiplier = 1.25f;
 
-        public static ItemData[] CreateItems() => new[]
+        private static ItemData Legacy(ItemData d)
         {
-            Item("wpn_shard_blade", "파편날", "파편", ItemSlotType.Weapon, ItemStat.Attack, 8f, 2f,
-                ItemStat.Strength, ItemStat.Agility, ItemStat.CritPct, ItemStat.AttackSpeedPct, ItemStat.Attack),
-            Item("wpn_star_rod", "별가지 지팡이", "별가", ItemSlotType.Weapon, ItemStat.Attack, 7f, 1.8f,
-                ItemStat.Intelligence, ItemStat.Spirit, ItemStat.CritPct, ItemStat.Luck),
-            Item("off_tide_shield", "물결 방패", "물결", ItemSlotType.Offhand, ItemStat.Defense, 6f, 1.2f,
-                ItemStat.Vitality, ItemStat.MaxHealth, ItemStat.Defense, ItemStat.Strength),
-            Item("hlm_moss_hood", "이끼 두건", "두건", ItemSlotType.Helmet, ItemStat.MaxHealth, 30f, 8f,
-                ItemStat.Vitality, ItemStat.Spirit, ItemStat.Defense, ItemStat.Intelligence),
-            Item("arm_pilgrim_coat", "순례자 외투", "외투", ItemSlotType.Armor, ItemStat.Defense, 8f, 1.6f,
-                ItemStat.Vitality, ItemStat.MaxHealth, ItemStat.Strength, ItemStat.Spirit),
-            Item("glv_wind_gloves", "바람결 장갑", "장갑", ItemSlotType.Gloves, ItemStat.Attack, 3f, 0.8f,
-                ItemStat.Agility, ItemStat.AttackSpeedPct, ItemStat.CritPct, ItemStat.Strength),
-            Item("bts_trail_boots", "길잡이 장화", "장화", ItemSlotType.Boots, ItemStat.MoveSpeedPct, 3f, 0.05f,
-                ItemStat.Agility, ItemStat.MoveSpeedPct, ItemStat.Defense, ItemStat.Vitality),
-            Item("nck_spring_drop", "샘물방울 목걸이", "목걸", ItemSlotType.Necklace, ItemStat.MaxHealth, 20f, 6f,
-                ItemStat.Intelligence, ItemStat.Spirit, ItemStat.Luck, ItemStat.MaxHealth),
-            Item("rng_ember_ring", "잔불 반지", "반지", ItemSlotType.Ring, ItemStat.CritPct, 1.5f, 0.05f,
-                ItemStat.Strength, ItemStat.Agility, ItemStat.Intelligence, ItemStat.Luck, ItemStat.Attack),
-        };
+            d.SetId = ItemSets.RiftLord;
+            return d;
+        }
 
-        /// <summary>Lv.1 field: 22% item chance, mostly 바랜/단단한.</summary>
+        /// <summary>
+        /// Field gear (GDD §7): per tier, every class has an exclusive weapon + offhand, and 9 common pieces.
+        /// Tier 1 이끼 들판 (Lv1~9), 2 가시 덤불 (Lv10~19), 3 수정 협곡 (Lv20~29). Older ids are kept for saves.
+        /// </summary>
+        public static ItemData[] CreateItems()
+        {
+            var list = new List<ItemData>();
+            string[][] names =
+            {
+                //            망치            대방패            곡검            단검          지팡이          성도         활            화살통        홀           성수병
+                new[] { "이끼돌 망치", "물결 방패", "파편날", "파편 단검", "별가지 지팡이", "낡은 성도", "순례자 단궁", "가죽 화살통", "샘물 홀", "샘물 성수병" },
+                new[] { "가시철 망치", "등껍질 대방패", "가시덩굴 곡검", "가시 단검", "덤불뿌리 지팡이", "엉겅퀴 성도", "덩굴 장궁", "가시 화살통", "덤불꽃 홀", "이슬 성수병" },
+                new[] { "수정핵 망치", "결정 성벽방패", "수정날 곡검", "결정 단검", "공명석 지팡이", "수정 성도", "수정현 장궁", "결정 화살통", "공명 홀", "수정 성수병" },
+            };
+            string[][] ids =
+            {
+                new[] { "wpn_mossstone_hammer", "off_tide_shield", "wpn_shard_blade", "off_shard_dagger", "wpn_star_rod", "off_old_chart", "wpn_pilgrim_shortbow", "off_leather_quiver", "wpn_spring_scepter", "off_spring_flask" },
+                new[] { "wpn_thornsteel_hammer", "off_shell_towershield", "wpn_thornvine_sabre", "off_thorn_dagger", "wpn_brushroot_staff", "off_thistle_chart", "wpn_vine_longbow", "off_thorn_quiver", "wpn_thornbloom_scepter", "off_dew_flask" },
+                new[] { "wpn_crystalcore_hammer", "off_crystal_rampart", "wpn_crystal_sabre", "off_crystal_dagger", "wpn_resonance_staff", "off_crystal_chart", "wpn_crystal_longbow", "off_crystal_quiver", "wpn_resonance_scepter", "off_crystal_flask" },
+            };
+            string[][] common =
+            {
+                new[] { "hlm_moss_hood", "이끼 두건", "arm_pilgrim_coat", "순례자 외투", "glv_wind_gloves", "바람결 장갑", "bts_trail_boots", "길잡이 장화",
+                        "shd_moss_mantle", "이끼 어깨덮개", "nck_spring_drop", "샘물방울 목걸이", "rng_ember_ring", "잔불 반지", "brc_spring_band", "샘물 팔찌",
+                        "pnt_moss_trousers", "이끼천 바지" },
+                new[] { "hlm_shell_helm", "등껍질 투구", "arm_vine_mail", "엮은 덩굴 갑옷", "glv_thorn_guards", "가시 손가리개", "bts_brush_boots", "덤불걸음 장화",
+                        "shd_shell_pauldron", "등껍질 견갑", "nck_redthorn", "붉은 가시 목걸이", "rng_thornflower", "꽃가시 반지", "brc_thornvine", "가시덩굴 팔찌",
+                        "pnt_vine_greaves", "엮은 덩굴 각반" },
+                new[] { "hlm_crystal_helm", "결정 투구", "arm_crystal_plate", "수정판 갑주", "glv_crystal_gauntlet", "수정 건틀릿", "bts_echo_boots", "메아리 장화",
+                        "shd_crystal_pauldron", "결정 견갑", "nck_resonance", "공명석 목걸이", "rng_crystalheart", "수정심 반지", "brc_resonance", "공명석 팔찌",
+                        "pnt_crystal_cuisses", "수정 경갑 바지" },
+            };
+            for (int t = 0; t < 3; t++)
+            {
+                int tier = t + 1;
+                float mult = TierMultipliers[t];
+                var n = names[t];
+                var id = ids[t];
+                // 방벽수
+                list.Add(ClassGear(id[0], n[0], ItemSlotType.Weapon, tier, mult, ClassId.Bulwark, "hammer", ItemStat.Attack, 7f, 1.6f,
+                    ItemStat.Strength, ItemStat.Vitality, ItemStat.Defense, ItemStat.MaxHealth));
+                list.Add(ClassGear(id[1], n[1], ItemSlotType.Offhand, tier, mult, ClassId.Bulwark, "tower_shield", ItemStat.Defense, 8f, 1.6f,
+                    ItemStat.Vitality, ItemStat.MaxHealth, ItemStat.Defense, ItemStat.Strength));
+                // 칼날무희
+                list.Add(ClassGear(id[2], n[2], ItemSlotType.Weapon, tier, mult, ClassId.BladeDancer, "sabre", ItemStat.Attack, 7f, 1.8f,
+                    ItemStat.Strength, ItemStat.Agility, ItemStat.Crit, ItemStat.AttackSpeedPct, ItemStat.Attack));
+                list.Add(ClassGear(id[3], n[3], ItemSlotType.Offhand, tier, mult, ClassId.BladeDancer, "dagger", ItemStat.AttackSpeedPct, 4f, 0.1f,
+                    ItemStat.Agility, ItemStat.Crit, ItemStat.Attack, ItemStat.Luck));
+                // 별자리술사
+                list.Add(ClassGear(id[4], n[4], ItemSlotType.Weapon, tier, mult, ClassId.Astromancer, "staff", ItemStat.Attack, 9f, 2.2f,
+                    ItemStat.Intelligence, ItemStat.Spirit, ItemStat.Crit, ItemStat.Luck));
+                list.Add(ClassGear(id[5], n[5], ItemSlotType.Offhand, tier, mult, ClassId.Astromancer, "star_chart", ItemStat.Crit, 20f, 0.6f,
+                    ItemStat.Intelligence, ItemStat.Spirit, ItemStat.MaxHealth, ItemStat.Luck));
+                // 추적자
+                list.Add(ClassGear(id[6], n[6], ItemSlotType.Weapon, tier, mult, ClassId.Tracker, "bow", ItemStat.Attack, 8.5f, 2.1f,
+                    ItemStat.Agility, ItemStat.Crit, ItemStat.AttackSpeedPct, ItemStat.Luck));
+                list.Add(ClassGear(id[7], n[7], ItemSlotType.Offhand, tier, mult, ClassId.Tracker, "quiver", ItemStat.Crit, 25f, 0.6f,
+                    ItemStat.Agility, ItemStat.Attack, ItemStat.AttackSpeedPct, ItemStat.MoveSpeed));
+                // 샘지기
+                list.Add(ClassGear(id[8], n[8], ItemSlotType.Weapon, tier, mult, ClassId.Wellkeeper, "scepter", ItemStat.Attack, 6f, 1.5f,
+                    ItemStat.Spirit, ItemStat.Intelligence, ItemStat.MaxHealth, ItemStat.Defense));
+                list.Add(ClassGear(id[9], n[9], ItemSlotType.Offhand, tier, mult, ClassId.Wellkeeper, "flask", ItemStat.Spirit, 4f, 1f,
+                    ItemStat.Spirit, ItemStat.Vitality, ItemStat.MaxHealth, ItemStat.Intelligence));
+
+                var c = common[t];
+                list.Add(Helmet(c[0], c[1], tier, mult, ItemStat.Vitality, ItemStat.Spirit, ItemStat.Intelligence, ItemStat.MaxHealth, ItemStat.Evasion));
+                list.Add(Armor(c[2], c[3], tier, mult, ItemStat.Vitality, ItemStat.MaxHealth, ItemStat.Strength, ItemStat.Spirit, ItemStat.Defense));
+                list.Add(Gloves(c[4], c[5], tier, mult, ItemStat.Agility, ItemStat.AttackSpeedPct, ItemStat.Crit, ItemStat.Strength, ItemStat.Accuracy));
+                list.Add(Boots(c[6], c[7], tier, mult, ItemStat.Agility, ItemStat.MoveSpeed, ItemStat.Vitality, ItemStat.Evasion));
+                list.Add(Shoulder(c[8], c[9], tier, mult, ItemStat.Strength, ItemStat.Vitality, ItemStat.Defense, ItemStat.MaxHealth));
+                list.Add(Necklace(c[10], c[11], tier, mult, ItemStat.Intelligence, ItemStat.Spirit, ItemStat.Luck, ItemStat.Crit));
+                list.Add(Ring(c[12], c[13], tier, mult, ItemStat.Strength, ItemStat.Agility, ItemStat.Intelligence, ItemStat.Luck, ItemStat.Accuracy));
+                list.Add(Bracelet(c[14], c[15], tier, mult, ItemStat.Agility, ItemStat.Luck, ItemStat.MoveSpeed, ItemStat.Accuracy));
+                list.Add(Pants(c[16], c[17], tier, mult, ItemStat.Vitality, ItemStat.MaxHealth, ItemStat.Agility, ItemStat.Defense, ItemStat.Evasion));
+            }
+            return list.ToArray();
+        }
+
+        /// <summary>Main-stat multiplier per hunting-ground tier (1구간 … 3구간).</summary>
+        public static readonly float[] TierMultipliers = { 1f, 1.15f, 1.3f };
+
+        // Common-gear stat rules (GDD §7.2). 갑옷 방어력 8 (+1.6/Lv) and a reference weapon 공격력 8 (+2/Lv) anchor the ratios.
+        public const float ArmorDefBase = 8f, ArmorDefPerLevel = 1.6f, WeaponAtkBase = 8f, WeaponAtkPerLevel = 2f;
+
+        private static ItemData Helmet(string id, string name, int tier, float mult, params ItemStat[] pool) =>
+            Gear(id, name, ItemSlotType.Helmet, tier, mult, ItemStat.MaxHealth, 30f, 8f, ItemStat.Defense, ArmorDefBase * 0.3f, ArmorDefPerLevel * 0.3f, pool);
+
+        private static ItemData Armor(string id, string name, int tier, float mult, params ItemStat[] pool) =>
+            Gear(id, name, ItemSlotType.Armor, tier, mult, ItemStat.Defense, ArmorDefBase, ArmorDefPerLevel, ItemStat.Defense, 0f, 0f, pool);
+
+        /// <summary>바지: 방어력 = 갑옷의 75%, no second main stat.</summary>
+        private static ItemData Pants(string id, string name, int tier, float mult, params ItemStat[] pool) =>
+            Gear(id, name, ItemSlotType.Pants, tier, mult, ItemStat.Defense, ArmorDefBase * 0.75f, ArmorDefPerLevel * 0.75f, ItemStat.Defense, 0f, 0f, pool);
+
+        private static ItemData Gloves(string id, string name, int tier, float mult, params ItemStat[] pool) =>
+            Gear(id, name, ItemSlotType.Gloves, tier, mult, ItemStat.Attack, WeaponAtkBase * 0.15f, WeaponAtkPerLevel * 0.15f,
+                ItemStat.Defense, ArmorDefBase * 0.3f, ArmorDefPerLevel * 0.3f, pool);
+
+        private static ItemData Boots(string id, string name, int tier, float mult, params ItemStat[] pool) =>
+            Gear(id, name, ItemSlotType.Boots, tier, mult, ItemStat.MaxHealth, 20f, 6f, ItemStat.Defense, ArmorDefBase * 0.3f, ArmorDefPerLevel * 0.3f, pool);
+
+        private static ItemData Shoulder(string id, string name, int tier, float mult, params ItemStat[] pool) =>
+            Gear(id, name, ItemSlotType.Shoulder, tier, mult, ItemStat.Evasion, 10f, 0.4f, ItemStat.MaxHealth, 15f, 4f, pool);
+
+        private static ItemData Necklace(string id, string name, int tier, float mult, params ItemStat[] pool) =>
+            Gear(id, name, ItemSlotType.Necklace, tier, mult, ItemStat.MaxHealth, 20f, 6f, ItemStat.Accuracy, 20f, 1f, pool);
+
+        private static ItemData Ring(string id, string name, int tier, float mult, params ItemStat[] pool) =>
+            Gear(id, name, ItemSlotType.Ring, tier, mult, ItemStat.Crit, 15f, 0.5f, ItemStat.Attack, WeaponAtkBase * 0.15f, WeaponAtkPerLevel * 0.15f, pool);
+
+        private static ItemData Bracelet(string id, string name, int tier, float mult, params ItemStat[] pool) =>
+            Gear(id, name, ItemSlotType.Bracelet, tier, mult, ItemStat.Evasion, 10f, 0.4f, ItemStat.Defense, ArmorDefBase * 0.1f, ArmorDefPerLevel * 0.1f, pool);
+
+        private static ItemData Gear(string id, string name, ItemSlotType slot, int tier, float mult, ItemStat main, float mainBase, float mainPer,
+            ItemStat sub, float subBase, float subPer, ItemStat[] pool)
+        {
+            var d = Item(id, name, name.Length > 2 ? name.Substring(name.Length - 2) : name, slot, main, mainBase, mainPer, pool);
+            d.SubStat = sub;
+            d.SubBase = subBase;
+            d.SubPerLevel = subPer;
+            d.Tier = tier;
+            d.TierMultiplier = mult;
+            return d;
+        }
+
+        private static ItemData ClassGear(string id, string name, ItemSlotType slot, int tier, float mult, ClassId cls, string icon,
+            ItemStat main, float mainBase, float mainPer, params ItemStat[] pool)
+        {
+            var d = Gear(id, name, slot, tier, mult, main, mainBase, mainPer, ItemStat.Defense, 0f, 0f, pool);
+            d.ClassExclusive = true;
+            d.RequiredClass = cls;
+            d.IconKey = icon;
+            return d;
+        }
+
+        /// <summary>Items of one hunting-ground tier (loot tables drop only their own tier).</summary>
+        public static ItemData[] ByTier(ItemData[] items, int tier)
+        {
+            var result = new List<ItemData>();
+            foreach (var i in items) if (i != null && i.Tier == tier) result.Add(i);
+            return result.Count > 0 ? result.ToArray() : items; // older/custom lists without tiers: everything
+        }
+
+        /// <summary>Lv.1 field: 22% item chance, mostly 노말/매직.</summary>
         public static LootTableData CreateMossLoot(ItemData[] items) =>
-            Loot("loot_moss_blob", items, itemChance: 0.22f, grades: new[] { 70f, 22f, 7f, 1f, 0f },
+            Loot("loot_moss_blob", ByTier(items, 1), itemChance: 0.22f, grades: new[] { 70f, 22f, 7f, 1f, 0f, 0f },
                 goldMin: 3, goldMax: 8, shardChance: 0.3f, shardMin: 1, shardMax: 2);
 
         /// <summary>Lv.5 outer ring: 40% item chance, better grades, more currency.</summary>
         public static LootTableData CreateThornshellLoot(ItemData[] items) =>
-            Loot("loot_thornshell", items, itemChance: 0.4f, grades: new[] { 45f, 32f, 17f, 5f, 1f },
+            Loot("loot_thornshell", ByTier(items, 2), itemChance: 0.4f, grades: new[] { 45f, 32f, 17f, 5f, 1f, 0f },
                 goldMin: 12, goldMax: 25, shardChance: 0.6f, shardMin: 2, shardMax: 4);
 
         private static ItemData Item(string id, string name, string shortName, ItemSlotType slot, ItemStat main,
@@ -283,7 +522,7 @@ namespace ProjectJ.Gameplay
 
         private static ClassData Class(ClassId id, string displayName, string role, ClassMechanic mechanic, CharacterData body,
             PrimaryStats basePrimary, PrimaryStats growth, float perStr, float perAgi, float perInt, float hpPerLevel, bool ranged,
-            SkillData[] skills)
+            SkillData[] skills, float perSpi = 0f)
         {
             var c = ScriptableObject.CreateInstance<ClassData>();
             c.name = id.ToString();
@@ -297,6 +536,7 @@ namespace ProjectJ.Gameplay
             c.AttackPerStrength = perStr;
             c.AttackPerAgility = perAgi;
             c.AttackPerIntelligence = perInt;
+            c.AttackPerSpirit = perSpi;
             c.HealthPerLevel = hpPerLevel;
             c.RangedBasicAttack = ranged;
             c.Skills = skills;
@@ -322,7 +562,7 @@ namespace ProjectJ.Gameplay
         private static SkillData Skill(string id, string displayName, SkillShape shape, int unlock, float cooldown, float mult,
             float range, float radius, Color color, ComboRole combo = ComboRole.None, float bonus = 0f,
             StatusKind status = StatusKind.None, float statusDuration = 0f, float statusMagnitude = 0f,
-            float duration = 0f, float tick = 0.5f, bool placesStar = false)
+            float duration = 0f, float tick = 0.5f, bool placesStar = false, bool wellEmpowered = false)
         {
             var s = ScriptableObject.CreateInstance<SkillData>();
             s.name = id;
@@ -342,6 +582,7 @@ namespace ProjectJ.Gameplay
             s.Duration = duration;
             s.TickInterval = tick;
             s.PlacesStar = placesStar;
+            s.WellEmpowered = wellEmpowered;
             s.EffectColor = color;
             return s;
         }

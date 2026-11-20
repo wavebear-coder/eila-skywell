@@ -14,9 +14,18 @@ MonoBehaviour:
   m_EditorClassIdentifier: ProjectJ.Gameplay::ProjectJ.Gameplay.ItemData
   Id: wpn_shard_blade
   DisplayName: "\uD30C\uD3B8\uB0A0"
-  ShortName: "\uD30C\uD3B8"
+  ShortName: "\uD3B8\uB0A0"
   SlotType: 0
   MainStat: 0
-  MainBase: 8
-  MainPerLevel: 2
+  MainBase: 7
+  MainPerLevel: 1.8
+  SubStat: 1
+  SubBase: 0
+  SubPerLevel: 0
+  Tier: 1
+  TierMultiplier: 1
+  ClassExclusive: 1
+  RequiredClass: 1
+  IconKey: sabre
   OptionPool: 0600000007000000030000000400000000000000i
+  SetId: 

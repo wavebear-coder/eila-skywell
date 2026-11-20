@@ -18,8 +18,17 @@ namespace ProjectJ.UI
         private const int Columns = 8;
         private const float Cell = 100f, Gap = 8f, EquipCell = 120f;
 
-        private static readonly string[] SlotNames = { "무기", "보조", "투구", "갑옷", "장갑", "신발", "목걸이", "반지", "반지" };
-        private static readonly string[] TypeNames = { "무기", "보조무기", "투구", "갑옷", "장갑", "신발", "목걸이", "반지" };
+        /// <summary>Captions by EquipSlot value.</summary>
+        private static readonly string[] SlotNames = { "무기", "보조", "투구", "갑옷", "장갑", "신발", "목걸이", "반지", "반지", "어깨", "팔찌", "바지" };
+
+        /// <summary>Grid order (3 columns × 4 rows): weapons + head, body, legs/feet/hands, accessories.</summary>
+        private static readonly EquipSlot[] GridOrder =
+        {
+            EquipSlot.Weapon, EquipSlot.Offhand, EquipSlot.Helmet,
+            EquipSlot.Shoulder, EquipSlot.Armor, EquipSlot.Gloves,
+            EquipSlot.Pants, EquipSlot.Boots, EquipSlot.Necklace,
+            EquipSlot.Bracelet, EquipSlot.Ring1, EquipSlot.Ring2,
+        };
 
         private readonly GameObject _root;
         private readonly RectTransform _bagRoot;
@@ -57,20 +66,23 @@ namespace ProjectJ.UI
             var close = NewButton(frame, "Close", "닫기", 30, new Color(0.5f, 0.3f, 0.3f), () => SetOpen(false));
             Anchor(close.background.rectTransform, new Vector2(1f, 1f), new Vector2(-100f, -50f), new Vector2(140f, 60f));
 
-            // Equipment: 3 × 3 grid on the left.
-            for (int i = 0; i < EquipmentSet.SlotCount; i++)
+            // Equipment: 3 × 4 grid on the left.
+            for (int p = 0; p < GridOrder.Length; p++)
             {
-                var slot = (EquipSlot)i;
-                int col = i % 3, row = i / 3;
+                var slot = GridOrder[p];
+                int i = (int)slot;
+                int col = p % 3, row = p / 3;
                 var b = NewButton(frame, $"Equip{i}", "", 24, Color.white, () => SelectEquipped(slot));
                 Anchor(b.background.rectTransform, new Vector2(0f, 1f),
-                    new Vector2(60f + EquipCell * 0.5f + col * (EquipCell + 14f), -170f - row * (EquipCell + 44f)),
+                    new Vector2(60f + EquipCell * 0.5f + col * (EquipCell + 14f), -165f - row * (EquipCell + 40f)),
                     new Vector2(EquipCell, EquipCell));
                 b.label.supportRichText = true;
                 var caption = NewText("Caption", b.background.transform, 20, TextAnchor.UpperCenter);
                 Anchor(caption.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, -18f), new Vector2(EquipCell, 26f));
                 caption.text = SlotNames[i];
                 caption.color = new Color(1f, 1f, 1f, 0.55f);
+                LongPressTooltip.Attach(b.background.gameObject,
+                    () => _progression != null ? ItemTooltips.Equipment(_progression.Equipment[slot], _progression.Equipment) : null);
                 _equipCells[i] = (b.background, b.label);
             }
 
@@ -138,7 +150,11 @@ namespace ProjectJ.UI
                 var (bg, text) = _equipCells[i];
                 bool selected = _selectedSlot == (EquipSlot)i;
                 bg.color = item != null ? CellColor(item.Grade, selected) : new Color(0.18f, 0.19f, 0.23f, selected ? 1f : 0.8f);
-                text.text = item != null ? CellText(item) : "";
+                text.text = "";
+                // Empty slots show a faint silhouette of what goes there.
+                var type = ItemStats.TypeOf((EquipSlot)i);
+                ItemSlot.Decorate(bg, item != null ? ItemIcons.For(item) : ItemIcons.Equipment(type), EnhanceTag(item), LevelTag(item),
+                    item != null ? Color.white : new Color(0.22f, 0.24f, 0.3f, 0.6f));
             }
 
             RebuildBagCells(_bag.Capacity);
@@ -149,7 +165,8 @@ namespace ProjectJ.UI
                 bool selected = item != null && item.Uid == _selectedUid;
                 bg.color = item != null ? CellColor(item.Grade, selected) : new Color(0.15f, 0.16f, 0.2f, 0.8f);
                 frame.enabled = selected;
-                text.text = item != null ? CellText(item) : "";
+                text.text = "";
+                ItemSlot.Decorate(bg, item != null ? ItemIcons.For(item) : null, EnhanceTag(item), LevelTag(item));
             }
 
             RefreshDetail(equipment);
@@ -172,29 +189,28 @@ namespace ProjectJ.UI
 
             _primaryLabel.text = equipped ? "해제" : "장착";
             bool levelOk = _progression.Level >= item.RequiredLevel;
-            _primary.interactable = equipped || levelOk;
+            int classId = _progression.Class != null ? (int)_progression.Class.Id : -1;
+            bool classOk = item.CanBeWornBy(classId);
+            _primary.interactable = equipped || (levelOk && classOk);
 
             var sb = new StringBuilder();
             sb.Append($"<size=32><color=#{ColorUtility.ToHtmlStringRGB(ItemCatalog.GradeColor(item.Grade))}>{item.DisplayName}</color></size>\n");
-            sb.Append($"{TypeNames[(int)item.SlotType]} · 아이템 Lv.{item.ItemLevel}\n");
+            sb.Append($"<color=#{ColorUtility.ToHtmlStringRGB(ItemCatalog.GradeColor(item.Grade))}>{ItemGrades.DisplayName(item.Grade)}</color> " +
+                      $"{ItemTooltips.TypeName(item.SlotType)} · 아이템 Lv.{item.ItemLevel}\n");
+            string cls = ItemTooltips.ClassLine(item);
+            if (cls != null) sb.Append(classOk ? $"{cls}\n" : $"<color=#FF7766>{cls}</color>\n");
             sb.Append(levelOk ? $"착용 가능 Lv.{item.RequiredLevel}\n\n" : $"<color=#FF7766>착용 Lv.{item.RequiredLevel} 필요</color>\n\n");
             sb.Append($"<b>{ItemStats.Format(item.MainStat, item.EffectiveMainValue)}</b>");
-            if (item.Enhance > 0) sb.Append($" <color=#AAAAAA>(기본 {item.MainValue:0.#}, 강화 ×{Enhancement.MainMultiplier(item.Enhance):0.00})</color>");
+            if (item.HasSub) sb.Append($"\n<b>{ItemStats.Format(item.SubStat, item.EffectiveSubValue)}</b>");
+            if (item.Enhance > 0) sb.Append($"\n<color=#AAAAAA>(강화 ×{Enhancement.MainMultiplier(item.Enhance):0.00} 적용)</color>");
             sb.Append("\n");
             if (item.Options.Count > 0)
             {
                 sb.Append("<color=#AAAAAA>— 옵션 —</color>\n");
-                foreach (var o in item.Options) sb.Append($"{ItemStats.Format(o.Stat, o.Value)}\n");
+                ItemTooltips.AppendOptions(sb, item);
             }
 
-            var set = ItemSets.Find(item.SetId);
-            if (set != null)
-            {
-                int worn = ItemSets.CountWorn(equipment.Slots, set.Id);
-                sb.Append($"\n<color=#E39CFF>세트: {set.Name} ({worn}/4)</color>\n");
-                sb.Append(SetLine(2, worn, set.TwoPiece));
-                sb.Append(SetLine(4, worn, set.FourPiece));
-            }
+            ItemTooltips.AppendSet(sb, item, equipment.Slots);
 
             if (!equipped)
             {
@@ -209,14 +225,6 @@ namespace ProjectJ.UI
                 sb.Append($"\n<color=#AAAAAA>판매 {item.SellPrice}골드 · 분해 파편 조각 {item.DismantleShards}</color>");
             }
             _detail.text = sb.ToString();
-        }
-
-        private static string SetLine(int pieces, int worn, ItemOption[] bonus)
-        {
-            var parts = new List<string>();
-            foreach (var o in bonus) parts.Add(ItemStats.Format(o.Stat, o.Value));
-            string color = worn >= pieces ? "#E39CFF" : "#777777";
-            return $"<color={color}>{pieces}세트: {string.Join(", ", parts)}</color>\n";
         }
 
         private void RebuildBagCells(int capacity)
@@ -238,6 +246,8 @@ namespace ProjectJ.UI
                 Stretch(frame.rectTransform, -6f);
                 frame.raycastTarget = false;
                 frame.enabled = false;
+                LongPressTooltip.Attach(b.background.gameObject, () =>
+                    _bag != null && index < _bag.Items.Count ? ItemTooltips.Equipment(_bag.Items[index], _progression?.Equipment) : null);
                 _bagCells[i] = (b.background, b.label, frame);
             }
         }
@@ -245,9 +255,10 @@ namespace ProjectJ.UI
         private static Color CellColor(ItemGrade grade, bool selected) =>
             Color.Lerp(ItemCatalog.GradeColor(grade), Color.black, selected ? 0.15f : 0.45f);
 
-        private static string CellText(ItemInstance item) =>
-            (item.Enhance > 0 ? $"<size=18><color=#FFD25A>+{item.Enhance}</color></size>\n" : "") +
-            $"{ItemCatalog.ShortName(item)}\n<size=17>Lv.{item.ItemLevel}</size>";
+        private static string EnhanceTag(ItemInstance item) =>
+            item != null && item.Enhance > 0 ? $"<color=#FFD25A>+{item.Enhance}</color>" : null;
+
+        private static string LevelTag(ItemInstance item) => item != null ? $"<size=17>Lv.{item.ItemLevel}</size>" : null;
 
         // ---------- selection & actions ----------
 
@@ -279,11 +290,13 @@ namespace ProjectJ.UI
             var equipment = _progression.Equipment;
             var result = _selectedSlot.HasValue
                 ? equipment.Unequip(_bag, _selectedSlot.Value)
-                : equipment.Equip(_bag, _selectedUid, _progression.Level);
+                : equipment.Equip(_bag, _selectedUid, _progression.Level, null,
+                    _progression.Class != null ? (int)_progression.Class.Id : -1);
 
             switch (result)
             {
                 case EquipResult.LevelTooLow: Message?.Invoke("레벨이 부족합니다", new Color(1f, 0.5f, 0.4f)); break;
+                case EquipResult.WrongClass: Message?.Invoke("다른 직업의 전용 장비입니다", new Color(1f, 0.5f, 0.4f)); break;
                 case EquipResult.InventoryFull: Message?.Invoke("가방이 가득 찼습니다", new Color(1f, 0.5f, 0.4f)); break;
                 case EquipResult.Success: ClearSelection(); break;
             }

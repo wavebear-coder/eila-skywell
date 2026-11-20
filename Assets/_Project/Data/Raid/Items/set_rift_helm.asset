@@ -14,10 +14,18 @@ MonoBehaviour:
   m_EditorClassIdentifier: ProjectJ.Gameplay::ProjectJ.Gameplay.ItemData
   Id: set_rift_helm
   DisplayName: "\uADE0\uC5F4\uAD70\uC8FC\uC758 \uD22C\uAD6C"
-  ShortName: "\uADE0\uD22C"
+  ShortName: "\uD22C\uAD6C"
   SlotType: 2
   MainStat: 2
-  MainBase: 60
-  MainPerLevel: 10
-  OptionPool: 09000000060000000800000001000000i
+  MainBase: 30
+  MainPerLevel: 8
+  SubStat: 1
+  SubBase: 2.4
+  SubPerLevel: 0.48000002
+  Tier: 0
+  TierMultiplier: 1.25
+  ClassExclusive: 0
+  RequiredClass: 0
+  IconKey: 
+  OptionPool: 0900000006000000080000000d000000i
   SetId: rift_lord

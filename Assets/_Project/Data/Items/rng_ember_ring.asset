@@ -17,6 +17,15 @@ MonoBehaviour:
   ShortName: "\uBC18\uC9C0"
   SlotType: 7
   MainStat: 3
-  MainBase: 1.5
-  MainPerLevel: 0.05
-  OptionPool: 0600000007000000080000000b00000000000000i
+  MainBase: 15
+  MainPerLevel: 0.5
+  SubStat: 0
+  SubBase: 1.2
+  SubPerLevel: 0.3
+  Tier: 1
+  TierMultiplier: 1
+  ClassExclusive: 0
+  RequiredClass: 0
+  IconKey: 
+  OptionPool: 0600000007000000080000000b0000000c000000i
+  SetId: 

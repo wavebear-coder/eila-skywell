@@ -34,9 +34,13 @@ MonoBehaviour:
   AttackPerStrength: 1
   AttackPerAgility: 0.3
   AttackPerIntelligence: 0
+  AttackPerSpirit: 0
   HealthPerLevel: 22
   RangedBasicAttack: 0
   Skills:
   - {fileID: 11400000, guid: 26283febdda7d4d92a471f42bd7581f4, type: 2}
   - {fileID: 11400000, guid: 995604c12779e46abad022b63ead171c, type: 2}
   - {fileID: 11400000, guid: 86be4f81ec5c94c27ac14571c415437e, type: 2}
+  - {fileID: 11400000, guid: 5c9d663589b5242e688ec32deeece628, type: 2}
+  - {fileID: 11400000, guid: 9826ca03847764beebde8eb55703e6d4, type: 2}
+  - {fileID: 11400000, guid: eaa11363105564974b047f38c7ee0705, type: 2}

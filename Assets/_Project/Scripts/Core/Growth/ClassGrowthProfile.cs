@@ -16,6 +16,8 @@ namespace ProjectJ.Core.Growth
         public float AttackPerStrength;
         public float AttackPerAgility;
         public float AttackPerIntelligence;
+        /// <summary>샘지기: 정신 also raises attack (healing and damage grow from one stat).</summary>
+        public float AttackPerSpirit;
         public float HealthPerLevel;
     }
 }

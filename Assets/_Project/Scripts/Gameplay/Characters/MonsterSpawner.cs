@@ -15,6 +15,12 @@ namespace ProjectJ.Gameplay
         [Tooltip("Leave a monster-free wedge (e.g. the road to town). Width 0 = full ring.")]
         public float GapDirectionDeg = 90f;
         [Range(0f, 180f)] public float GapWidthDeg;
+        [Tooltip("Monsters sleep (deactivated) while the player is farther than this from the spawner. 0 = always active.")]
+        [Min(0f)] public float ActiveRange;
+
+        private const float ActiveCheckInterval = 0.5f;
+        private float _nextActiveCheck;
+        public bool IsAwake { get; private set; } = true;
 
         private readonly List<(Combatant unit, float diedAt)> _units = new List<(Combatant, float)>();
 
@@ -49,17 +55,39 @@ namespace ProjectJ.Gameplay
 
         private void Update()
         {
+            if (ActiveRange > 0f && Time.time >= _nextActiveCheck)
+            {
+                _nextActiveCheck = Time.time + ActiveCheckInterval;
+                var player = PrototypeBootstrap.Player;
+                SetAwake(player == null || CombatantRegistry.FlatDistance(player.transform.position, transform.position) <= ActiveRange);
+            }
+            if (!IsAwake) return;
+
             for (int i = 0; i < _units.Count; i++)
             {
                 var (unit, diedAt) = _units[i];
                 if (unit == null || diedAt < 0f || Time.time < diedAt + RespawnDelay) continue;
 
+                if (!unit.gameObject.activeSelf) unit.gameObject.SetActive(true);
                 var home = unit.GetComponent<MonsterController>().Home;
                 var body = unit.GetComponent<CharacterController>();
                 body.enabled = false;
                 unit.transform.position = home;
                 unit.Revive();
                 _units[i] = (unit, -1f);
+            }
+        }
+
+        /// <summary>Activates / deactivates the living monsters (dead ones stay hidden until their respawn).</summary>
+        public void SetAwake(bool awake)
+        {
+            if (awake == IsAwake) return;
+            IsAwake = awake;
+            foreach (var (unit, diedAt) in _units)
+            {
+                if (unit == null) continue;
+                if (!awake) unit.gameObject.SetActive(false);
+                else if (diedAt < 0f) unit.gameObject.SetActive(true);
             }
         }
     }

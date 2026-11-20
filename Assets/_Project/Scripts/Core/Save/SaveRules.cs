@@ -23,8 +23,40 @@ namespace ProjectJ.Core.Save
             // v1 → v2: new fields (consumables, storage, learned skills) default to empty; skills already
             //          unlocked by level are granted by the game layer while SkillsGrandfathered is false.
             if (data.Version < 2) data.SkillsGrandfathered = false;
+            // v2 → v3: 치명타 and 이동 속도 became ratings (was %): crit ×10 (10 = 1%), move ×5 (1 = 0.01 m/s ≈ 0.2%).
+            //          Main stats are re-derived from the templates by the game layer on load anyway.
+            if (data.Version < 3) ConvertPercentStats(data);
             data.Version = SaveData.CurrentVersion;
             return SaveCheck.Ok;
+        }
+
+        public const float OldCritPctToRating = 10f;
+        public const float OldMovePctToRating = 5f;
+
+        private static void ConvertPercentStats(SaveData data)
+        {
+            void Convert(ItemInstance item)
+            {
+                if (item == null) return;
+                item.MainValue = Scale(item.MainStat, item.MainValue);
+                if (item.Options == null) return;
+                for (int i = 0; i < item.Options.Count; i++)
+                {
+                    var o = item.Options[i];
+                    item.Options[i] = new ItemOption(o.Stat, Scale(o.Stat, o.Value));
+                }
+            }
+            foreach (var item in data.Bag?.Items ?? new List<ItemInstance>()) Convert(item);
+            foreach (var item in data.Storage?.Items ?? new List<ItemInstance>()) Convert(item);
+            foreach (var c in data.Classes ?? new List<ClassSave>())
+                foreach (var e in c?.Equipment ?? new List<EquippedItem>()) Convert(e?.Item);
+        }
+
+        private static float Scale(ItemStat stat, float value)
+        {
+            if (stat == ItemStat.Crit) return (float)Math.Round(value * OldCritPctToRating);
+            if (stat == ItemStat.MoveSpeed) return (float)Math.Round(value * OldMovePctToRating);
+            return value;
         }
 
         /// <summary>
@@ -114,6 +146,7 @@ namespace ProjectJ.Core.Save
         private static void ClampItem(ItemInstance item)
         {
             item.ItemLevel = Math.Max(1, item.ItemLevel);
+            item.Grade = ItemGrades.Clamp(item.Grade);
             item.Enhance = Math.Max(0, Math.Min(Enhancement.MaxLevel, item.Enhance));
             item.EnhanceFailures = Math.Max(0, item.EnhanceFailures);
             if (item.Options == null) item.Options = new List<ItemOption>();

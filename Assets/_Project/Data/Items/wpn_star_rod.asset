@@ -14,9 +14,18 @@ MonoBehaviour:
   m_EditorClassIdentifier: ProjectJ.Gameplay::ProjectJ.Gameplay.ItemData
   Id: wpn_star_rod
   DisplayName: "\uBCC4\uAC00\uC9C0 \uC9C0\uD321\uC774"
-  ShortName: "\uBCC4\uAC00"
+  ShortName: "\uD321\uC774"
   SlotType: 0
   MainStat: 0
-  MainBase: 7
-  MainPerLevel: 1.8
+  MainBase: 9
+  MainPerLevel: 2.2
+  SubStat: 1
+  SubBase: 0
+  SubPerLevel: 0
+  Tier: 1
+  TierMultiplier: 1
+  ClassExclusive: 1
+  RequiredClass: 2
+  IconKey: staff
   OptionPool: 080000000a000000030000000b000000i
+  SetId: 

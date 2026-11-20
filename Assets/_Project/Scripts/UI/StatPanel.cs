@@ -94,6 +94,8 @@ namespace ProjectJ.UI
                 $"치명타    {s.CritChance * 100f:0.#}%\n" +
                 $"공격 간격 {s.AttackInterval:0.00}s\n" +
                 $"회복량    ×{StatFormula.HealPower(primary):0.00}\n" +
+                $"명중      {s.Accuracy * 100f:0.#}%\n" +
+                $"회피      {s.Evasion * 100f:0.#}%\n" +
                 $"이동 속도 {s.MoveSpeed:0.##}";
         }
 

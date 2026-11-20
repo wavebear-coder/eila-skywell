@@ -35,6 +35,9 @@ namespace ProjectJ.Gameplay
         public CharacterData Data => _data;
         public Team Team => _team;
         public CombatStats Stats { get; private set; } = CombatStats.Default;
+
+        /// <summary>Conditional set effects of this character (players only; null otherwise).</summary>
+        public SetEffectController SetEffects { get; set; }
         public float Health { get; private set; }
         public bool IsDead => Health <= 0f;
         public float HealthFraction => Stats.MaxHealth <= 0f ? 0f : Mathf.Clamp01(Health / Stats.MaxHealth);

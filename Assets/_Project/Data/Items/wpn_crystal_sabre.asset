@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0f7238e7913344c6db1f44cffdfcf0d5, type: 3}
+  m_Name: wpn_crystal_sabre
+  m_EditorClassIdentifier: ProjectJ.Gameplay::ProjectJ.Gameplay.ItemData
+  Id: wpn_crystal_sabre
+  DisplayName: "\uC218\uC815\uB0A0 \uACE1\uAC80"
+  ShortName: "\uACE1\uAC80"
+  SlotType: 0
+  MainStat: 0
+  MainBase: 7
+  MainPerLevel: 1.8
+  SubStat: 1
+  SubBase: 0
+  SubPerLevel: 0
+  Tier: 3
+  TierMultiplier: 1.3
+  ClassExclusive: 1
+  RequiredClass: 1
+  IconKey: sabre
+  OptionPool: 0600000007000000030000000400000000000000i
+  SetId: 

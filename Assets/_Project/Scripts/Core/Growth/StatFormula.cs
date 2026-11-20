@@ -35,6 +35,7 @@ namespace ProjectJ.Core.Growth
                        + primary.Strength * profile.AttackPerStrength
                        + primary.Agility * profile.AttackPerAgility
                        + primary.Intelligence * profile.AttackPerIntelligence
+                       + primary.Spirit * profile.AttackPerSpirit
                        + AttackPerLevel * steps;
             s.Defense = b.Defense + primary.Vitality * DefensePerVitality;
             s.CritChance = Math.Min(MaxCritChance, b.CritChance + primary.Luck * CritPerLuck);

@@ -1,0 +1,42 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f2965c42a347541f188b89204ca070ac, type: 3}
+  m_Name: CanyonWarden
+  m_EditorClassIdentifier: ProjectJ.Gameplay::ProjectJ.Gameplay.CharacterData
+  DisplayName: "\uD611\uACE1 \uD30C\uC218\uAFBC"
+  Stats:
+    MaxHealth: 3838
+    Attack: 215.3
+    Defense: 64.8
+    CritChance: 0.05
+    CritMultiplier: 1.5
+    MoveSpeed: 2.8
+    AttackRange: 1.8
+    AttackInterval: 1.6
+    Accuracy: 0
+    Evasion: 0
+    SkillDamage: 0
+    BasicAttackDamage: 0
+    CooldownReduction: 0
+    DamageReduction: 0
+    Lifesteal: 0
+    HpRegen: 0
+    MpRegen: 0
+  Level: 27
+  ExpReward: 313
+  LootTable: {fileID: 11400000, guid: 8c7e3df1dd20f4ad48387ea1e22c1803, type: 2}
+  AggroRange: 6
+  LeashRange: 12
+  Evasion: -1
+  Sprites: {fileID: 0}
+  PlaceholderColor: {r: 0.6, g: 0.5, b: 0.85, a: 1}
+  Scale: 1.15

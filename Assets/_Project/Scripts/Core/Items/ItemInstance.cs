@@ -27,9 +27,19 @@ namespace ProjectJ.Core.Items
         public ItemStat MainStat;
         public float MainBase;
         public float MainPerLevel;
+        /// <summary>Second main stat (e.g. 투구 = 최대 HP + 방어력); ignored when <see cref="HasSub"/> is false.</summary>
+        public ItemStat SubStat;
+        public float SubBase;
+        public float SubPerLevel;
+        /// <summary>Hunting-ground tier multiplier on both main stats (1구간 1.0, 2구간 1.15, 3구간 1.3).</summary>
+        public float TierMultiplier = 1f;
+        /// <summary>Class allowed to wear it (Gameplay ClassId as int), or -1 for every class.</summary>
+        public int RequiredClass = -1;
         public ItemStat[] OptionPool = Array.Empty<ItemStat>();
         /// <summary>Raid set id (see <see cref="ItemSets"/>), or null.</summary>
         public string SetId;
+
+        public bool HasSub => SubBase > 0f || SubPerLevel > 0f;
     }
 
     /// <summary>
@@ -51,16 +61,27 @@ namespace ProjectJ.Core.Items
         public int EnhanceFailures;
         public ItemStat MainStat;
         public float MainValue;
+        /// <summary>Second main stat; absent when <see cref="SubValue"/> is 0.</summary>
+        public ItemStat SubStat;
+        public float SubValue;
+        /// <summary>Class allowed to wear it (ClassId as int), -1 = any.</summary>
+        public int RequiredClass = -1;
         public string SetId;
         public List<ItemOption> Options = new List<ItemOption>();
 
+        public bool HasSub => SubValue > 0f;
+
         public int RequiredLevel => ItemLevel;
-        public string DisplayName => Enhance > 0
-            ? $"+{Enhance} {ItemGrades.DisplayName(Grade)} {Name}"
-            : $"{ItemGrades.DisplayName(Grade)} {Name}";
+        /// <summary>"+N 이름" — the grade is shown by colour and the grade label, not in the name.</summary>
+        public string DisplayName => Enhance > 0 ? $"+{Enhance} {Name}" : Name;
 
         /// <summary>Main stat after enhancement (options are not enhanced).</summary>
         public float EffectiveMainValue => ItemGenerator.Round(MainStat, MainValue * Enhancement.MainMultiplier(Enhance));
+
+        /// <summary>Second main stat after enhancement (enhancement scales both main stats).</summary>
+        public float EffectiveSubValue => HasSub ? ItemGenerator.Round(SubStat, SubValue * Enhancement.MainMultiplier(Enhance)) : 0f;
+
+        public bool CanBeWornBy(int classId) => RequiredClass < 0 || classId < 0 || RequiredClass == classId;
 
         /// <summary>Gold received when selling.</summary>
         public int SellPrice => 4 * Math.Max(1, ItemLevel) * ((int)Grade + 1);
@@ -71,6 +92,7 @@ namespace ProjectJ.Core.Items
         public void AddTo(ref StatBonus bonus)
         {
             bonus.Add(MainStat, EffectiveMainValue);
+            if (HasSub) bonus.Add(SubStat, EffectiveSubValue);
             foreach (var o in Options) bonus.Add(o.Stat, o.Value);
         }
     }

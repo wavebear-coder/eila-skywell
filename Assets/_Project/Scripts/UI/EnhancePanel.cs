@@ -135,6 +135,12 @@ namespace ProjectJ.UI
             _stats.text = $"+{item.Enhance}  →  <color=#FFD25A>+{step.TargetLevel}</color>\n" +
                           $"{ItemStats.DisplayName(item.MainStat)} {Value(item.MainStat, item.EffectiveMainValue)}  →  " +
                           $"<color=#7CFF9A>{Value(item.MainStat, next)}</color>";
+            if (item.HasSub)
+            {
+                float nextSub = ItemGenerator.Round(item.SubStat, item.SubValue * Enhancement.MainMultiplier(item.Enhance + 1));
+                _stats.text += $"\n{ItemStats.DisplayName(item.SubStat)} {Value(item.SubStat, item.EffectiveSubValue)}  →  " +
+                               $"<color=#7CFF9A>{Value(item.SubStat, nextSub)}</color>";
+            }
 
             float chance = step.ChanceWith(item.EnhanceFailures);
             float pity = chance - step.BaseChance;

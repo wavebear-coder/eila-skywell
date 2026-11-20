@@ -38,7 +38,14 @@ namespace ProjectJ.Gameplay
         public EquipmentSet Equipment { get; private set; } = new EquipmentSet();
         public int Level => Progress.Level;
 
-        private void Awake() => _self = GetComponent<Combatant>();
+        private SetEffectController _setEffects;
+
+        private void Awake()
+        {
+            _self = GetComponent<Combatant>();
+            _setEffects = GetComponent<SetEffectController>();
+            if (_setEffects == null) _setEffects = gameObject.AddComponent<SetEffectController>();
+        }
 
         private void OnEnable() => Combatant.AnyDied += OnAnyDied;
         private void OnDisable() => Combatant.AnyDied -= OnAnyDied;
@@ -120,6 +127,7 @@ namespace ProjectJ.Gameplay
             _self.HealPower = StatFormula.HealPower(TotalPrimary);
             MaxMana = StatFormula.MaxMana(Progress.Level, TotalPrimary);
             ManaRegen = StatFormula.ManaRegen(MaxMana, TotalPrimary);
+            if (_setEffects != null) _setEffects.Apply(ItemSets.ActiveEffects(Equipment.Slots));
         }
 
         private void OnAnyDied(Combatant victim, Combatant killer)

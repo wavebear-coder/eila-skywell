@@ -15,23 +15,43 @@ MonoBehaviour:
   ItemRolls: 1
   ItemChance: 0.4
   Entries:
-  - Item: {fileID: 11400000, guid: 375cdcdb2d21f41a08fe7752e97215d5, type: 2}
+  - Item: {fileID: 11400000, guid: 1e876be2ff785420eb427830f3c2f294, type: 2}
     Weight: 1
-  - Item: {fileID: 11400000, guid: 9338f219b6d1d429fb021072f071ddd8, type: 2}
+  - Item: {fileID: 11400000, guid: f70a8fd41bfc144c48e8a2e781145781, type: 2}
     Weight: 1
-  - Item: {fileID: 11400000, guid: ab415506f8b014611836b3f2e143df92, type: 2}
+  - Item: {fileID: 11400000, guid: 24370757293e74e76b28b0b939bbefd9, type: 2}
     Weight: 1
-  - Item: {fileID: 11400000, guid: ad8a1a4f96fdb4a7b871f7c3e9019b59, type: 2}
+  - Item: {fileID: 11400000, guid: 62777dc6f552545419b037cea92dcf6f, type: 2}
     Weight: 1
-  - Item: {fileID: 11400000, guid: 1d155bea6298e47f2acb84da3ecb9ee0, type: 2}
+  - Item: {fileID: 11400000, guid: 2c0873c06ebbe4a77a5f36340a9288eb, type: 2}
     Weight: 1
-  - Item: {fileID: 11400000, guid: 8214e187963f04943a0f3282117b722a, type: 2}
+  - Item: {fileID: 11400000, guid: 69ef2bb78994b442e9b92fc45fb87e0f, type: 2}
     Weight: 1
-  - Item: {fileID: 11400000, guid: bddc999ad47b44152b4f1ba677c3a9b0, type: 2}
+  - Item: {fileID: 11400000, guid: ae643436532a84c8bbb09b790cb4cb47, type: 2}
     Weight: 1
-  - Item: {fileID: 11400000, guid: 2c6d67ecbc6ea4b3689b29df64fe6877, type: 2}
+  - Item: {fileID: 11400000, guid: 5e5abb6a58b2d4c00b8870e582f92cf9, type: 2}
     Weight: 1
-  - Item: {fileID: 11400000, guid: a5c9183e468ab480eb6822527432c4e2, type: 2}
+  - Item: {fileID: 11400000, guid: f8b04ded479d148a5aa3fb54f5fe948a, type: 2}
+    Weight: 1
+  - Item: {fileID: 11400000, guid: 40e01302bb4864d04a5396b637233554, type: 2}
+    Weight: 1
+  - Item: {fileID: 11400000, guid: 7c67aa11a84ff4c66ae92d6d3b689636, type: 2}
+    Weight: 1
+  - Item: {fileID: 11400000, guid: 4847a8ebb35f84a40a8c303137ca3be4, type: 2}
+    Weight: 1
+  - Item: {fileID: 11400000, guid: a8879de535082433fbc777dcf818db38, type: 2}
+    Weight: 1
+  - Item: {fileID: 11400000, guid: f65c2aa1529064ae69dd9fdba9fbbbd5, type: 2}
+    Weight: 1
+  - Item: {fileID: 11400000, guid: 9ce1a655d73204bdb897d81f8c0e7b41, type: 2}
+    Weight: 1
+  - Item: {fileID: 11400000, guid: b0b8bb12c8ca148f08c423bba7d50e5d, type: 2}
+    Weight: 1
+  - Item: {fileID: 11400000, guid: 99a45937169ca4eb79c42b87de085cbb, type: 2}
+    Weight: 1
+  - Item: {fileID: 11400000, guid: 7d492ef7b9531441789b406531f377a5, type: 2}
+    Weight: 1
+  - Item: {fileID: 11400000, guid: 38956ccc1122945fcb948dbe79de3510, type: 2}
     Weight: 1
   GradeWeights:
   - 45
@@ -39,6 +59,7 @@ MonoBehaviour:
   - 17
   - 5
   - 1
+  - 0
   GoldMin: 12
   GoldMax: 25
   ShardChance: 0.6

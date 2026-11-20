@@ -14,19 +14,29 @@ MonoBehaviour:
   m_EditorClassIdentifier: ProjectJ.Gameplay::ProjectJ.Gameplay.CharacterData
   DisplayName: "\uBD84\uC5F4\uCCB4"
   Stats:
-    MaxHealth: 600
-    Attack: 14
-    Defense: 8
+    MaxHealth: 1700
+    Attack: 34
+    Defense: 12
     CritChance: 0.05
     CritMultiplier: 1.5
     MoveSpeed: 3.5
     AttackRange: 1.4
     AttackInterval: 1.2
-  Level: 8
-  ExpReward: 20
+    Accuracy: 0
+    Evasion: 0
+    SkillDamage: 0
+    BasicAttackDamage: 0
+    CooldownReduction: 0
+    DamageReduction: 0
+    Lifesteal: 0
+    HpRegen: 0
+    MpRegen: 0
+  Level: 30
+  ExpReward: 60
   LootTable: {fileID: 0}
   AggroRange: 30
   LeashRange: 60
+  Evasion: -1
   Sprites: {fileID: 0}
   PlaceholderColor: {r: 0.7, g: 0.45, b: 0.9, a: 1}
   Scale: 0.9

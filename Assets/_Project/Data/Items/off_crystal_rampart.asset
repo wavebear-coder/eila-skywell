@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0f7238e7913344c6db1f44cffdfcf0d5, type: 3}
+  m_Name: off_crystal_rampart
+  m_EditorClassIdentifier: ProjectJ.Gameplay::ProjectJ.Gameplay.ItemData
+  Id: off_crystal_rampart
+  DisplayName: "\uACB0\uC815 \uC131\uBCBD\uBC29\uD328"
+  ShortName: "\uBC29\uD328"
+  SlotType: 1
+  MainStat: 1
+  MainBase: 8
+  MainPerLevel: 1.6
+  SubStat: 1
+  SubBase: 0
+  SubPerLevel: 0
+  Tier: 3
+  TierMultiplier: 1.3
+  ClassExclusive: 1
+  RequiredClass: 0
+  IconKey: tower_shield
+  OptionPool: 09000000020000000100000006000000i
+  SetId: 

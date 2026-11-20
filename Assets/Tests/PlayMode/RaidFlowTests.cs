@@ -41,7 +41,7 @@ namespace ProjectJ.Tests.PlayMode
         private RaidController Raid => _boot.Raid;
         private static PlayerController Player => PrototypeBootstrap.Player;
 
-        /// <summary>Boots at Lv.5 (all skills) with an in-memory lockout and a short countdown.</summary>
+        /// <summary>Boots at Lv.30 (the raid's entry level) with an in-memory lockout and a short countdown.</summary>
         private IEnumerator Boot(ClassId cls = ClassId.BladeDancer, int clearsUsed = 0)
         {
             _boot = new GameObject("Boot").AddComponent<PrototypeBootstrap>();
@@ -51,7 +51,13 @@ namespace ProjectJ.Tests.PlayMode
             _store = new MemoryLockoutStore { WeekKey = WeeklyLockout.WeekKeyFor(DateTime.Now), Clears = clearsUsed };
             Raid.Setup(_boot, _store, () => DateTime.Now);
             Raid.CountdownSeconds = 0.1f;
-            Player.GetComponent<PlayerProgression>().GainExp(800);
+            ReachLevel(Raid.RequiredLevel);
+        }
+
+        private static void ReachLevel(int level)
+        {
+            var p = Player.GetComponent<PlayerProgression>();
+            while (p.Level < level) p.GainExp(ProjectJ.Core.Growth.LevelCurve.ExpToNext(p.Level));
         }
 
         private IEnumerator BeginFight()
@@ -79,7 +85,7 @@ namespace ProjectJ.Tests.PlayMode
             foreach (var c in Raid.Companions)
             {
                 var p = c.GetComponent<PlayerProgression>();
-                Assert.AreEqual(5, p.Level, "companions match the player's level");
+                Assert.AreEqual(30, p.Level, "companions match the player's level");
                 Assert.IsTrue(classes.Add(p.Class.Id));
             }
             Assert.IsFalse(classes.Contains(ClassId.Tracker));
@@ -141,9 +147,23 @@ namespace ProjectJ.Tests.PlayMode
             Assert.AreEqual(WeeklyLockout.DefaultClearsPerWeek - 1, Raid.Lockout.Remaining);
             var item = Raid.LastRewards.Item;
             Assert.IsNotNull(item);
-            Assert.AreEqual(ItemSets.RiftLord, item.SetId);
-            Assert.GreaterOrEqual((int)item.Grade, (int)ItemGrade.Shining);
+            Assert.IsTrue(item.SetId == ItemSets.RiftEye || System.Array.IndexOf(ItemSets.ClassSets, item.SetId) >= 0, item.SetId);
+            Assert.AreNotEqual(ItemSets.RiftLord, item.SetId, "legacy set no longer drops");
+            if (item.SetId != ItemSets.RiftEye)
+                Assert.AreEqual(ItemSets.ClassSets[(int)Player.GetComponent<PlayerProgression>().Class.Id], item.SetId, "own class set");
+            Assert.GreaterOrEqual((int)item.Grade, (int)ItemGrade.Rare);
             Assert.AreSame(item, bag.Find(item.Uid));
+
+            // Raid-only potions: grade 2 ×RewardGrade2Potions (+ maybe one grade 1), all in the bag.
+            int grade2 = 0;
+            foreach (var p in Raid.LastRewards.Potions)
+            {
+                var def = ConsumableCatalog.Find(p.Id);
+                Assert.IsTrue(def.IsBuff && def.Grade <= 2, p.Id);
+                if (def.Grade == 2) grade2 += p.Count;
+                Assert.AreEqual(p.Count, bag.CountOf(p.Id));
+            }
+            Assert.AreEqual(Raid.RewardGrade2Potions, grade2);
 
             Raid.Leave();
             yield return null;
@@ -170,6 +190,24 @@ namespace ProjectJ.Tests.PlayMode
             Raid.Leave();
             yield return null;
             Assert.IsFalse(Player.Self.IsDead, "revived on leaving");
+        }
+
+        [UnityTest]
+        public IEnumerator BelowLv30_CannotStart()
+        {
+            _boot = new GameObject("Boot").AddComponent<PrototypeBootstrap>();
+            _boot.MonsterCount = 0;
+            yield return null;
+            _store = new MemoryLockoutStore { WeekKey = WeeklyLockout.WeekKeyFor(DateTime.Now), Clears = 0 };
+            Raid.Setup(_boot, _store, () => DateTime.Now);
+            Assert.AreEqual(30, Raid.RequiredLevel);
+            ReachLevel(29);
+            Assert.IsFalse(Raid.CanStart(out var reason));
+            StringAssert.Contains("Lv.30", reason);
+            Assert.IsFalse(Raid.Begin());
+            Assert.AreEqual(RaidState.Idle, Raid.State);
+            ReachLevel(30);
+            Assert.IsTrue(Raid.CanStart(out _));
         }
 
         [UnityTest]

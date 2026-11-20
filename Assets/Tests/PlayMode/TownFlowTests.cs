@@ -92,10 +92,23 @@ namespace ProjectJ.Tests.PlayMode
             Assert.AreEqual(100 - 3 * price, _boot.Bag.Gold);
             Assert.AreEqual(3, _boot.Bag.CountOf(ConsumableCatalog.HpPotion));
 
-            string best = ConsumableCatalog.BuffId(ConsumableKind.Strength, 1);
-            Assert.IsFalse(TownServices.BuyConsumable(_boot, best, 1, out var msg), "1등급 is expensive");
+            string grade3 = ConsumableCatalog.BuffId(ConsumableKind.Strength, 3);
+            Assert.IsFalse(TownServices.BuyConsumable(_boot, grade3, 1, out var msg), "3등급 costs more than what is left");
             StringAssert.Contains("골드", msg);
-            Assert.AreEqual(0, _boot.Bag.CountOf(best));
+            Assert.AreEqual(0, _boot.Bag.CountOf(grade3));
+
+            // Grades 2 and 1 are never sold, even with plenty of gold.
+            _boot.Bag.AddCurrency(100000, 0);
+            foreach (int grade in new[] { 2, 1 })
+            {
+                string id = ConsumableCatalog.BuffId(ConsumableKind.Strength, grade);
+                int gold = _boot.Bag.Gold;
+                Assert.IsFalse(TownServices.BuyConsumable(_boot, id, 1, out msg));
+                StringAssert.Contains("판매하지 않는", msg);
+                Assert.AreEqual(gold, _boot.Bag.Gold);
+                Assert.AreEqual(0, _boot.Bag.CountOf(id));
+            }
+            Assert.IsTrue(TownServices.BuyConsumable(_boot, grade3, 1, out _));
         }
 
         [UnityTest]
@@ -114,6 +127,23 @@ namespace ProjectJ.Tests.PlayMode
             yield return new WaitForSeconds(ConsumableService.PotionCooldown + 0.1f);
             Assert.AreEqual(UseResult.Used, ConsumableService.Use(ConsumableCatalog.HpPotion, Player, _boot.Bag));
             Assert.AreEqual(UseResult.NoneLeft, ConsumableService.Use(ConsumableCatalog.HpPotion, Player, _boot.Bag));
+        }
+
+        [UnityTest]
+        public IEnumerator HpRegenOption_HealsInOneBurstEveryFiveSeconds()
+        {
+            yield return Boot();
+            Player.Teleport(Vector3.zero); // out of town (no free regen)
+            var stats = Player.Self.Stats;
+            stats.HpRegen = 0.1f; // 10% of max HP every 5 s
+            Player.Self.SetStats(stats);
+            Player.Self.ReceiveDamage(new DamageResult(Mathf.RoundToInt(stats.MaxHealth * 0.5f), false), null);
+            float hurt = Player.Self.Health;
+
+            yield return new WaitForSeconds(ItemStats.RegenPeriodSeconds * 0.6f);
+            Assert.AreEqual(hurt, Player.Self.Health, 1e-3, "nothing trickles in between ticks");
+            yield return new WaitForSeconds(ItemStats.RegenPeriodSeconds * 0.5f);
+            Assert.AreEqual(hurt + stats.MaxHealth * 0.1f, Player.Self.Health, 1f, "one burst after 5 s");
         }
 
         [UnityTest]
@@ -229,7 +259,7 @@ namespace ProjectJ.Tests.PlayMode
         public IEnumerator Storage_KeepsItemsAcrossRestarts()
         {
             yield return Boot(save: true);
-            var item = ItemGenerator.Generate(ItemCatalog.FindTemplate("rng_ember_ring"), ItemGrade.Shining, 2, new SystemRandomSource(5));
+            var item = ItemGenerator.Generate(ItemCatalog.FindTemplate("rng_ember_ring"), ItemGrade.Rare, 2, new SystemRandomSource(5));
             _boot.Bag.TryAdd(item);
             Assert.IsTrue(TownServices.Deposit(_boot, item.Uid, out _));
             Assert.IsNull(_boot.Bag.Find(item.Uid));

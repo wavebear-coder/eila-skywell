@@ -1,5 +1,7 @@
+using System.Linq;
 using System.Collections.Generic;
 using NUnit.Framework;
+using ProjectJ.Core.Combat;
 using ProjectJ.Core.Growth;
 using ProjectJ.Gameplay;
 using UnityEngine;
@@ -22,15 +24,33 @@ namespace ProjectJ.Tests.EditMode
         }
 
         [TestCaseSource(nameof(AllClasses))]
-        public void EachClass_HasThreeSkills_UnlockingAt1_3_5_WithUniqueIds(ClassId id)
+        public void EachClass_HasSixSkills_UnlockingAt1_3_5_8_12_50_WithUniqueIds(ClassId id)
         {
             var c = DefaultContent.CreateClass(id);
-            Assert.AreEqual(3, c.Skills.Length);
-            CollectionAssert.AreEqual(new[] { 1, 3, 5 }, System.Array.ConvertAll(c.Skills, s => s.UnlockLevel));
+            Assert.AreEqual(6, c.Skills.Length);
+            CollectionAssert.AreEqual(new[] { 1, 3, 5, 8, 12, 50 }, System.Array.ConvertAll(c.Skills, s => s.UnlockLevel));
             var all = new HashSet<string>();
             foreach (var other in DefaultContent.AllClasses)
                 foreach (var s in DefaultContent.CreateClass(other).Skills)
                     Assert.IsTrue(all.Add(s.Id), $"duplicate skill id {s.Id}");
+        }
+
+        /// <summary>상태이상(기절·둔화·속박)은 Lv.50 스킬에만 — 추적자 약점 표식만 예외. 클래스마다 Lv.50 상태이상 스킬 1개.</summary>
+        [TestCaseSource(nameof(AllClasses))]
+        public void CrowdControl_OnlyOnLv50Skills_ExceptWeakMark(ClassId id)
+        {
+            int lv50Control = 0;
+            foreach (var s in DefaultContent.CreateClass(id).Skills)
+            {
+                bool control = s.Status == StatusKind.Stun || s.Status == StatusKind.Slow || s.Status == StatusKind.Root;
+                if (s.UnlockLevel < 50)
+                {
+                    Assert.IsFalse(control, $"{s.DisplayName} (Lv.{s.UnlockLevel}) has {s.Status}");
+                    Assert.IsTrue(s.Status == StatusKind.None || s.Status == StatusKind.Mark || s.Status == StatusKind.AttackUp, s.DisplayName);
+                }
+                else if (control) lv50Control++;
+            }
+            Assert.AreEqual(1, lv50Control);
         }
 
         [TestCaseSource(nameof(AllClasses))]
@@ -45,11 +65,24 @@ namespace ProjectJ.Tests.EditMode
             Assert.Greater(lv30.Attack, lv1.Attack * 1.5f);
         }
 
+        [Test]
+        public void Wellkeeper_HasOneAllyHeal_OnePartyHeal_RestAttacks_WellEmpowered()
+        {
+            var skills = DefaultContent.CreateClass(ClassId.Wellkeeper).Skills;
+            Assert.AreEqual(1, skills.Count(s => s.Shape == SkillShape.HealingWell), "아군 회복 1개");
+            Assert.AreEqual(1, skills.Count(s => s.Shape == SkillShape.Blessing), "파티 전체 회복 1개");
+            var attacks = skills.Where(s => s.Shape != SkillShape.HealingWell && s.Shape != SkillShape.Blessing).ToArray();
+            Assert.AreEqual(4, attacks.Length, "Lv.50 심판의 사슬 included");
+            Assert.IsTrue(attacks.All(s => s.DamageMultiplier > 0f));
+            Assert.AreEqual(3, attacks.Count(s => s.WellEmpowered), "물살 창 · 심연의 소용돌이 · 심판의 사슬 use the wells");
+            Assert.Greater(DefaultContent.CreateClass(ClassId.Wellkeeper).AttackPerSpirit, 0f, "정신 → 공격력");
+        }
+
         [TestCase(ClassId.Bulwark, 420f, 20f)]
         [TestCase(ClassId.BladeDancer, 320f, 28f)]
         [TestCase(ClassId.Astromancer, 240f, 30f)]
         [TestCase(ClassId.Tracker, 270f, 26f)]
-        [TestCase(ClassId.Wellkeeper, 280f, 18f)]
+        [TestCase(ClassId.Wellkeeper, 280f, 25f)] // 정신 → 공격력 (×0.6)
         public void Level1_MatchesDesignTargets(ClassId id, float hp, float attack)
         {
             var profile = DefaultContent.CreateClass(id).ToProfile();

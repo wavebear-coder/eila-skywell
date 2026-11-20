@@ -18,8 +18,8 @@ namespace ProjectJ.Gameplay
         [Min(0)] public int ItemRolls = 1;
         [Range(0f, 1f)] public float ItemChance = 0.2f;
         public Entry[] Entries;
-        [Tooltip("Weight per grade: 바랜, 단단한, 빛나는, 별빛, 샘의")]
-        public float[] GradeWeights = { 70f, 22f, 7f, 1f, 0f };
+        [Tooltip("Weight per grade: 노말, 매직, 고급, 영웅, 전설, 신화")]
+        public float[] GradeWeights = { 70f, 22f, 7f, 1f, 0f, 0f };
         [Min(0)] public int GoldMin = 1;
         [Min(0)] public int GoldMax = 5;
         [Range(0f, 1f)] public float ShardChance = 0.3f;
