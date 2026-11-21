@@ -50,7 +50,7 @@ namespace ProjectJ.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator Hold_ShowsDescriptionAfter0_7Seconds_AndHidesOnRelease()
+        public IEnumerator Hold_ShowsDescriptionAfter0_7Seconds_StaysAfterRelease_ClosesOnNextTap()
         {
             Assert.AreEqual(0.7f, LongPressTooltip.HoldSeconds, 1e-6);
             var (hold, _, _) = MakeCell("설명 테스트");
@@ -61,7 +61,11 @@ namespace ProjectJ.Tests.PlayMode
             Assert.IsTrue(TooltipView.IsShowing);
             Assert.AreEqual("설명 테스트", TooltipView.Text);
             hold.OnPointerUp(Pointer());
-            Assert.IsFalse(TooltipView.IsShowing);
+            yield return null;
+            Assert.IsTrue(TooltipView.IsShowing, "lifting the finger keeps the description");
+            Assert.IsNotNull(TooltipView.Blocker);
+            ExecuteEvents.Execute(TooltipView.Blocker, Pointer(), ExecuteEvents.pointerDownHandler);
+            Assert.IsFalse(TooltipView.IsShowing, "the next tap anywhere closes it");
         }
 
         [UnityTest]

@@ -34,18 +34,21 @@ namespace ProjectJ.Gameplay
         public string Role = "";
         public ClassMechanic Mechanic;
 
-        [Tooltip("Presentation + base (naked) combat stats. Primary stats are added on top.")]
+        [Tooltip("Presentation + Lv.1 combat stats without equipment.")]
         public CharacterData Body;
 
-        [Header("Growth")]
-        public PrimaryStats BasePrimary;
-        public PrimaryStats GrowthPerLevel;
-        public float AttackPerStrength;
-        public float AttackPerAgility;
-        public float AttackPerIntelligence;
-        [Tooltip("Attack per 정신 (샘지기).")]
-        public float AttackPerSpirit;
-        public float HealthPerLevel = 15f;
+        [Header("Growth per level (GDD §5: automatic, no stat points)")]
+        public float AttackPerLevel = 5f;
+        public float DefensePerLevel = 0.3f;
+        public float HealthPerLevel = 20f;
+        public float BaseMana = 70f;
+        public float ManaPerLevel = 7f;
+        [Tooltip("명중 / 회피 rating per level (10 = 1%).")]
+        public float AccuracyPerLevel = 2f;
+        public float EvasionPerLevel = 2f;
+        [Tooltip("회복량 multiplier at Lv.1 and per level.")]
+        public float BaseHealPower = 1f;
+        public float HealPowerPerLevel = 0.005f;
 
         [Header("Basic attack")]
         [Tooltip("Ranged basic attacks draw a tracer instead of a melee punch.")]
@@ -57,13 +60,15 @@ namespace ProjectJ.Gameplay
         public ClassGrowthProfile ToProfile() => new ClassGrowthProfile
         {
             BaseCombat = Body != null ? Body.Stats : CombatStats.Default,
-            BasePrimary = BasePrimary,
-            GrowthPerLevel = GrowthPerLevel,
-            AttackPerStrength = AttackPerStrength,
-            AttackPerAgility = AttackPerAgility,
-            AttackPerIntelligence = AttackPerIntelligence,
-            AttackPerSpirit = AttackPerSpirit,
+            AttackPerLevel = AttackPerLevel,
+            DefensePerLevel = DefensePerLevel,
             HealthPerLevel = HealthPerLevel,
+            BaseMana = BaseMana,
+            ManaPerLevel = ManaPerLevel,
+            AccuracyPerLevel = AccuracyPerLevel,
+            EvasionPerLevel = EvasionPerLevel,
+            BaseHealPower = BaseHealPower,
+            HealPowerPerLevel = HealPowerPerLevel,
         };
 
         public Color Color => Body != null ? Body.PlaceholderColor : Color.white;

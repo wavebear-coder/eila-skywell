@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using ProjectJ.Core.Combat;
 using ProjectJ.Core.Spatial;
+using ProjectJ.Core.Growth;
 using ProjectJ.Core.Items;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -28,7 +29,7 @@ namespace ProjectJ.Gameplay
     [RequireComponent(typeof(Combatant))]
     public sealed class SkillCaster : MonoBehaviour
     {
-        private float _mpRegenTimer;
+        private float _mpRegenTimer, _naturalRegenTimer;
 
         /// <summary>WellEmpowered skills: damage ×1.3 (and ground circles radius ×1.5) when cast in/on an own well.</summary>
         public const float WellDamageBonus = 1.3f, WellRadiusBonus = 1.5f;
@@ -57,11 +58,20 @@ namespace ProjectJ.Gameplay
 
         /// <summary>Skills cost MP (player). Companions cast for free.</summary>
         public bool UsesMana;
+        [Tooltip("Shared delay between skills (seconds), shortened by 스킬 시전 속도. 0 = none (tests).")]
+        [Min(0f)] public float GlobalCooldown;
+        private float _globalReadyAt;
         public float Mana { get; private set; }
         public float MaxMana => _progression != null ? _progression.MaxMana : 50f;
         private bool _manaInit;
 
-        public int ManaCost(int slot) => Valid(slot) && UsesMana ? _skills[slot].EffectiveManaCost : 0;
+        /// <summary>MP cost after MP 소모 감소.</summary>
+        public int ManaCost(int slot) => Valid(slot) && UsesMana
+            ? Mathf.CeilToInt(_skills[slot].EffectiveManaCost * (1f - Mathf.Min(ItemStats.MaxManaCostReduction, _self != null ? _self.Stats.ManaCostReduction : 0f)))
+            : 0;
+
+        /// <summary>Delay after a skill before the next one (GlobalCooldown ÷ (1 + 스킬 시전 속도)).</summary>
+        public float EffectiveGlobalCooldown => GlobalCooldown / (1f + Mathf.Max(0f, _self != null ? _self.Stats.CastSpeed : 0f));
 
         public void RestoreMana(float amount)
         {
@@ -162,7 +172,13 @@ namespace ProjectJ.Gameplay
                 }
                 if (!_self.IsDead && _progression != null)
                 {
-                    Mana = Mathf.Min(MaxMana, Mana + _progression.ManaRegen * Time.deltaTime);
+                    // 자연 재생: a fixed amount in one pulse every 30 s.
+                    _naturalRegenTimer += Time.deltaTime;
+                    if (_naturalRegenTimer >= StatFormula.ManaRegenInterval)
+                    {
+                        _naturalRegenTimer -= StatFormula.ManaRegenInterval;
+                        Mana = Mathf.Min(MaxMana, Mana + _progression.ManaRegen);
+                    }
                     // MP 재생 (equipment special option): every 5 s, restore that % of max MP at once.
                     if (_self.Stats.MpRegen > 0f)
                     {
@@ -201,7 +217,7 @@ namespace ProjectJ.Gameplay
             if (!IsUnlocked(slot)) return CastResult.Locked;
             var skill = _skills[slot];
             float now = Time.time;
-            if (!_cooldowns[slot].IsReady(now)) return CastResult.OnCooldown;
+            if (!_cooldowns[slot].IsReady(now) || now < _globalReadyAt) return CastResult.OnCooldown;
             int cost = ManaCost(slot);
             if (cost > 0 && Mana < cost) return CastResult.NoMana;
 
@@ -219,6 +235,7 @@ namespace ProjectJ.Gameplay
                 if (cost > 0) Mana = Mathf.Max(0f, Mana - cost);
                 _cooldowns[slot].Duration = skill.Cooldown * (1f - Mathf.Min(ItemStats.MaxCooldownReduction, _self.Stats.CooldownReduction));
                 _cooldowns[slot].TryTrigger(now);
+                _globalReadyAt = now + EffectiveGlobalCooldown;
             }
             return result;
         }
@@ -412,6 +429,62 @@ namespace ProjectJ.Gameplay
         public SkillData SkillAt(int slot) => Valid(slot) ? _skills[slot] : null;
 
         public bool IsReady(int slot) => Valid(slot) && IsUnlocked(slot) && _cooldowns[slot].IsReady(Time.time);
+
+        /// <summary>
+        /// Ready, past the global cooldown, able to act and enough MP: <see cref="TryCast"/> would not fail on timing or cost
+        /// (so automatic casters never flash buttons or raise "MP 부족").
+        /// </summary>
+        public bool CanCastNow(int slot) =>
+            IsReady(slot) && Time.time >= _globalReadyAt && _self.CanAct && (_host == null || !_host.IsLocked) &&
+            (!UsesMana || Mana >= ManaCost(slot));
+
+        /// <summary>
+        /// Shared auto-cast judgement (동료 AI and the player's 자동 AUTO): is the skill in <paramref name="slot"/> worth casting
+        /// at <paramref name="target"/> now? Heal shapes (샘·축복) return false — callers decide those themselves.
+        /// </summary>
+        public bool IsUsefulAgainst(int slot, Combatant target)
+        {
+            var skill = SkillAt(slot);
+            if (skill == null) return false;
+            float d = target != null ? CombatantRegistry.FlatDistance(transform.position, target.transform.position) : float.MaxValue;
+            switch (skill.Shape)
+            {
+                case SkillShape.HealingWell:
+                case SkillShape.Blessing:
+                    return false;
+                case SkillShape.ShieldSelf:
+                    return _self.HealthFraction < 0.8f || Guard.Value >= 0.8f;
+                case SkillShape.GuardRelease:
+                    return Guard.Value >= 0.5f && d <= skill.Radius;
+                case SkillShape.Constellation:
+                    return Stars.Count >= 3 || (Stars.Count >= 2 && !AnyStarSkillReady());
+                case SkillShape.SingleTarget:
+                    if (skill.Combo == ComboRole.Finisher && ComboStage < 2) return false;
+                    if (skill.Status == StatusKind.Mark && target != null &&
+                        ReferenceEquals(target.Status.Source(StatusKind.Mark, Time.time), _self)) return false;
+                    return d <= skill.Range;
+                case SkillShape.Circle:
+                    return d <= skill.Radius;
+                case SkillShape.Dash:
+                    return d <= skill.Range && d > 1f;
+                case SkillShape.GroundCircle:
+                case SkillShape.Trap:
+                case SkillShape.Line:
+                    return d <= skill.Range;
+                default:
+                    return false;
+            }
+        }
+
+        private bool AnyStarSkillReady()
+        {
+            for (int slot = 0; slot < _skills.Length; slot++)
+            {
+                var s = SkillAt(slot);
+                if (s != null && s.PlacesStar && IsReady(slot)) return true;
+            }
+            return false;
+        }
 
         /// <summary>The aimed enemy's position if within range, otherwise <paramref name="fallbackDistance"/> ahead.</summary>
         private Vector3 AimPoint(float range, float fallbackDistance)

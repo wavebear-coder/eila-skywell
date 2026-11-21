@@ -150,6 +150,7 @@ namespace ProjectJ.Gameplay
 
             Boss = CharacterFactory.Create(BossData, Team.Monster, ArenaCenter + new Vector3(0f, 0f, 4f), BossData.DisplayName);
             Boss.GetComponent<WorldHealthBar>().AlwaysVisible = true;
+            Boss.IsBoss = true;
             Boss.Facing = Vector3.back;
             BossAI = Boss.gameObject.AddComponent<RaidBossController>();
             BossAI.AddData = AddData;

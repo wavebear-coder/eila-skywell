@@ -90,6 +90,98 @@ namespace ProjectJ.Tests.PlayMode
             Assert.AreEqual(plain * 0.7f, reduced, plain * 0.05f);
         }
 
+        /// <summary>GDD §5.2 세부 능력치 in real hits (fixed random 0.99: no crit, no miss, variance max).</summary>
+        [UnityTest]
+        public IEnumerator DetailStats_PowerIgnorePenetrationBossStatusAndHealing()
+        {
+            yield return null;
+            var armored = Base;
+            armored.Defense = 100f;
+            var plain = Make("Plain", Team.Player, new Vector3(90f, 0f, 90f), Base);
+            var target = Make("Target", Team.Monster, new Vector3(91f, 0f, 90f), armored);
+            int reference = CombatService.Hit(plain, target, 1f).Amount; // 100 × 100/200 = 50 (×1.05)
+
+            // 스킬공격력 adds only to skills; 일반공격력 only to basic attacks.
+            var power = Base;
+            power.SkillAttackPower = 100f;
+            var caster = Make("Caster", Team.Player, new Vector3(90f, 0f, 92f), power);
+            Assert.AreEqual(reference * 2f, CombatService.Hit(caster, target, 1f).Amount, reference * 0.03f);
+            Assert.AreEqual(reference, CombatService.Hit(caster, target, 1f, HitKind.Basic).Amount, 1f);
+
+            // 스킬 방어력 무시 50% + 관통 25: defense 100 → 50 → 25.
+            var ignore = Base;
+            ignore.SkillArmorIgnore = 0.5f;
+            ignore.Penetration = 25f;
+            var piercer = Make("Piercer", Team.Player, new Vector3(90f, 0f, 94f), ignore);
+            float expected = 100f * (100f / 125f) * 1.05f;
+            Assert.AreEqual(expected, CombatService.Hit(piercer, target, 1f).Amount, 1.5f);
+
+            // 보스 피해 only on bosses; 상태이상 대상 피해 only on stunned / rooted / slowed targets.
+            var hunter = Base;
+            hunter.BossDamage = 0.5f;
+            hunter.StatusTargetDamage = 0.2f;
+            var h = Make("Hunter", Team.Player, new Vector3(92f, 0f, 90f), hunter);
+            Assert.AreEqual(reference, CombatService.Hit(h, target, 1f).Amount, 1f);
+            target.IsBoss = true;
+            Assert.AreEqual(reference * 1.5f, CombatService.Hit(h, target, 1f).Amount, reference * 0.03f);
+            target.Status.Apply(StatusKind.Slow, Time.time, 5f, 0.3f);
+            Assert.AreEqual(reference * 1.7f, CombatService.Hit(h, target, 1f).Amount, reference * 0.03f);
+
+            // 치명타 저항 cancels crit chance (random 0.5 would crit at 60%).
+            CombatService.Random = new FixedRandom(0.5f);
+            var critter = Base;
+            critter.CritChance = 0.6f;
+            var c = Make("Critter", Team.Player, new Vector3(94f, 0f, 90f), critter);
+            var victim = Make("Victim", Team.Monster, new Vector3(95f, 0f, 90f), Base);
+            Assert.IsTrue(CombatService.Hit(c, victim, 1f).IsCritical);
+            var resistant = Base;
+            resistant.CritResist = 0.2f;
+            resistant.SkillCritResist = 0.1f;
+            victim.SetStats(resistant);
+            Assert.IsFalse(CombatService.Hit(c, victim, 1f).IsCritical, "60% − 30% resist < roll 0.5");
+
+            // 상태이상 저항 resists 기절 (roll 0.5 < 80% resist − 20% 적중); 상태이상 적중률 offsets it.
+            var stun = ScriptableObject.CreateInstance<SkillData>();
+            stun.Status = StatusKind.Stun;
+            stun.StatusDuration = 2f;
+            var tough = Base;
+            tough.StatusResist = 0.8f;
+            victim.SetStats(tough);
+            var stunner = Base;
+            stunner.StatusHit = 0.2f;
+            c.SetStats(stunner);
+            CombatService.ApplyStatus(stun, victim, c);
+            Assert.IsFalse(victim.Status.Has(StatusKind.Stun, Time.time), "resisted");
+            stunner.StatusHit = 0.8f;
+            c.SetStats(stunner);
+            CombatService.ApplyStatus(stun, victim, c);
+            Assert.IsTrue(victim.Status.Has(StatusKind.Stun, Time.time), "적중률 cancels 저항");
+            Object.DestroyImmediate(stun);
+
+            // 받는 회복량 +50%.
+            var healed = Base;
+            healed.HealingReceived = 0.5f;
+            var patient = Make("Patient", Team.Player, new Vector3(96f, 0f, 90f), healed);
+            patient.ReceiveDamage(new DamageResult(10000, false), null);
+            Assert.AreEqual(150, patient.Heal(100f, null));
+        }
+
+        [UnityTest]
+        public IEnumerator Maximize_ForcesTheTopRoll_PlusTwentyPercent()
+        {
+            yield return null;
+            CombatService.Random = new FixedRandom(0.0f); // would roll minimum variance; never misses
+            var a = Make("A", Team.Player, new Vector3(100f, 0f, 100f), Base);
+            var max = Base;
+            max.Maximize = 1f;
+            var b = Make("B", Team.Player, new Vector3(100f, 0f, 102f), max);
+            var t = Make("T", Team.Monster, new Vector3(101f, 0f, 100f), Base);
+            int low = CombatService.Hit(a, t, 1f).Amount;
+            int top = CombatService.Hit(b, t, 1f).Amount;
+            Assert.AreEqual(100f * DamageCalculator.VarianceMin, low, 1f);
+            Assert.AreEqual(100f * DamageCalculator.VarianceMax * DamageCalculator.MaximizeBonus, top, 1f);
+        }
+
         [UnityTest]
         public IEnumerator SixPieceEffects_LowHealthGuard_MarkHunter_AndJudgementBurst()
         {

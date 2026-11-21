@@ -65,7 +65,7 @@ namespace ProjectJ.UI
             sb.Append($"입장 레벨 Lv.{raid.RequiredLevel}+  ·  파티: 나 + AI 동료 4명 (나머지 직업, 같은 레벨)\n");
             sb.Append($"<color=#AAAAAA>쓰러지면 레이드가 끝날 때까지 부활하지 않습니다 · 제한 시간 {Mathf.RoundToInt(raid.TimeLimit / 60f)}분</color>\n\n");
             sb.Append("<b>패턴</b>\n");
-            sb.Append("1페이즈 — 위협 수치가 가장 높은 대상을 공격 (방벽수 위협 ×3) · <color=#FF7766>붉은 원</color> 균열 강타\n");
+            sb.Append("1페이즈 — 위협 수치가 가장 높은 대상을 공격 (방벽수 위협 ×4) · <color=#FF7766>붉은 원</color> 균열 강타\n");
             sb.Append("2페이즈 (HP 70%) — <color=#C78CFF>보라 장판</color>이 파티원 발밑에 · 분열체 소환\n");
             sb.Append("3페이즈 (HP 35%) — 피할 수 없는 파멸 파동 · 60초 후 광폭화 (피해 ×1.5)\n\n");
 

@@ -16,9 +16,9 @@ MonoBehaviour:
   DisplayName: "\uC774\uC2AC \uC131\uC218\uBCD1"
   ShortName: "\uC218\uBCD1"
   SlotType: 1
-  MainStat: 10
+  MainStat: 64
   MainBase: 4
-  MainPerLevel: 1
+  MainPerLevel: 0.15
   SubStat: 1
   SubBase: 0
   SubPerLevel: 0
@@ -27,5 +27,5 @@ MonoBehaviour:
   ClassExclusive: 1
   RequiredClass: 4
   IconKey: flask
-  OptionPool: 0a000000090000000200000008000000i
+  OptionPool: 400000003d000000020000003e0000003b000000i
   SetId: 

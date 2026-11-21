@@ -17,29 +17,67 @@ namespace ProjectJ.Core.Items
             _values[(int)stat] += value;
         }
 
-        public PrimaryStats Primary => new PrimaryStats(
-            this[ItemStat.Strength], this[ItemStat.Agility], this[ItemStat.Intelligence],
-            this[ItemStat.Vitality], this[ItemStat.Spirit], this[ItemStat.Luck]);
-
-        /// <summary>Applies the flat / percent bonuses (primary-stat bonuses are applied before deriving).</summary>
+        /// <summary>Applies every equipment stat. Ratings convert at 10 = 1%; "…Pct" stats are percents.</summary>
         public CombatStats ApplyTo(CombatStats s)
         {
+            var v = this;
+            float P(ItemStat stat) => v[stat] / 100f;
+            float R(ItemStat stat) => StatRatings.Fraction(v[stat]);
+
+            // 공격
             s.Attack += this[ItemStat.Attack];
+            s.BasicAttackPower += this[ItemStat.BasicAttackPower];
+            s.SkillAttackPower += this[ItemStat.SkillAttackPower];
+            s.DamageBonus += P(ItemStat.DamagePct);
+            s.BasicAttackDamage += P(ItemStat.BasicAttackDamagePct);
+            s.SkillDamage += P(ItemStat.SkillDamagePct);
+            s.StatusTargetDamage += P(ItemStat.StatusTargetDamagePct);
+            s.BossDamage += P(ItemStat.BossDamagePct);
+            s.Penetration += this[ItemStat.Penetration];
+            s.BasicArmorIgnore = Math.Min(ItemStats.MaxArmorIgnore, s.BasicArmorIgnore + P(ItemStat.BasicArmorIgnorePct));
+            s.SkillArmorIgnore = Math.Min(ItemStats.MaxArmorIgnore, s.SkillArmorIgnore + P(ItemStat.SkillArmorIgnorePct));
+            s.Accuracy += StatRatings.Accuracy(this[ItemStat.Accuracy]) + P(ItemStat.HitRatePct);
+            s.BasicAccuracy += R(ItemStat.BasicAccuracy) + P(ItemStat.BasicHitRatePct);
+            s.SkillAccuracy += R(ItemStat.SkillAccuracy) + P(ItemStat.SkillHitRatePct);
+            s.CritChance = Math.Min(StatFormula.MaxCritChance, s.CritChance + StatRatings.CritChance(this[ItemStat.Crit]) + P(ItemStat.CritRatePct));
+            s.BasicCritChance += R(ItemStat.BasicCrit) + P(ItemStat.BasicCritRatePct);
+            s.SkillCritChance += R(ItemStat.SkillCrit) + P(ItemStat.SkillCritRatePct);
+            s.CritMultiplier += P(ItemStat.CritDamagePct);
+            s.Maximize += P(ItemStat.MaximizePct);
+            s.AttackInterval /= 1f + Math.Max(0f, P(ItemStat.AttackSpeedPct));
+            s.CastSpeed += P(ItemStat.CastSpeedPct);
+            s.StatusHit += P(ItemStat.StatusHitPct);
+
+            // 방어
             s.Defense += this[ItemStat.Defense];
-            s.MaxHealth += this[ItemStat.MaxHealth];
-            s.CritChance = Math.Min(StatFormula.MaxCritChance, s.CritChance + StatRatings.CritChance(this[ItemStat.Crit]));
-            s.AttackInterval /= 1f + Math.Max(0f, this[ItemStat.AttackSpeedPct]) / 100f;
-            s.MoveSpeed += Math.Max(0f, StatRatings.MoveSpeed(this[ItemStat.MoveSpeed]));
-            s.Accuracy += StatRatings.Accuracy(this[ItemStat.Accuracy]);
-            s.Evasion += StatRatings.Evasion(this[ItemStat.Evasion]);
-            s.CritMultiplier += this[ItemStat.CritDamagePct] / 100f;
-            s.SkillDamage += this[ItemStat.SkillDamagePct] / 100f;
-            s.BasicAttackDamage += this[ItemStat.BasicAttackDamagePct] / 100f;
-            s.CooldownReduction = Math.Min(ItemStats.MaxCooldownReduction, s.CooldownReduction + this[ItemStat.CooldownReductionPct] / 100f);
-            s.DamageReduction = Math.Min(ItemStats.MaxDamageReduction, s.DamageReduction + this[ItemStat.DamageReductionPct] / 100f);
-            s.Lifesteal += this[ItemStat.LifestealPct] / 100f;
-            s.HpRegen += this[ItemStat.HpRegenPct] / 100f;
-            s.MpRegen += this[ItemStat.MpRegen] / 100f;
+            s.BasicDefense += this[ItemStat.BasicDefense];
+            s.SkillDefense += this[ItemStat.SkillDefense];
+            s.DamageReduction = Math.Min(ItemStats.MaxDamageReduction, s.DamageReduction + P(ItemStat.DamageReductionPct));
+            s.BasicDamageReduction += P(ItemStat.BasicDamageReductionPct);
+            s.SkillDamageReduction += P(ItemStat.SkillDamageReductionPct);
+            s.Evasion += StatRatings.Evasion(this[ItemStat.Evasion]) + P(ItemStat.EvasionRatePct);
+            s.BasicEvasion += R(ItemStat.BasicEvasion) + P(ItemStat.BasicEvasionRatePct);
+            s.SkillEvasion += R(ItemStat.SkillEvasion) + P(ItemStat.SkillEvasionRatePct);
+            s.CritResist += R(ItemStat.CritResist);
+            s.BasicCritResist += R(ItemStat.BasicCritResist);
+            s.SkillCritResist += R(ItemStat.SkillCritResist);
+            s.CritDamageReduction += P(ItemStat.CritDamageReductionPct);
+            s.StatusResist += P(ItemStat.StatusResistPct);
+            s.StatusDurationReduction = Math.Min(ItemStats.MaxStatusDurationReduction, s.StatusDurationReduction + P(ItemStat.StatusDurationReductionPct));
+
+            // 보조
+            s.MaxHealth = (s.MaxHealth + this[ItemStat.MaxHealth]) * (1f + P(ItemStat.MaxHealthPct));
+            s.HpRegen += P(ItemStat.HpRegenPct);
+            s.MpRegen += P(ItemStat.MpRegen);
+            s.HealingReceived += P(ItemStat.HealingReceivedPct);
+            s.PotionHeal += P(ItemStat.PotionHealPct);
+            s.ManaCostReduction = Math.Min(ItemStats.MaxManaCostReduction, s.ManaCostReduction + P(ItemStat.ManaCostReductionPct));
+            s.CooldownReduction = Math.Min(ItemStats.MaxCooldownReduction, s.CooldownReduction + P(ItemStat.CooldownReductionPct));
+            s.MoveSpeed = (s.MoveSpeed + Math.Max(0f, StatRatings.MoveSpeed(this[ItemStat.MoveSpeed]))) * (1f + P(ItemStat.MoveSpeedPct));
+            s.Lifesteal += P(ItemStat.LifestealPct);
+            s.ExpGain += P(ItemStat.ExpGainPct);
+            s.GoldGain += P(ItemStat.GoldGainPct);
+            s.DropRate += P(ItemStat.DropRatePct);
             return s;
         }
     }

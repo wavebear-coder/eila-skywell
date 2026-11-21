@@ -48,6 +48,8 @@ namespace ProjectJ.Gameplay
 
         /// <summary>Multiplier on heals this combatant casts (샘지기 정신 scaling). Set by progression.</summary>
         public float HealPower { get; set; } = 1f;
+        /// <summary>Raid boss (보스 피해 증가 applies).</summary>
+        public bool IsBoss { get; set; }
 
         /// <summary>World-space facing on the XZ plane. Set by controllers, read by views.</summary>
         public Vector3 Facing { get; set; } = Vector3.back;
@@ -122,6 +124,7 @@ namespace ProjectJ.Gameplay
         public int Heal(float amount, Combatant source)
         {
             if (IsDead || amount <= 0f) return 0;
+            amount *= 1f + Mathf.Max(-0.9f, Stats.HealingReceived); // 받는 회복량
             float before = Health;
             Health = Mathf.Min(Stats.MaxHealth, Health + amount);
             int restored = Mathf.RoundToInt(Health - before);

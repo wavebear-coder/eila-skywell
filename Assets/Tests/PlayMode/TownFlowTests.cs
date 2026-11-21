@@ -112,7 +112,7 @@ namespace ProjectJ.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator HpPotion_Heals_WithSharedCooldown()
+        public IEnumerator HpPotion_HealsAFixedAmount_OnePerSecond()
         {
             yield return Boot();
             Player.Teleport(new Vector3(0f, 0f, 0f)); // out of town (no free regen)
@@ -121,7 +121,7 @@ namespace ProjectJ.Tests.PlayMode
             float hurt = Player.Self.Health;
 
             Assert.AreEqual(UseResult.Used, ConsumableService.Use(ConsumableCatalog.HpPotion, Player, _boot.Bag));
-            Assert.Greater(Player.Self.Health, hurt + Player.Self.Stats.MaxHealth * 0.3f);
+            Assert.AreEqual(hurt + ConsumableCatalog.HpPotionHeal * (1f + Player.Self.Stats.PotionHeal), Player.Self.Health, 1f, "fixed amount, not % of max HP");
             Assert.AreEqual(UseResult.OnCooldown, ConsumableService.Use(ConsumableCatalog.HpPotion, Player, _boot.Bag));
             Assert.AreEqual(1, _boot.Bag.CountOf(ConsumableCatalog.HpPotion));
             yield return new WaitForSeconds(ConsumableService.PotionCooldown + 0.1f);
@@ -144,6 +144,67 @@ namespace ProjectJ.Tests.PlayMode
             Assert.AreEqual(hurt, Player.Self.Health, 1e-3, "nothing trickles in between ticks");
             yield return new WaitForSeconds(ItemStats.RegenPeriodSeconds * 0.5f);
             Assert.AreEqual(hurt + stats.MaxHealth * 0.1f, Player.Self.Health, 1f, "one burst after 5 s");
+        }
+
+        /// <summary>설정의 자동 물약 HP 기준: drinks below the chosen percent only.</summary>
+        [UnityTest]
+        public IEnumerator AutoPotion_UsesTheHpThresholdFromSettings()
+        {
+            yield return Boot();
+            int before = GameSettings.AutoPotionHpPercent;
+            try
+            {
+                GameSettings.AutoPotion = true;
+                GameSettings.AutoPotionHpPercent = 74; // snaps to 10% steps
+                Assert.AreEqual(70, GameSettings.AutoPotionHpPercent);
+                GameSettings.AutoPotionHpPercent = 5;
+                Assert.AreEqual(GameSettings.AutoPotionHpMin, GameSettings.AutoPotionHpPercent);
+                GameSettings.AutoPotionHpPercent = 70;
+                Assert.AreEqual(0.7f, ConsumableService.AutoHpBelow, 1e-5);
+
+                Player.Teleport(Vector3.zero);
+                _boot.Bag.AddConsumable(ConsumableCatalog.HpPotion, 2);
+                Player.Self.ReceiveDamage(new DamageResult(Mathf.RoundToInt(Player.Self.Stats.MaxHealth * 0.25f), false), null);
+                yield return new WaitForSeconds(0.5f);
+                Assert.AreEqual(2, _boot.Bag.CountOf(ConsumableCatalog.HpPotion), "75% HP: above the 70% line");
+                Player.Self.ReceiveDamage(new DamageResult(Mathf.RoundToInt(Player.Self.Stats.MaxHealth * 0.1f), false), null);
+                yield return new WaitForSeconds(0.5f);
+                Assert.AreEqual(1, _boot.Bag.CountOf(ConsumableCatalog.HpPotion), "65% HP: drinks");
+            }
+            finally
+            {
+                GameSettings.AutoPotionHpPercent = before;
+            }
+        }
+
+        /// <summary>장착 알림: only items that make the current class stronger count, in their best slot.</summary>
+        [UnityTest]
+        public IEnumerator UpgradeGain_PrefersStrongerWearableItems()
+        {
+            yield return Boot();
+            var progression = Player.GetComponent<PlayerProgression>(); // 칼날무희
+            var ring = ItemGenerator.Generate(ItemCatalog.FindTemplate("rng_ember_ring"), ItemGrade.Rare, 1, new SystemRandomSource(3));
+            _boot.Bag.TryAdd(ring);
+            Assert.Greater(GearBalance.UpgradeGain(progression, ring, out var slot), 0.005f, "empty ring slot: upgrade");
+            Assert.IsTrue(slot == EquipSlot.Ring1 || slot == EquipSlot.Ring2);
+            Assert.AreEqual(EquipResult.Success, progression.Equipment.Equip(_boot.Bag, ring.Uid, progression.Level, slot, (int)ClassId.BladeDancer));
+            Assert.LessOrEqual(GearBalance.UpgradeGain(progression, ring, out _), 0f, "already worn");
+
+            var worse = ItemGenerator.Generate(ItemCatalog.FindTemplate("rng_ember_ring"), ItemGrade.Normal, 1, new SystemRandomSource(4));
+            var better = ItemGenerator.Generate(ItemCatalog.FindTemplate("rng_ember_ring"), ItemGrade.Mythic, 1, new SystemRandomSource(5));
+            Assert.Greater(GearBalance.UpgradeGain(progression, worse, out _), 0f, "second ring slot is still empty");
+            var second = ItemGenerator.Generate(ItemCatalog.FindTemplate("rng_ember_ring"), ItemGrade.Legendary, 1, new SystemRandomSource(6));
+            _boot.Bag.TryAdd(second);
+            progression.Equipment.Equip(_boot.Bag, second.Uid, progression.Level, slot == EquipSlot.Ring1 ? EquipSlot.Ring2 : EquipSlot.Ring1, (int)ClassId.BladeDancer);
+            Assert.LessOrEqual(GearBalance.UpgradeGain(progression, worse, out _), 0f, "노말 ring is worse than both");
+            Assert.Greater(GearBalance.UpgradeGain(progression, better, out var betterSlot), 0f, "신화 beats the 고급 ring");
+            Assert.AreEqual(progression.Equipment.Slots[(int)EquipSlot.Ring1] == ring ? EquipSlot.Ring1 : EquipSlot.Ring2, betterSlot,
+                "replaces the weaker ring");
+
+            var otherClass = ItemGenerator.Generate(ItemCatalog.FindTemplate("wpn_star_rod"), ItemGrade.Mythic, 1, new SystemRandomSource(7));
+            Assert.AreEqual(0f, GearBalance.UpgradeGain(progression, otherClass, out _), "별자리술사 weapon can't be worn");
+            var tooHigh = ItemGenerator.Generate(ItemCatalog.FindTemplate("hlm_moss_hood"), ItemGrade.Mythic, 30, new SystemRandomSource(8));
+            Assert.AreEqual(0f, GearBalance.UpgradeGain(progression, tooHigh, out _), "level too low");
         }
 
         [UnityTest]
@@ -210,10 +271,10 @@ namespace ProjectJ.Tests.PlayMode
             yield return new WaitForSeconds(Caster.Skills[0].Cooldown + 0.1f);
             Caster.SetMana(cost - 1);
             Assert.AreEqual(CastResult.NoMana, Caster.TryCast(0));
-
-            _boot.Bag.AddConsumable(ConsumableCatalog.MpPotion, 1);
-            Assert.AreEqual(UseResult.Used, ConsumableService.Use(ConsumableCatalog.MpPotion, Player, _boot.Bag));
-            Assert.GreaterOrEqual(Caster.Mana, cost);
+            Assert.IsNull(ConsumableCatalog.Find("pot_mp"), "MP 물약 was removed");
+            float low = Caster.Mana;
+            yield return new WaitForSeconds(1f);
+            Assert.AreEqual(low, Caster.Mana, 1e-3, "no per-second trickle: 자연 재생 is one pulse every 30 s");
         }
 
         [UnityTest]

@@ -18,7 +18,12 @@ namespace ProjectJ.Gameplay
             if (Bag == null || victim == null || killer == null || killer.Team != Team.Player) return;
             var data = victim.Data;
             if (data == null || data.LootTable == null) return;
-            Spawn(victim.transform.position, LootRoller.Roll(data.LootTable.ToTable(), data.Level, ItemCatalog.FindTemplate, Random));
+            var table = data.LootTable.ToTable();
+            var k = killer.Stats;
+            table.ItemChance = Mathf.Clamp01(table.ItemChance * (1f + Mathf.Max(0f, k.DropRate))); // 아이템 드롭률
+            var loot = LootRoller.Roll(table, data.Level, ItemCatalog.FindTemplate, Random);
+            loot.Gold = Mathf.RoundToInt(loot.Gold * (1f + Mathf.Max(0f, k.GoldGain))); // 골드 획득
+            Spawn(victim.transform.position, loot);
         }
 
         public void Spawn(Vector3 at, LootResult loot)

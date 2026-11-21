@@ -61,14 +61,15 @@ namespace ProjectJ.UI
         private StoragePanel _storagePanel;
         private TeleportPanel _teleportPanel;
         private PotionPanel _potionPanel;
+        private UpgradePrompt _upgradePrompt;
         private Image _mpFill;
-        private Text _mpText, _buffText, _hpPotionText, _mpPotionText, _talkText;
+        private Text _mpText, _buffText, _hpPotionText, _talkText;
         private GameObject _talkButton;
         private TownNpc _talkNpc;
         private float _nextSlowTick, _nextLocationTick, _lastWarnAt = -10f;
         // Last values written to texts: strings are only rebuilt when these change (GC + canvas rebuild cost).
         private int _shownHp = int.MinValue, _shownMax, _shownShield, _shownMp = int.MinValue, _shownMaxMp;
-        private int _shownLevel = -1, _shownExp = -1, _shownPoints = -1, _shownMechanic = int.MinValue;
+        private int _shownLevel = -1, _shownExp = -1, _shownMechanic = int.MinValue;
         private string _shownClass;
         private bool? _wasSafe;
         private StatPanel _statPanel;
@@ -101,6 +102,9 @@ namespace ProjectJ.UI
             Stretch(_skillRoot);
             Isolate(_skillRoot.gameObject, true); // cooldown sweeps redraw every frame
             BuildAutoCombatToggle();
+            // Left of the 자동 전투 switch (same row).
+            _upgradePrompt = new UpgradePrompt(_canvas, AutoTogglePos + new Vector2(-85f - 12f - 215f, 0f));
+            _upgradePrompt.Message += Toast;
             BuildAttackButton();
             _mechanicText = NewText("Mechanic", _canvas, 36, TextAnchor.MiddleCenter);
             Anchor(_mechanicText.rectTransform, new Vector2(1f, 0f), MechanicPos, new Vector2(320f, 60f));
@@ -109,7 +113,7 @@ namespace ProjectJ.UI
             BuildToasts();
             BuildLocation();
             BuildRecall();
-            _miniMap = new MiniMap(_canvas);
+            _miniMap = new MiniMap(_canvas, Toast);
             BuildPotionButtons();
             BuildTalkButton();
             _raidOverlay = new RaidOverlay(_canvas); // below the modal panels
@@ -128,6 +132,12 @@ namespace ProjectJ.UI
             _teleportPanel = new TeleportPanel(_canvas);
             _potionPanel = new PotionPanel(_canvas);
             foreach (var w in new TownWindow[] { _shopPanel, _bookPanel, _storagePanel, _teleportPanel, _potionPanel }) w.Message += Toast;
+            // 물약 window opens from the bag (no separate top-left button).
+            _inventoryPanel.PotionsRequested += () =>
+            {
+                _inventoryPanel.SetOpen(false);
+                _potionPanel.SetOpen(true);
+            };
             _inventoryPanel.EnhanceRequested += (item, wearer) =>
             {
                 var boot = PrototypeBootstrap.Instance;
@@ -177,9 +187,16 @@ namespace ProjectJ.UI
         {
             PrototypeBootstrap.PlayerSpawned += Bind;
             LootPickup.Collected += Toast;
-            GameSettings.AutoCombatChanged += RefreshAutoCombatToggle;
-            RefreshAutoCombatToggle(GameSettings.AutoCombat);
+            LootPickup.ItemCollected += OnItemCollected;
+            GameSettings.AutoCombatModeChanged += RefreshAutoCombatToggle;
+            RefreshAutoCombatToggle(GameSettings.AutoCombatMode);
             Combatant.AnyDamaged += OnAnyDamaged;
+        }
+
+        /// <summary>Picked-up equipment that beats what the current class wears → 5-second 장착 prompt.</summary>
+        private void OnItemCollected(Core.Items.ItemInstance item)
+        {
+            if (_upgradePrompt != null && _progression != null) _upgradePrompt.Offer(_progression, item);
         }
 
         private void OnAnyDamaged(Combatant target, Core.Combat.DamageResult result, Combatant source)
@@ -191,7 +208,8 @@ namespace ProjectJ.UI
         {
             PrototypeBootstrap.PlayerSpawned -= Bind;
             LootPickup.Collected -= Toast;
-            GameSettings.AutoCombatChanged -= RefreshAutoCombatToggle;
+            LootPickup.ItemCollected -= OnItemCollected;
+            GameSettings.AutoCombatModeChanged -= RefreshAutoCombatToggle;
             Combatant.AnyDamaged -= OnAnyDamaged;
         }
 
@@ -225,6 +243,7 @@ namespace ProjectJ.UI
             _progression = player.GetComponent<PlayerProgression>();
             _caster.CastAttempted += OnCastAttempted;
             _controller.RecallEnded += OnRecallEnded;
+            _controller.TravelEnded += OnTravelEnded;
             if (_enhancePanel.IsOpen) _enhancePanel.SetOpen(false); // item belonged to the previous character
             _statPanel.Bind(_progression);
             _statPanel.Refresh();
@@ -240,6 +259,7 @@ namespace ProjectJ.UI
         {
             if (_caster != null) _caster.CastAttempted -= OnCastAttempted;
             if (_controller != null) _controller.RecallEnded -= OnRecallEnded;
+            if (_controller != null) _controller.TravelEnded -= OnTravelEnded;
             if (_progression != null)
             {
                 _progression.Changed -= _statPanel.Refresh;
@@ -249,6 +269,12 @@ namespace ProjectJ.UI
             _progression = null;
             _player = null;
             _controller = null;
+        }
+
+        private void OnTravelEnded(bool arrived)
+        {
+            if (arrived) Toast("도착했습니다", new Color(0.6f, 0.9f, 1f));
+            else if (_player != null && !_player.IsDead) Toast("이동을 멈췄습니다", new Color(1f, 0.75f, 0.5f));
         }
 
         private void OnRecallEnded(bool completed)
@@ -357,18 +383,35 @@ namespace ProjectJ.UI
             }
         }
 
-        private void RefreshAutoCombatToggle(bool on)
+        /// <summary>자동 AUTO (blue, skills too) · 자동 평타 (green, basic attacks only) · 자동 OFF (grey).</summary>
+        private void RefreshAutoCombatToggle(AutoCombatMode mode)
         {
             if (_autoBg == null) return;
-            _autoBg.color = on ? new Color(0.25f, 0.62f, 0.95f, 0.85f) : new Color(0.15f, 0.15f, 0.18f, 0.7f);
-            _autoText.text = on ? "자동 ON" : "자동 OFF";
-            _autoText.color = on ? Color.white : new Color(1f, 1f, 1f, 0.55f);
+            switch (mode)
+            {
+                case AutoCombatMode.Full:
+                    _autoBg.color = new Color(0.25f, 0.62f, 0.95f, 0.85f);
+                    _autoText.text = "자동 AUTO";
+                    _autoText.color = Color.white;
+                    break;
+                case AutoCombatMode.BasicOnly:
+                    _autoBg.color = new Color(0.25f, 0.65f, 0.4f, 0.85f);
+                    _autoText.text = "자동 평타";
+                    _autoText.color = Color.white;
+                    break;
+                default:
+                    _autoBg.color = new Color(0.15f, 0.15f, 0.18f, 0.7f);
+                    _autoText.text = "자동 OFF";
+                    _autoText.color = new Color(1f, 1f, 1f, 0.55f);
+                    break;
+            }
         }
 
         private void Update()
         {
             UpdateToasts();
             _enhancePanel.Tick();
+            _upgradePrompt.Tick();
             BindRaid();
             _raidOverlay.Tick();
             UpdateHurtVignette();
@@ -425,11 +468,6 @@ namespace ProjectJ.UI
                 {
                     _shownExp = exp;
                     _expText.text = exp < 0 ? "MAX" : $"EXP {exp / 10f:0.0}%";
-                }
-                if (progress.FreePoints != _shownPoints)
-                {
-                    _shownPoints = progress.FreePoints;
-                    _statButtonText.text = progress.FreePoints > 0 ? $"스탯 <color=#FFD25A>+{progress.FreePoints}</color>" : "스탯";
                 }
             }
 
@@ -520,9 +558,7 @@ namespace ProjectJ.UI
             var boot = PrototypeBootstrap.Instance;
             if (boot == null) return;
             string hp = boot.Bag.CountOf(Core.Items.ConsumableCatalog.HpPotion).ToString();
-            string mp = boot.Bag.CountOf(Core.Items.ConsumableCatalog.MpPotion).ToString();
             if (_hpPotionText.text != hp) _hpPotionText.text = hp;
-            if (_mpPotionText.text != mp) _mpPotionText.text = mp;
         }
 
         private void UpdateTalk()
@@ -580,7 +616,6 @@ namespace ProjectJ.UI
                 return (b.label, b.background);
             }
             (_hpPotionText, _) = Make("HpPotion", new Vector2(-790f, 95f), new Color(0.75f, 0.2f, 0.22f, 0.9f), Core.Items.ConsumableCatalog.HpPotion);
-            (_mpPotionText, _) = Make("MpPotion", new Vector2(-790f, 225f), new Color(0.2f, 0.35f, 0.8f, 0.9f), Core.Items.ConsumableCatalog.MpPotion);
 
             _buffText = NewText("Buffs", _canvas, 24, TextAnchor.MiddleLeft);
             var rt = _buffText.rectTransform;
@@ -765,7 +800,7 @@ namespace ProjectJ.UI
 
         private void BuildMenuButtons()
         {
-            var stat = NewButton(_canvas, "StatButton", "스탯", 28, new Color(0.15f, 0.17f, 0.22f, 0.85f),
+            var stat = NewButton(_canvas, "StatButton", "능력치", 28, new Color(0.15f, 0.17f, 0.22f, 0.85f),
                 () => _statPanel.SetOpen(!_statPanel.IsOpen));
             Anchor(stat.background.rectTransform, new Vector2(0f, 1f), new Vector2(40f + 75f, -150f), new Vector2(150f, 58f));
             stat.label.supportRichText = true;
@@ -783,9 +818,6 @@ namespace ProjectJ.UI
                 () => _settingsPanel.SetOpen(!_settingsPanel.IsOpen));
             Anchor(settings.background.rectTransform, new Vector2(0f, 1f), new Vector2(40f + 75f + 660f, -150f), new Vector2(150f, 58f));
 
-            var potions = NewButton(_canvas, "PotionButton", "물약", 28, new Color(0.15f, 0.17f, 0.22f, 0.85f),
-                () => _potionPanel.SetOpen(!_potionPanel.IsOpen));
-            Anchor(potions.background.rectTransform, new Vector2(0f, 1f), new Vector2(40f + 75f + 990f, -150f), new Vector2(150f, 58f));
 
             var bag = NewButton(_canvas, "BagButton", "가방", 28, new Color(0.15f, 0.17f, 0.22f, 0.85f),
                 () => _inventoryPanel.SetOpen(!_inventoryPanel.IsOpen));
@@ -859,11 +891,12 @@ namespace ProjectJ.UI
 
         private void BuildAutoCombatToggle()
         {
-            var b = NewButton(_canvas, "AutoCombatToggle", "", 30, Color.white, () => GameSettings.AutoCombat = !GameSettings.AutoCombat);
+            var b = NewButton(_canvas, "AutoCombatToggle", "", 30, Color.white,
+                () => GameSettings.AutoCombatMode = GameSettings.NextAutoCombatMode(GameSettings.AutoCombatMode));
             Anchor(b.background.rectTransform, new Vector2(1f, 0f), AutoTogglePos, new Vector2(170f, 64f));
             _autoBg = b.background;
             _autoText = b.label;
-            RefreshAutoCombatToggle(GameSettings.AutoCombat);
+            RefreshAutoCombatToggle(GameSettings.AutoCombatMode);
         }
 
         private void BuildSkillButtons()

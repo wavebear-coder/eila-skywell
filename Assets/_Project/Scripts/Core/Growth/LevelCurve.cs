@@ -6,7 +6,6 @@ namespace ProjectJ.Core.Growth
     public static class LevelCurve
     {
         public const int MaxLevel = 60;
-        public const int StatPointsPerLevel = 3;
 
         public static int ExpToNext(int level)
         {

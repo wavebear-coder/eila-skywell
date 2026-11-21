@@ -60,9 +60,8 @@ namespace ProjectJ.Tests.PlayMode
             yield return Boot();
             Assert.AreEqual(SaveLoadStatus.New, Boot0.LoadStatus);
 
-            // Blade Dancer: level 5, a point in 힘, an enhanced weapon worn, currencies, a spare item.
+            // Blade Dancer: level 5, an enhanced weapon worn, currencies, a spare item.
             Progression.GainExp(800);
-            Progression.TryAllocate(Core.Growth.PrimaryStat.Strength);
             var weapon = ItemGenerator.Generate(ItemCatalog.FindTemplate("wpn_shard_blade"), ItemGrade.Heroic, 3, new SystemRandomSource(1));
             weapon.Enhance = 4;
             Boot0.Bag.TryAdd(weapon);
@@ -94,7 +93,6 @@ namespace ProjectJ.Tests.PlayMode
             Boot0.SwitchClass(ClassId.BladeDancer);
             yield return null;
             Assert.AreEqual(5, Progression.Level);
-            Assert.AreEqual(1f, Progression.Progress.Allocated.Strength);
             var worn = Progression.Equipment[EquipSlot.Weapon];
             Assert.AreEqual(weapon.Uid, worn.Uid);
             Assert.AreEqual(4, worn.Enhance);

@@ -30,11 +30,14 @@ namespace ProjectJ.Tests.EditMode
         };
 
         [Test]
-        public void Catalog_HasHpMpAndFiveGradesPerBuff_BetterGradeIsStrongerLongerPricier()
+        public void Catalog_HasHpAndFiveGradesPerBuff_BetterGradeIsStrongerLongerPricier()
         {
-            Assert.IsNotNull(ConsumableCatalog.Find(ConsumableCatalog.HpPotion));
-            Assert.IsNotNull(ConsumableCatalog.Find(ConsumableCatalog.MpPotion));
-            Assert.AreEqual(2 + 4 * 5, ConsumableCatalog.All.Count);
+            var hp = ConsumableCatalog.Find(ConsumableCatalog.HpPotion);
+            Assert.IsNotNull(hp);
+            Assert.AreEqual(0f, hp.Magnitude, "HP 물약 heals a fixed amount");
+            Assert.AreEqual(ConsumableCatalog.HpPotionHeal, hp.Flat);
+            Assert.IsNull(ConsumableCatalog.Find("pot_mp"), "no MP 물약");
+            Assert.AreEqual(1 + 4 * 5, ConsumableCatalog.All.Count);
             foreach (var kind in new[] { ConsumableKind.Strength, ConsumableKind.Accuracy, ConsumableKind.Evasion, ConsumableKind.Defense })
             {
                 for (int grade = 1; grade < 5; grade++)
@@ -51,10 +54,10 @@ namespace ProjectJ.Tests.EditMode
         }
 
         [Test]
-        public void ShopStock_IsHpMpAndBuffGrades5To3_Only()
+        public void ShopStock_IsHpAndBuffGrades5To3_Only()
         {
             var stock = ConsumableCatalog.ShopStock;
-            Assert.AreEqual(2 + 4 * 3, stock.Count);
+            Assert.AreEqual(1 + 4 * 3, stock.Count);
             foreach (var def in stock) Assert.IsTrue(!def.IsBuff || def.Grade >= 3, def.Id);
             foreach (var kind in new[] { ConsumableKind.Strength, ConsumableKind.Accuracy, ConsumableKind.Evasion, ConsumableKind.Defense })
             {
@@ -94,9 +97,9 @@ namespace ProjectJ.Tests.EditMode
             Assert.AreEqual(0, bag.AddConsumable(ConsumableCatalog.HpPotion, 1), "full stack");
 
             var bag2 = new Inventory();
-            bag2.AddConsumable(ConsumableCatalog.MpPotion, 1);
-            Assert.IsTrue(bag2.TryTakeConsumable(ConsumableCatalog.MpPotion));
-            Assert.IsFalse(bag2.TryTakeConsumable(ConsumableCatalog.MpPotion));
+            bag2.AddConsumable(ConsumableCatalog.HpPotion, 1);
+            Assert.IsTrue(bag2.TryTakeConsumable(ConsumableCatalog.HpPotion));
+            Assert.IsFalse(bag2.TryTakeConsumable(ConsumableCatalog.HpPotion));
             Assert.AreEqual(0, bag2.Consumables.Count, "empty stacks are removed");
             Assert.Greater(changes, 0);
             Assert.AreEqual(0, bag.Items.Count, "potions don't use bag slots");
@@ -153,13 +156,17 @@ namespace ProjectJ.Tests.EditMode
         }
 
         [Test]
-        public void Mana_GrowsWithLevelAndIntelligence()
+        public void Mana_GrowsWithLevelAndEquipment()
         {
-            var none = new PrimaryStats();
-            Assert.AreEqual(50f, StatFormula.MaxMana(1, none), 1e-4);
-            Assert.Greater(StatFormula.MaxMana(10, none), StatFormula.MaxMana(1, none));
-            Assert.Greater(StatFormula.MaxMana(1, new PrimaryStats(0, 0, 5, 0, 0, 0)), StatFormula.MaxMana(1, none));
-            Assert.Greater(StatFormula.ManaRegen(100f, none), 0f);
+            var profile = new ClassGrowthProfile { BaseMana = 70f, ManaPerLevel = 7f };
+            Assert.AreEqual(70f, StatFormula.MaxMana(profile, 1), 1e-4);
+            Assert.AreEqual(70f + 9 * 7f, StatFormula.MaxMana(profile, 10), 1e-4);
+            var bonus = new StatBonus();
+            bonus.Add(ItemStat.MaxMana, 20f);
+            Assert.AreEqual(90f, StatFormula.MaxMana(profile, 1, bonus), 1e-4);
+            Assert.AreEqual(30f, StatFormula.ManaRegen(1), 1e-4, "자연 재생: fixed by level, no % of max MP");
+            Assert.AreEqual(30f + 29 * 5f, StatFormula.ManaRegen(30), 1e-4);
+            Assert.AreEqual(30f, StatFormula.ManaRegenInterval);
         }
 
         [Test]
@@ -214,7 +221,8 @@ namespace ProjectJ.Tests.EditMode
                 new ConsumableStack { Id = ConsumableCatalog.HpPotion, Count = 600 },
                 new ConsumableStack { Id = ConsumableCatalog.HpPotion, Count = 600 },
                 new ConsumableStack { Id = "nope", Count = 3 },
-                new ConsumableStack { Id = ConsumableCatalog.MpPotion, Count = -2 },
+                new ConsumableStack { Id = ConsumableCatalog.HpPotion, Count = -2 },
+                new ConsumableStack { Id = "pot_mp", Count = 7 }, // removed MP 물약 in an old save
             };
             var corrupt = Item(1);
             corrupt.Grade = (ItemGrade)9; // unknown grade from a hand-edited save

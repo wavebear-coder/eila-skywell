@@ -6,7 +6,7 @@ using UnityEngine;
 namespace ProjectJ.Gameplay
 {
     /// <summary>
-    /// Bridges Core growth rules to the player: EXP from kills, level-ups, stat points, derived combat stats.
+    /// Bridges Core growth rules to the player: EXP from kills, level-ups (stats grow automatically), derived combat stats.
     /// The <see cref="CharacterProgress"/> object is owned by the bootstrap so it survives class switches/respawns.
     /// </summary>
     [RequireComponent(typeof(Combatant))]
@@ -14,7 +14,7 @@ namespace ProjectJ.Gameplay
     {
         /// <summary>(new level) — raised once per level gained.</summary>
         public event Action<int> LevelUp;
-        /// <summary>Raised whenever level, EXP or stat points change.</summary>
+        /// <summary>Raised whenever level, EXP, skills or equipment change.</summary>
         public event Action Changed;
 
         private Combatant _self;
@@ -26,15 +26,14 @@ namespace ProjectJ.Gameplay
         public bool RequireSkillBooks;
 
         public float MaxMana { get; private set; } = 50f;
-        public float ManaRegen { get; private set; } = 2f;
+        /// <summary>자연 MP 재생 per pulse (every <see cref="StatFormula.ManaRegenInterval"/> s).</summary>
+        public float ManaRegen { get; private set; } = 30f;
 
         public ClassData Class { get; private set; }
         public CharacterProgress Progress { get; private set; } = new CharacterProgress();
         public ClassGrowthProfile Profile { get; private set; }
-        /// <summary>Primary stats from growth only (base + level + allocated points).</summary>
-        public PrimaryStats Primary { get; private set; }
-        /// <summary>Primary stats including equipment.</summary>
-        public PrimaryStats TotalPrimary { get; private set; }
+        /// <summary>Equipment + set bonuses currently applied (for the stat window).</summary>
+        public StatBonus Bonus { get; private set; }
         public EquipmentSet Equipment { get; private set; } = new EquipmentSet();
         public int Level => Progress.Level;
 
@@ -78,21 +77,6 @@ namespace ProjectJ.Gameplay
             Changed?.Invoke();
         }
 
-        public bool TryAllocate(PrimaryStat stat)
-        {
-            if (!Progress.TryAllocate(stat)) return false;
-            Recalculate();
-            Changed?.Invoke();
-            return true;
-        }
-
-        public void ResetAllocation()
-        {
-            Progress.ResetAllocation();
-            Recalculate();
-            Changed?.Invoke();
-        }
-
         private void OnDestroy()
         {
             if (Equipment != null) Equipment.Changed -= OnEquipmentChanged;
@@ -120,20 +104,20 @@ namespace ProjectJ.Gameplay
 
         private void Recalculate()
         {
-            Primary = StatFormula.PrimaryAt(Profile, Progress.Level, Progress.Allocated);
             var bonus = Equipment.ComputeBonus();
-            TotalPrimary = Primary + bonus.Primary;
-            _self.SetStats(StatFormula.Derive(Profile, Progress.Level, Primary, bonus));
-            _self.HealPower = StatFormula.HealPower(TotalPrimary);
-            MaxMana = StatFormula.MaxMana(Progress.Level, TotalPrimary);
-            ManaRegen = StatFormula.ManaRegen(MaxMana, TotalPrimary);
+            Bonus = bonus;
+            _self.SetStats(StatFormula.Derive(Profile, Progress.Level, bonus));
+            _self.HealPower = StatFormula.HealPower(Profile, Progress.Level, bonus);
+            MaxMana = StatFormula.MaxMana(Profile, Progress.Level, bonus);
+            ManaRegen = StatFormula.ManaRegen(Progress.Level);
             if (_setEffects != null) _setEffects.Apply(ItemSets.ActiveEffects(Equipment.Slots));
         }
 
         private void OnAnyDied(Combatant victim, Combatant killer)
         {
             if (!EarnsExp || killer != _self || victim == null || victim.Data == null) return;
-            GainExp(ExpReward.Scale(victim.Data.ExpReward, victim.Data.Level, Progress.Level));
+            int exp = ExpReward.Scale(victim.Data.ExpReward, victim.Data.Level, Progress.Level);
+            GainExp(Mathf.RoundToInt(exp * (1f + Mathf.Max(0f, _self.Stats.ExpGain))));
         }
 
         private void LevelUpEffect()

@@ -66,6 +66,8 @@ namespace ProjectJ.Gameplay
         public bool UseMana;
         [Tooltip("Skills above Lv.1 need their skill book from the town. Off by default for tests.")]
         public bool RequireSkillBooks;
+        [Tooltip("Shared delay between skills (스킬 시전 속도 shortens it). 0 by default for tests.")]
+        [Min(0f)] public float SkillGlobalCooldown;
 
         [Tooltip("Walkable ground on the XZ plane (x, z, width, depth). Drawn on the map.")]
         public Rect WorldRect = new Rect(-50f, -110f, 100f, 190f);
@@ -157,8 +159,29 @@ namespace ProjectJ.Gameplay
 
         private void OnApplicationQuit() => SaveNow();
 
+        private float _perfSince, _perfFrames, _perfWorst;
+
+        /// <summary>Development builds: logs average / worst frame time and live combatants every 5 s (logcat "[Perf]").</summary>
+        private void LogPerf()
+        {
+            if (!Debug.isDebugBuild) return;
+            float dt = Time.unscaledDeltaTime;
+            _perfFrames++;
+            if (dt > _perfWorst) _perfWorst = dt;
+            float elapsed = Time.unscaledTime - _perfSince;
+            if (elapsed < 5f) return;
+            int awake = 0;
+            foreach (var s in SpotSpawners) if (s != null && s.IsAwake) awake++;
+            Debug.Log($"[Perf] avg {elapsed / _perfFrames * 1000f:0.0} ms ({_perfFrames / elapsed:0.0} fps) worst {_perfWorst * 1000f:0} ms · " +
+                      $"combatants {CombatantRegistry.Combatants.Count} · awake spots {awake}/{SpotSpawners.Count}");
+            _perfSince = Time.unscaledTime;
+            _perfFrames = 0f;
+            _perfWorst = 0f;
+        }
+
         private void Update()
         {
+            LogPerf();
             if (_dirty && UseSaveFile && Time.unscaledTime >= _dirtyAt + AutosaveDelay) SaveNow();
             if (GameSettings.AutoPotion && Player != null && Time.time >= _nextAutoPotion)
             {
@@ -382,6 +405,30 @@ namespace ProjectJ.Gameplay
             return list;
         }
 
+        /// <summary>
+        /// Map travel: the player walks to <paramref name="destination"/> along the lanes between spots
+        /// (<see cref="HuntingGrounds.Route"/>), leaving / entering the town by its south gate.
+        /// </summary>
+        public bool BeginTravel(Vector3 destination, string label, out string message)
+        {
+            message = null;
+            if (Player == null || Player.Self.IsDead) message = "지금은 이동할 수 없습니다";
+            else if (Raid != null && Raid.IsActive) message = "레이드 중에는 이동할 수 없습니다";
+            if (message != null) return false;
+
+            Vector3 from = Player.transform.position;
+            Vector3? gate = Town != null ? TownCenter + new Vector3(0f, 0f, -(TownRadius + 1.5f)) : (Vector3?)null;
+            var route = HuntingGrounds.Route(from, destination, gate);
+            for (int i = 0; i < route.Count; i++) route[i] = new Vector3(route[i].x, from.y, route[i].z);
+            if (!Player.BeginTravel(route))
+            {
+                message = "지금은 이동할 수 없습니다";
+                return false;
+            }
+            message = $"{label}(으)로 이동합니다";
+            return true;
+        }
+
         /// <summary>Starts the channelled return to town. False if there is no town, in a raid, or already there.</summary>
         public bool BeginRecall()
         {
@@ -395,12 +442,13 @@ namespace ProjectJ.Gameplay
         {
             var list = new List<MapArea>();
             if (Town != null)
-                list.Add(new MapArea(Town.DisplayName, Town.Center, Town.Radius, 0f, new Color(1f, 0.82f, 0.4f), true));
+                list.Add(new MapArea(Town.DisplayName, Town.Center, Town.Radius, 0f, new Color(1f, 0.82f, 0.4f), true,
+                    $"{Town.DisplayName} — 안전 지대"));
             if (HasHuntingGrounds)
             {
                 foreach (var spot in HuntingGrounds.Spots)
                     list.Add(new MapArea($"Lv.{spot.Level}", spot.Position, HuntingGrounds.SpotRadius, 0f,
-                        HuntingGrounds.Regions[spot.Region].Color, false));
+                        HuntingGrounds.Regions[spot.Region].Color, false, SpotDetail(spot.Level)));
                 // Region names between the two rows (label only).
                 for (int r = 0; r < HuntingGrounds.Regions.Length; r++)
                 {
@@ -416,6 +464,15 @@ namespace ProjectJ.Gameplay
             if (FarSpawner != null)
                 list.Add(new MapArea(AreaName(FarMonsterData, "수정 협곡"), FarZoneCenter, 17f, 0f, new Color(0.6f, 0.55f, 1f), false));
             return list;
+        }
+
+        /// <summary>"가시 덤불 Lv.14 — 덤불 늑대 Lv.14 ×4" for the map.</summary>
+        public string SpotDetail(int level)
+        {
+            int index = HuntingGrounds.SpeciesIndex(level);
+            var species = FieldSpecies != null && index < FieldSpecies.Length ? FieldSpecies[index] : null;
+            string monster = species != null ? $"{species.DisplayName} Lv.{level} ×{MonstersPerSpot}" : $"몬스터 Lv.{level}";
+            return $"{HuntingGrounds.SpotName(level)} — {monster}";
         }
 
         /// <summary>Region label for the HUD: town name, or the hunting ground the position is in.</summary>
@@ -495,6 +552,7 @@ namespace ProjectJ.Gameplay
             caster.Mechanic = data.Mechanic;
             caster.SetSkills(data.Skills);
             caster.UsesMana = UseMana;
+            caster.GlobalCooldown = SkillGlobalCooldown;
 
             var cam = EnsureCamera();
             cam.Target = player.transform;

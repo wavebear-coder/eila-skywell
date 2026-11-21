@@ -87,9 +87,9 @@ namespace ProjectJ.Gameplay
             var bonus = new StatBonus();
             foreach (var item in worn) item?.AddTo(ref bonus);
             ItemSets.AddBonuses(worn, ref bonus);
-            var s = StatFormula.Derive(profile, Level, StatFormula.PrimaryAt(profile, Level, default), bonus);
+            var s = StatFormula.Derive(profile, Level, bonus);
 
-            float dmgBonus = 1f + (s.BasicAttackDamage + s.SkillDamage) * 0.5f;
+            float dmgBonus = 1f + s.DamageBonus + (s.BasicAttackDamage + s.SkillDamage) * 0.5f;
             float reduction = s.DamageReduction;
             foreach (var (effect, scale) in ItemSets.ActiveEffects(worn))
             {
@@ -102,10 +102,39 @@ namespace ProjectJ.Gameplay
                     case SetEffect.Judgement: dmgBonus += SetEffectController.JudgementBuff * scale * ConditionalUptime * 0.5f + 0.05f * scale; break; // + burst
                 }
             }
-            float crit = 1f + Math.Min(StatFormula.MaxCritChance, s.CritChance) * (Math.Max(1f, s.CritMultiplier) - 1f);
-            float dps = s.Attack * crit / Math.Max(0.1f, s.AttackInterval) * dmgBonus;
-            float ehp = s.MaxHealth / DamageCalculator.DefenseFactor(s.Defense) / (1f - Math.Min(ItemStats.MaxDamageReduction, reduction));
+            s.DamageReduction = reduction;
+            // Against the raid boss: every 세부 능력치 counts (basic and skill hits averaged).
+            var boss = DefaultContent.CreateMorgen();
+            var target = boss.Stats;
+            float perHit = (ExpectedHit(s, target, true) + ExpectedHit(s, target, false)) * 0.5f;
+            float dps = perHit / Math.Max(0.1f, s.AttackInterval) * dmgBonus;
+            var attacker = target;
+            attacker.CritChance = 0f;
+            float taken = (ExpectedHit(attacker, s, true) + ExpectedHit(attacker, s, false)) * 0.5f;
+            float ehp = s.MaxHealth * target.Attack / Math.Max(0.01f, taken);
+            UnityEngine.Object.DestroyImmediate(boss);
             return new Score(dps, ehp);
+        }
+
+        /// <summary>
+        /// Expected damage of one basic (or skill) hit from <paramref name="a"/> on <paramref name="d"/> with every
+        /// 세부 능력치: kind power, crit vs 치명타 저항, 방어력 (+kind) after 무시 % and 관통, damage bonuses, 극대화,
+        /// 받는 피해 감소 (+kind) and the hit chance (명중 vs 회피).
+        /// </summary>
+        public static float ExpectedHit(CombatStats a, CombatStats d, bool basic)
+        {
+            float atk = a.Attack + (basic ? a.BasicAttackPower : a.SkillAttackPower);
+            float crit = Math.Max(0f, Math.Min(StatFormula.MaxCritChance, a.CritChance + (basic ? a.BasicCritChance : a.SkillCritChance)
+                                                                         - d.CritResist - (basic ? d.BasicCritResist : d.SkillCritResist)));
+            float critMult = Math.Max(1f, a.CritMultiplier - d.CritDamageReduction);
+            float ignore = Math.Min(ItemStats.MaxArmorIgnore, basic ? a.BasicArmorIgnore : a.SkillArmorIgnore);
+            float def = Math.Max(0f, (d.Defense + (basic ? d.BasicDefense : d.SkillDefense)) * (1f - ignore) - a.Penetration);
+            float bonus = 1f + (basic ? a.BasicAttackDamage : a.SkillDamage) + a.DamageBonus;
+            float maximize = 1f + a.Maximize * (DamageCalculator.VarianceMax * DamageCalculator.MaximizeBonus - 1f);
+            float reduction = Math.Min(ItemStats.MaxDamageReduction, d.DamageReduction + (basic ? d.BasicDamageReduction : d.SkillDamageReduction));
+            float miss = Math.Max(0f, Math.Min(HitChance.MaxMiss, d.Evasion + (basic ? d.BasicEvasion : d.SkillEvasion)
+                                                                  - a.Accuracy - (basic ? a.BasicAccuracy : a.SkillAccuracy)));
+            return atk * DamageCalculator.DefenseFactor(def) * (1f + crit * (critMult - 1f)) * bonus * maximize * (1f - reduction) * (1f - miss);
         }
 
         public static Score Evaluate(ClassId cls, ItemGrade grade, int classPieces, int commonPieces) =>
@@ -129,7 +158,7 @@ namespace ProjectJ.Gameplay
         }
 
         /// <summary>
-        /// A typical hunter at <paramref name="level"/>: every stat point in the class's attack stat, 고급 field gear of the
+        /// A typical hunter at <paramref name="level"/>: automatic growth (GDD §5) and 고급 field gear of the
         /// level's region (item level = level, mid rolls) in all 12 slots.
         /// </summary>
         public static CombatStats FieldHunter(ClassId cls, int level)
@@ -152,21 +181,19 @@ namespace ProjectJ.Gameplay
                 Wear(field.FirstOrDefault(d => d.Tier == tier && !d.ClassExclusive && d.SlotType == slot));
 
             var profile = DefaultContent.CreateClass(cls).ToProfile();
-            float points = LevelCurve.StatPointsPerLevel * Math.Max(0, level - 1);
-            var allocated = cls == ClassId.Astromancer ? new PrimaryStats(0, 0, points, 0, 0, 0)
-                : cls == ClassId.Tracker ? new PrimaryStats(0, points, 0, 0, 0, 0)
-                : cls == ClassId.Wellkeeper ? new PrimaryStats(0, 0, 0, 0, points, 0)
-                : new PrimaryStats(points, 0, 0, 0, 0, 0);
             var bonus = new StatBonus();
             foreach (var item in worn.Slots) item?.AddTo(ref bonus);
-            return StatFormula.Derive(profile, level, StatFormula.PrimaryAt(profile, level, allocated), bonus);
+            return StatFormula.Derive(profile, level, bonus);
         }
 
         /// <summary>Seconds of basic attacks to kill the same-level spot monster.</summary>
         public static float SecondsToKill(ClassId cls, int level)
         {
             var m = SpotMonster(level);
-            return (float)Core.Balance.BalanceMath.SecondsToKill(FieldHunter(cls, level), m.Stats.MaxHealth, m.Stats.Defense);
+            var h = FieldHunter(cls, level);
+            var target = m.Stats;
+            target.Evasion += m.EffectiveEvasion;
+            return m.Stats.MaxHealth / Math.Max(0.01f, ExpectedHit(h, target, true) / Math.Max(0.05f, h.AttackInterval));
         }
 
         /// <summary>Same-level monster hits (no crit) the hunter survives.</summary>
@@ -174,7 +201,9 @@ namespace ProjectJ.Gameplay
         {
             var m = SpotMonster(level);
             var h = FieldHunter(cls, level);
-            return h.MaxHealth / Math.Max(1f, m.Stats.Attack * DamageCalculator.DefenseFactor(h.Defense));
+            var attacker = m.Stats;
+            attacker.CritChance = 0f;
+            return h.MaxHealth / Math.Max(1f, ExpectedHit(attacker, h, true));
         }
 
         /// <summary>Markdown: one row per level spot.</summary>
@@ -182,7 +211,7 @@ namespace ProjectJ.Gameplay
         {
             var sb = new StringBuilder();
             sb.AppendLine();
-            sb.AppendLine("## 사냥터 (레벨당 구역 1개 · 고급 필드 장비 · 스탯 포인트 전부 공격 스탯 · 기본공격 기준)");
+            sb.AppendLine("## 사냥터 (레벨당 구역 1개 · 고급 필드 장비 · 기본공격 기준)");
             sb.AppendLine();
             sb.AppendLine("| Lv | 몬스터 | HP | 공격 | 방어 | EXP | 레벨업 처치 수 | 칼날무희 처치(s) | 방벽수 처치(s) | 별자리술사 처치(s) | 칼날무희 버티는 타수 | 방벽수 버티는 타수 |");
             sb.AppendLine("|---|---|---|---|---|---|---|---|---|---|---|---|");
@@ -195,6 +224,60 @@ namespace ProjectJ.Gameplay
                               $"{HitsToDie(ClassId.BladeDancer, lv):0.#} | {HitsToDie(ClassId.Bulwark, lv):0.#} |");
             }
             return sb.ToString();
+        }
+
+        // ---------- 새 장비 비교 (HUD 장착 알림) ----------
+
+        /// <summary>
+        /// Combat power of a character wearing <paramref name="worn"/> against a same-level standard monster
+        /// (√(DPS × 유효 HP), every 세부 능력치 and set bonus counted; conditional 6세트 effects ignored).
+        /// </summary>
+        public static float CombatPower(in ClassGrowthProfile profile, int level, ItemInstance[] worn)
+        {
+            var bonus = new StatBonus();
+            if (worn != null) foreach (var item in worn) item?.AddTo(ref bonus);
+            ItemSets.AddBonuses(worn, ref bonus);
+            var s = StatFormula.Derive(profile, level, bonus);
+            var monster = new CombatStats
+            {
+                MaxHealth = MonsterCurve.Health(level), Attack = MonsterCurve.Attack(level), Defense = MonsterCurve.Defense(level),
+                CritMultiplier = 1.5f, AttackInterval = 1f,
+                Evasion = Math.Min(0.15f, Math.Max(0, level - 1) * 0.012f), // same as CharacterData.EffectiveEvasion
+            };
+            float dps = (ExpectedHit(s, monster, true) + ExpectedHit(s, monster, false)) * 0.5f / Math.Max(0.1f, s.AttackInterval);
+            float taken = (ExpectedHit(monster, s, true) + ExpectedHit(monster, s, false)) * 0.5f;
+            float ehp = s.MaxHealth * monster.Attack / Math.Max(0.01f, taken);
+            return (float)Math.Sqrt(Math.Max(0f, dps) * Math.Max(0f, ehp));
+        }
+
+        /// <summary>
+        /// How much stronger (fraction, 0.05 = +5%) the character gets by wearing <paramref name="item"/> in its best slot
+        /// (rings: whichever ring it replaces better). ≤ 0 when it is not an upgrade or can't be worn (class / level).
+        /// </summary>
+        public static float UpgradeGain(PlayerProgression progression, ItemInstance item, out EquipSlot slot)
+        {
+            slot = default;
+            if (progression == null || item == null || progression.Class == null) return 0f;
+            if (!item.CanBeWornBy((int)progression.Class.Id) || item.RequiredLevel > progression.Level) return 0f;
+            var current = progression.Equipment.Slots;
+            foreach (var worn in current) if (worn != null && worn.Uid == item.Uid) return 0f; // already worn
+            var profile = progression.Profile;
+            float before = CombatPower(profile, progression.Level, current);
+            if (before <= 0f) return 0f;
+            float best = 0f;
+            var candidates = item.SlotType == ItemSlotType.Ring ? new[] { EquipSlot.Ring1, EquipSlot.Ring2 } : new[] { ItemStats.DefaultSlot(item.SlotType) };
+            foreach (var candidate in candidates)
+            {
+                var trial = (ItemInstance[])current.Clone();
+                trial[(int)candidate] = item;
+                float gain = CombatPower(profile, progression.Level, trial) / before - 1f;
+                if (gain > best)
+                {
+                    best = gain;
+                    slot = candidate;
+                }
+            }
+            return best;
         }
 
         /// <summary>Markdown section for docs/BALANCE.md.</summary>

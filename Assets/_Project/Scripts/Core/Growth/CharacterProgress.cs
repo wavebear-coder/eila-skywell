@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace ProjectJ.Core.Growth
 {
     /// <summary>
-    /// One character's growth state: level, EXP, free stat points and points spent per stat.
+    /// One character's growth state: level, EXP and learned skill books (stats grow automatically — GDD §5).
     /// Pure data + rules; the save system (Phase 6) serializes this.
     /// </summary>
     [Serializable]
@@ -12,8 +12,6 @@ namespace ProjectJ.Core.Growth
     {
         public int Level = 1;
         public int Exp;
-        public int FreePoints;
-        public PrimaryStats Allocated;
         /// <summary>Skill ids learned from skill books (스킬서).</summary>
         public List<string> LearnedSkills = new List<string>();
 
@@ -41,27 +39,10 @@ namespace ProjectJ.Core.Growth
             {
                 Exp -= ExpToNext;
                 Level++;
-                FreePoints += LevelCurve.StatPointsPerLevel;
                 gained++;
             }
             if (IsMaxLevel) Exp = 0;
             return gained;
-        }
-
-        public bool TryAllocate(PrimaryStat stat)
-        {
-            if (FreePoints <= 0) return false;
-            FreePoints--;
-            Allocated[stat] += 1f;
-            return true;
-        }
-
-        public void ResetAllocation()
-        {
-            int spent = (int)Math.Round(Allocated.Strength + Allocated.Agility + Allocated.Intelligence +
-                                        Allocated.Vitality + Allocated.Spirit + Allocated.Luck);
-            FreePoints += spent;
-            Allocated = default;
         }
     }
 }

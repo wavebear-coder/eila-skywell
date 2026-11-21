@@ -46,6 +46,8 @@ namespace ProjectJ.Core.Combat
         public const float VarianceMin = 0.95f;
         public const float VarianceMax = 1.05f;
         public const int MinimumDamage = 1;
+        /// <summary>극대화: maximum damage roll × this.</summary>
+        public const float MaximizeBonus = 1.2f;
 
         public static float DefenseFactor(float defense)
         {
@@ -58,12 +60,15 @@ namespace ProjectJ.Core.Combat
             CombatStats defender,
             float skillMultiplier,
             IRandomSource random,
-            float elementMultiplier = 1f)
+            float elementMultiplier = 1f,
+            float maximizeChance = 0f)
         {
             if (random == null) throw new ArgumentNullException(nameof(random));
 
             bool isCritical = random.NextFloat() < attacker.CritChance;
             float variance = VarianceMin + (VarianceMax - VarianceMin) * random.NextFloat();
+            // 극대화: rolled only when the attacker has it, so other hits keep the same random sequence.
+            if (maximizeChance > 0f && random.NextFloat() < maximizeChance) variance = VarianceMax * MaximizeBonus;
 
             float raw = attacker.Attack * Math.Max(0f, skillMultiplier)
                         * DefenseFactor(defender.Defense)

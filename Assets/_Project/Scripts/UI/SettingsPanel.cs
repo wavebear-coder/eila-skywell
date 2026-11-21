@@ -12,7 +12,7 @@ namespace ProjectJ.UI
         private readonly GameObject _root, _confirm;
         private readonly Text _status, _shakeLabel;
         private readonly Image _shakeBg, _fpsBg, _potionBg;
-        private readonly Text _fpsLabel, _potionLabel;
+        private readonly Text _fpsLabel, _potionLabel, _potionHpLabel;
 
         public bool IsOpen => _root.activeSelf;
 
@@ -77,6 +77,15 @@ namespace ProjectJ.UI
             Anchor(potion.background.rectTransform, new Vector2(1f, 1f), new Vector2(-190f, -310f), new Vector2(300f, 64f));
             _potionBg = potion.background;
             _potionLabel = potion.label;
+
+            // 자동 물약 HP 기준: − [HP 40% 이하] +
+            var minus = NewButton(frame, "AutoPotionHpDown", "−", 36, new Color(0.3f, 0.32f, 0.38f), () => StepPotionHp(-1));
+            Anchor(minus.background.rectTransform, new Vector2(1f, 1f), new Vector2(-305f, -390f), new Vector2(70f, 64f));
+            var plus = NewButton(frame, "AutoPotionHpUp", "+", 36, new Color(0.3f, 0.32f, 0.38f), () => StepPotionHp(1));
+            Anchor(plus.background.rectTransform, new Vector2(1f, 1f), new Vector2(-75f, -390f), new Vector2(70f, 64f));
+            _potionHpLabel = NewText("AutoPotionHp", frame, 26, TextAnchor.MiddleCenter);
+            Anchor(_potionHpLabel.rectTransform, new Vector2(1f, 1f), new Vector2(-190f, -390f), new Vector2(160f, 64f));
+            _potionHpLabel.supportRichText = true;
             RefreshShake();
 
             // Confirmation overlay.
@@ -101,6 +110,12 @@ namespace ProjectJ.UI
             _root.SetActive(false);
         }
 
+        private void StepPotionHp(int direction)
+        {
+            GameSettings.AutoPotionHpPercent += direction * GameSettings.AutoPotionHpStep;
+            RefreshShake();
+        }
+
         public void SetOpen(bool open)
         {
             _root.SetActive(open);
@@ -120,6 +135,9 @@ namespace ProjectJ.UI
             bool auto = GameSettings.AutoPotion;
             _potionBg.color = auto ? new Color(0.25f, 0.62f, 0.95f, 0.9f) : new Color(0.2f, 0.2f, 0.24f, 0.9f);
             _potionLabel.text = auto ? "자동 물약 ON" : "자동 물약 OFF";
+            if (_potionHpLabel != null)
+                _potionHpLabel.text = $"HP <color=#FFD25A>{GameSettings.AutoPotionHpPercent}%</color> 이하" +
+                                      (auto ? "" : "\n<size=18><color=#888888>(꺼짐)</color></size>");
         }
 
         public void Refresh()

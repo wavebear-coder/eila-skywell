@@ -47,6 +47,8 @@ namespace ProjectJ.UI
         public event Action<string, Color> Message;
         /// <summary>(item, equipment of the current character) — opens the enhancement window.</summary>
         public event Action<ItemInstance, EquipmentSet> EnhanceRequested;
+        /// <summary>The 물약 button (consumables window).</summary>
+        public event Action PotionsRequested;
 
         public bool IsOpen => _root.activeSelf;
 
@@ -65,6 +67,8 @@ namespace ProjectJ.UI
 
             var close = NewButton(frame, "Close", "닫기", 30, new Color(0.5f, 0.3f, 0.3f), () => SetOpen(false));
             Anchor(close.background.rectTransform, new Vector2(1f, 1f), new Vector2(-100f, -50f), new Vector2(140f, 60f));
+            var potions = NewButton(frame, "Potions", "물약", 30, new Color(0.3f, 0.5f, 0.4f), () => PotionsRequested?.Invoke());
+            Anchor(potions.background.rectTransform, new Vector2(1f, 1f), new Vector2(-260f, -50f), new Vector2(140f, 60f));
 
             // Equipment: 3 × 4 grid on the left.
             for (int p = 0; p < GridOrder.Length; p++)

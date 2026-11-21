@@ -50,8 +50,9 @@ namespace ProjectJ.Core.Items
     }
 
     /// <summary>
-    /// Stats an item can carry (main/sub stat or option line). Only AttackSpeedPct is a percentage; 치명타·명중·회피·
-    /// 이동 속도 are ratings converted by <see cref="StatRatings"/>. Values are saved as ints, so append only.
+    /// Stats an item can carry (main/sub stat or option line). "…Pct" stats are percentages; 치명타·명중·회피·
+    /// 치명타 저항 and their 일반공격/스킬 variants are ratings (10 = 1%, <see cref="StatRatings"/>). Values are saved as
+    /// ints, so append only. The six 1차 스탯 (힘…행운) are legacy: no longer generated, converted on load.
     /// </summary>
     public enum ItemStat
     {
@@ -63,6 +64,7 @@ namespace ProjectJ.Core.Items
         AttackSpeedPct,
         /// <summary>이동 속도 rating (1 = +0.01 m/s).</summary>
         MoveSpeed,
+        // ---- legacy 1차 스탯 (removed; kept only so old saves load — converted by SaveRules v4) ----
         Strength,
         Agility,
         Intelligence,
@@ -91,6 +93,65 @@ namespace ProjectJ.Core.Items
         HpRegenPct,
         /// <summary>MP 재생: % of max MP per 5 seconds.</summary>
         MpRegen,
+
+        // ---- 세부 능력치 (GDD §5.2). Ratings: 10 = 1%. "…Pct": percent. ----
+        BasicAttackPower,
+        SkillAttackPower,
+        DamagePct,
+        StatusTargetDamagePct,
+        BossDamagePct,
+        /// <summary>관통: flat defense ignored.</summary>
+        Penetration,
+        BasicArmorIgnorePct,
+        SkillArmorIgnorePct,
+        BasicAccuracy,
+        SkillAccuracy,
+        HitRatePct,
+        BasicHitRatePct,
+        SkillHitRatePct,
+        BasicCrit,
+        SkillCrit,
+        CritRatePct,
+        BasicCritRatePct,
+        SkillCritRatePct,
+        /// <summary>극대화: damage roll forced to its maximum and +20%.</summary>
+        MaximizePct,
+        CastSpeedPct,
+        StatusHitPct,
+        BasicDefense,
+        SkillDefense,
+        BasicDamageReductionPct,
+        SkillDamageReductionPct,
+        BasicEvasion,
+        SkillEvasion,
+        EvasionRatePct,
+        BasicEvasionRatePct,
+        SkillEvasionRatePct,
+        CritResist,
+        BasicCritResist,
+        SkillCritResist,
+        CritDamageReductionPct,
+        StatusResistPct,
+        StatusDurationReductionPct,
+        MaxHealthPct,
+        HealingReceivedPct,
+        PotionHealPct,
+        MaxMana,
+        ManaCostReductionPct,
+        MoveSpeedPct,
+        HealPowerPct,
+        ExpGainPct,
+        GoldGainPct,
+        DropRatePct,
+    }
+
+    /// <summary>Stat window tabs (GDD §5.2): 공격 / 방어 / 보조. Legacy = removed 1차 스탯.</summary>
+    public enum StatCategory
+    {
+        Attack,
+        Defense,
+        Utility,
+        Legacy,
     }
 
     /// <summary>Rating → effect conversion for the number-valued stats (one place to rebalance).</summary>
@@ -106,6 +167,9 @@ namespace ProjectJ.Core.Items
         public static float Accuracy(float rating) => rating / AccuracyPerPercent / 100f;
         public static float Evasion(float rating) => rating / EvasionPerPercent / 100f;
         public static float MoveSpeed(float rating) => rating * MoveSpeedPerPoint;
+
+        /// <summary>Any probability rating (치명타 저항, 일반공격/스킬 명중·치명타·회피 …): 10 = 1%.</summary>
+        public static float Fraction(float rating) => rating / 10f / 100f;
     }
 
     public static class ItemGrades
@@ -165,32 +229,64 @@ namespace ProjectJ.Core.Items
 
     public static class ItemStats
     {
-        public const int Count = 22;
+        public const int Count = (int)ItemStat.DropRatePct + 1;
 
         /// <summary>HP/MP 재생 values are "% per this many seconds".</summary>
         public const float RegenPeriodSeconds = 5f;
 
-        /// <summary>Caps for the capped special stats (as fractions).</summary>
-        public const float MaxCooldownReduction = 0.5f, MaxDamageReduction = 0.3f;
+        /// <summary>Caps (as fractions).</summary>
+        public const float MaxCooldownReduction = 0.5f, MaxDamageReduction = 0.3f, MaxArmorIgnore = 0.5f,
+            MaxStatusDurationReduction = 0.5f, MaxManaCostReduction = 0.5f;
 
-        public static bool IsPercent(ItemStat stat) =>
-            stat == ItemStat.AttackSpeedPct || IsSpecial(stat);
+        public static bool IsLegacy(ItemStat stat) => stat >= ItemStat.Strength && stat <= ItemStat.Luck;
 
-        /// <summary>Special options (영웅 이상): rolled from the slot's special pool, shown separately.</summary>
-        public static bool IsSpecial(ItemStat stat) => stat >= ItemStat.CritDamagePct;
+        private static bool[] _percent;
+
+        /// <summary>Percent-valued stats: every "…Pct" stat plus MP 재생.</summary>
+        public static bool IsPercent(ItemStat stat)
+        {
+            if (_percent == null)
+            {
+                var table = new bool[Count];
+                for (int i = 0; i < Count; i++) table[i] = ((ItemStat)i).ToString().EndsWith("Pct") || (ItemStat)i == ItemStat.MpRegen;
+                _percent = table;
+            }
+            int index = (int)stat;
+            return index >= 0 && index < _percent.Length && _percent[index];
+        }
+
+        private static readonly ItemStat[] WeaponSpecials =
+        {
+            ItemStat.CritDamagePct, ItemStat.SkillDamagePct, ItemStat.BasicAttackDamagePct, ItemStat.LifestealPct, ItemStat.HpRegenPct,
+            ItemStat.MpRegen, ItemStat.DamagePct, ItemStat.StatusTargetDamagePct, ItemStat.BasicArmorIgnorePct, ItemStat.SkillArmorIgnorePct,
+            ItemStat.MaximizePct, ItemStat.StatusHitPct, ItemStat.CritRatePct, ItemStat.BasicCritRatePct, ItemStat.SkillCritRatePct,
+            ItemStat.HitRatePct, ItemStat.BasicHitRatePct, ItemStat.SkillHitRatePct,
+        };
+
+        private static readonly ItemStat[] ArmorSpecials =
+        {
+            ItemStat.CritDamagePct, ItemStat.SkillDamagePct, ItemStat.BasicAttackDamagePct, ItemStat.DamageReductionPct, ItemStat.HpRegenPct,
+            ItemStat.MpRegen, ItemStat.BasicDamageReductionPct, ItemStat.SkillDamageReductionPct, ItemStat.EvasionRatePct,
+            ItemStat.BasicEvasionRatePct, ItemStat.SkillEvasionRatePct, ItemStat.CritDamageReductionPct,
+        };
+
+        private static readonly ItemStat[] AccessorySpecials =
+        {
+            ItemStat.CritDamagePct, ItemStat.SkillDamagePct, ItemStat.BasicAttackDamagePct, ItemStat.CooldownReductionPct,
+            ItemStat.DamageReductionPct, ItemStat.HpRegenPct, ItemStat.MpRegen, ItemStat.DamagePct, ItemStat.MaximizePct,
+            ItemStat.StatusHitPct, ItemStat.CritRatePct, ItemStat.HitRatePct, ItemStat.EvasionRatePct,
+        };
+
+        /// <summary>Special options (전설 이상): rolled from the group's special pool, shown separately.</summary>
+        public static bool IsSpecial(ItemStat stat) =>
+            Array.IndexOf(WeaponSpecials, stat) >= 0 || Array.IndexOf(ArmorSpecials, stat) >= 0 || Array.IndexOf(AccessorySpecials, stat) >= 0;
 
         /// <summary>
-        /// Special option pool by item group (all 8 specials minus the group's exclusions):
-        /// 무기·보조 — no 받는 피해 감소 / 재사용 대기시간 감소; 방어구 (투구·갑옷·바지·장갑·신발·어깨) — no 흡혈 / 재사용 대기시간 감소;
-        /// 장신구 (목걸이·반지·팔찌) — no 흡혈.
+        /// Special option pool by item group. Exclusions (GDD §7.3): 무기·보조 — no 받는 피해 감소 / 재사용 대기시간 감소;
+        /// 방어구 — no 흡혈 / 재사용 대기시간 감소; 장신구 — no 흡혈.
         /// </summary>
-        public static ItemStat[] SpecialPool(ItemSlotType type)
-        {
-            var pool = new System.Collections.Generic.List<ItemStat>();
-            for (var s = ItemStat.CritDamagePct; s <= ItemStat.MpRegen; s++)
-                if (!ExcludedSpecial(type, s)) pool.Add(s);
-            return pool.ToArray();
-        }
+        public static ItemStat[] SpecialPool(ItemSlotType type) =>
+            (ItemStat[])(IsWeaponGroup(type) ? WeaponSpecials : IsAccessory(type) ? AccessorySpecials : ArmorSpecials).Clone();
 
         public static bool IsWeaponGroup(ItemSlotType t) => t == ItemSlotType.Weapon || t == ItemSlotType.Offhand;
 
@@ -198,11 +294,51 @@ namespace ProjectJ.Core.Items
 
         public static bool IsArmorGroup(ItemSlotType t) => !IsWeaponGroup(t) && !IsAccessory(t);
 
-        private static bool ExcludedSpecial(ItemSlotType type, ItemStat stat)
+        /// <summary>Stat window tab. HP-related and 받는 회복량 / 물약 회복량 are 보조.</summary>
+        public static StatCategory CategoryOf(ItemStat stat)
         {
-            if (IsWeaponGroup(type)) return stat == ItemStat.DamageReductionPct || stat == ItemStat.CooldownReductionPct;
-            if (IsAccessory(type)) return stat == ItemStat.LifestealPct;
-            return stat == ItemStat.LifestealPct || stat == ItemStat.CooldownReductionPct; // 방어구
+            if (IsLegacy(stat)) return StatCategory.Legacy;
+            switch (stat)
+            {
+                case ItemStat.Defense:
+                case ItemStat.BasicDefense:
+                case ItemStat.SkillDefense:
+                case ItemStat.DamageReductionPct:
+                case ItemStat.BasicDamageReductionPct:
+                case ItemStat.SkillDamageReductionPct:
+                case ItemStat.Evasion:
+                case ItemStat.BasicEvasion:
+                case ItemStat.SkillEvasion:
+                case ItemStat.EvasionRatePct:
+                case ItemStat.BasicEvasionRatePct:
+                case ItemStat.SkillEvasionRatePct:
+                case ItemStat.CritResist:
+                case ItemStat.BasicCritResist:
+                case ItemStat.SkillCritResist:
+                case ItemStat.CritDamageReductionPct:
+                case ItemStat.StatusResistPct:
+                case ItemStat.StatusDurationReductionPct:
+                    return StatCategory.Defense;
+                case ItemStat.MaxHealth:
+                case ItemStat.MaxHealthPct:
+                case ItemStat.HpRegenPct:
+                case ItemStat.HealingReceivedPct:
+                case ItemStat.PotionHealPct:
+                case ItemStat.MaxMana:
+                case ItemStat.MpRegen:
+                case ItemStat.ManaCostReductionPct:
+                case ItemStat.CooldownReductionPct:
+                case ItemStat.MoveSpeed:
+                case ItemStat.MoveSpeedPct:
+                case ItemStat.HealPowerPct:
+                case ItemStat.LifestealPct:
+                case ItemStat.ExpGainPct:
+                case ItemStat.GoldGainPct:
+                case ItemStat.DropRatePct:
+                    return StatCategory.Utility;
+                default:
+                    return StatCategory.Attack;
+            }
         }
 
         public static string DisplayName(ItemStat stat)
@@ -225,6 +361,52 @@ namespace ProjectJ.Core.Items
                 case ItemStat.LifestealPct: return "흡혈";
                 case ItemStat.HpRegenPct: return "HP 재생";
                 case ItemStat.MpRegen: return "MP 재생";
+                case ItemStat.BasicAttackPower: return "일반공격력";
+                case ItemStat.SkillAttackPower: return "스킬공격력";
+                case ItemStat.DamagePct: return "피해량 증가";
+                case ItemStat.StatusTargetDamagePct: return "상태이상 대상 피해 증가";
+                case ItemStat.BossDamagePct: return "보스 피해 증가";
+                case ItemStat.Penetration: return "관통";
+                case ItemStat.BasicArmorIgnorePct: return "일반공격 방어력 무시";
+                case ItemStat.SkillArmorIgnorePct: return "스킬 방어력 무시";
+                case ItemStat.BasicAccuracy: return "일반공격 명중";
+                case ItemStat.SkillAccuracy: return "스킬 명중";
+                case ItemStat.HitRatePct: return "명중률";
+                case ItemStat.BasicHitRatePct: return "일반공격 명중률";
+                case ItemStat.SkillHitRatePct: return "스킬 명중률";
+                case ItemStat.BasicCrit: return "일반공격 치명타";
+                case ItemStat.SkillCrit: return "스킬 치명타";
+                case ItemStat.CritRatePct: return "치명타 확률";
+                case ItemStat.BasicCritRatePct: return "일반공격 치명타 확률";
+                case ItemStat.SkillCritRatePct: return "스킬 치명타 확률";
+                case ItemStat.MaximizePct: return "극대화 확률";
+                case ItemStat.CastSpeedPct: return "스킬 시전 속도";
+                case ItemStat.StatusHitPct: return "상태이상 적중률";
+                case ItemStat.BasicDefense: return "일반공격 방어력";
+                case ItemStat.SkillDefense: return "스킬 방어력";
+                case ItemStat.BasicDamageReductionPct: return "일반공격 받는 피해 감소";
+                case ItemStat.SkillDamageReductionPct: return "스킬 받는 피해 감소";
+                case ItemStat.BasicEvasion: return "일반공격 회피";
+                case ItemStat.SkillEvasion: return "스킬 회피";
+                case ItemStat.EvasionRatePct: return "회피율";
+                case ItemStat.BasicEvasionRatePct: return "일반공격 회피율";
+                case ItemStat.SkillEvasionRatePct: return "스킬 회피율";
+                case ItemStat.CritResist: return "치명타 저항";
+                case ItemStat.BasicCritResist: return "일반공격 치명타 저항";
+                case ItemStat.SkillCritResist: return "스킬 치명타 저항";
+                case ItemStat.CritDamageReductionPct: return "치명타 피해 감소";
+                case ItemStat.StatusResistPct: return "상태이상 저항";
+                case ItemStat.StatusDurationReductionPct: return "상태이상 지속시간 감소";
+                case ItemStat.MaxHealthPct: return "최대 HP";
+                case ItemStat.HealingReceivedPct: return "받는 회복량";
+                case ItemStat.PotionHealPct: return "물약 회복량";
+                case ItemStat.MaxMana: return "최대 MP";
+                case ItemStat.ManaCostReductionPct: return "MP 소모 감소";
+                case ItemStat.MoveSpeedPct: return "이동 속도 증가";
+                case ItemStat.HealPowerPct: return "회복량 증가";
+                case ItemStat.ExpGainPct: return "경험치 획득";
+                case ItemStat.GoldGainPct: return "골드 획득";
+                case ItemStat.DropRatePct: return "아이템 드롭률";
                 case ItemStat.Strength: return "힘";
                 case ItemStat.Agility: return "민첩";
                 case ItemStat.Intelligence: return "지능";
@@ -235,6 +417,7 @@ namespace ProjectJ.Core.Items
             }
         }
 
+        /// <summary>Reductions read "감소 5%"; other percents "+5%"; ratings / flat "+50".</summary>
         public static string Format(ItemStat stat, float value)
         {
             switch (stat)
@@ -243,7 +426,12 @@ namespace ProjectJ.Core.Items
                 case ItemStat.MpRegen: return $"{DisplayName(stat)} +{value:0.##}%/5초";
                 case ItemStat.LifestealPct: return $"{DisplayName(stat)} {value:0.#}% (일반 공격)";
                 case ItemStat.CooldownReductionPct:
-                case ItemStat.DamageReductionPct: return $"{DisplayName(stat)} {value:0.#}%";
+                case ItemStat.DamageReductionPct:
+                case ItemStat.BasicDamageReductionPct:
+                case ItemStat.SkillDamageReductionPct:
+                case ItemStat.CritDamageReductionPct:
+                case ItemStat.StatusDurationReductionPct:
+                case ItemStat.ManaCostReductionPct: return $"{DisplayName(stat)} {value:0.#}%";
                 default: return IsPercent(stat) ? $"{DisplayName(stat)} +{value:0.#}%" : $"{DisplayName(stat)} +{value:0}";
             }
         }
@@ -261,18 +449,41 @@ namespace ProjectJ.Core.Items
                 case ItemStat.MoveSpeed: return (10f, 20f, 0.3f);
                 case ItemStat.Accuracy: return (10f, 25f, 0.8f);
                 case ItemStat.Evasion: return (8f, 18f, 0.5f);
-                // Specials: rolled with SpecialRange (per grade); this returns the 신화 range for reference.
-                case ItemStat.CritDamagePct:
-                case ItemStat.SkillDamagePct:
-                case ItemStat.BasicAttackDamagePct:
-                case ItemStat.CooldownReductionPct:
-                case ItemStat.DamageReductionPct:
-                case ItemStat.LifestealPct:
-                case ItemStat.HpRegenPct:
-                case ItemStat.MpRegen:
-                    var (lo, hi) = SpecialRange(stat, ItemGrade.Mythic);
-                    return (lo, hi, 0f);
-                default: return (1f, 3f, 0.3f); // primary stats
+                case ItemStat.BasicAttackPower:
+                case ItemStat.SkillAttackPower: return (3f, 6f, 0.8f);
+                case ItemStat.Penetration: return (2f, 4f, 0.6f);
+                case ItemStat.BasicAccuracy:
+                case ItemStat.SkillAccuracy: return (15f, 35f, 1f);
+                case ItemStat.BasicCrit:
+                case ItemStat.SkillCrit: return (15f, 35f, 0.7f);
+                case ItemStat.CastSpeedPct: return (2f, 5f, 0.05f);
+                case ItemStat.BasicDefense:
+                case ItemStat.SkillDefense: return (3f, 6f, 0.7f);
+                case ItemStat.BasicEvasion:
+                case ItemStat.SkillEvasion: return (12f, 25f, 0.7f);
+                case ItemStat.CritResist: return (10f, 25f, 0.6f);
+                case ItemStat.BasicCritResist:
+                case ItemStat.SkillCritResist: return (15f, 35f, 0.8f);
+                case ItemStat.StatusResistPct:
+                case ItemStat.StatusDurationReductionPct: return (3f, 6f, 0.05f);
+                case ItemStat.MaxHealthPct: return (2f, 4f, 0.03f);
+                case ItemStat.HealingReceivedPct:
+                case ItemStat.PotionHealPct: return (3f, 6f, 0.05f);
+                case ItemStat.MaxMana: return (8f, 20f, 2f);
+                case ItemStat.ManaCostReductionPct: return (2f, 4f, 0.03f);
+                case ItemStat.MoveSpeedPct: return (2f, 4f, 0.03f);
+                case ItemStat.HealPowerPct: return (3f, 6f, 0.06f);
+                case ItemStat.BossDamagePct:
+                case ItemStat.ExpGainPct:
+                case ItemStat.GoldGainPct:
+                case ItemStat.DropRatePct: return (2f, 5f, 0f);
+                default:
+                    if (IsSpecial(stat))
+                    {
+                        var (lo, hi) = SpecialRange(stat, ItemGrade.Mythic); // reference only: specials use SpecialRange
+                        return (lo, hi, 0f);
+                    }
+                    return (1f, 3f, 0.3f); // legacy primary stats
             }
         }
 
@@ -293,6 +504,24 @@ namespace ProjectJ.Core.Items
                 case ItemStat.LifestealPct: return mythic ? (4.5f, 7f) : (2.5f, 5f);
                 case ItemStat.HpRegenPct:
                 case ItemStat.MpRegen: return mythic ? (0.75f, 1f) : (0.55f, 0.8f);
+                case ItemStat.DamagePct: return mythic ? (3f, 5f) : (2f, 4f);
+                case ItemStat.StatusTargetDamagePct:
+                case ItemStat.BasicArmorIgnorePct:
+                case ItemStat.SkillArmorIgnorePct: return mythic ? (6f, 9f) : (4f, 7f);
+                case ItemStat.MaximizePct: return mythic ? (5f, 8f) : (3f, 6f);
+                case ItemStat.StatusHitPct: return mythic ? (8f, 13f) : (5f, 10f);
+                case ItemStat.CritRatePct:
+                case ItemStat.HitRatePct: return mythic ? (3f, 5f) : (2f, 4f);
+                case ItemStat.BasicCritRatePct:
+                case ItemStat.SkillCritRatePct:
+                case ItemStat.BasicHitRatePct:
+                case ItemStat.SkillHitRatePct: return mythic ? (4f, 6f) : (3f, 5f);
+                case ItemStat.EvasionRatePct: return mythic ? (2.5f, 4f) : (1.5f, 3f);
+                case ItemStat.BasicEvasionRatePct:
+                case ItemStat.SkillEvasionRatePct: return mythic ? (3.5f, 5f) : (2.5f, 4f);
+                case ItemStat.BasicDamageReductionPct:
+                case ItemStat.SkillDamageReductionPct: return mythic ? (4.5f, 6.5f) : (3f, 5f);
+                case ItemStat.CritDamageReductionPct: return mythic ? (8f, 13f) : (5f, 10f);
                 default: return (0f, 0f);
             }
         }

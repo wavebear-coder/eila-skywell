@@ -27,5 +27,5 @@ MonoBehaviour:
   ClassExclusive: 0
   RequiredClass: 0
   IconKey: 
-  OptionPool: 080000000a0000000b00000003000000i
+  OptionPool: 03000000240000000c0000001f0000003d000000400000003b000000i
   SetId: set_rift_eye

@@ -17,6 +17,8 @@ namespace ProjectJ.Gameplay
 
         /// <summary>(message, colour) for HUD toasts.</summary>
         public static event Action<string, Color> Collected;
+        /// <summary>An equipment item went into the bag (the HUD offers to wear it when it is an upgrade).</summary>
+        public static event Action<ItemInstance> ItemCollected;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics() => Collected = null;
@@ -113,6 +115,7 @@ namespace ProjectJ.Gameplay
             {
                 if (!_bag.TryAdd(Item)) return;
                 Collected?.Invoke($"획득: {Item.DisplayName}", ItemCatalog.GradeColor(Item.Grade));
+                ItemCollected?.Invoke(Item);
             }
             else
             {

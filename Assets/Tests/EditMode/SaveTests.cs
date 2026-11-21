@@ -28,8 +28,6 @@ namespace ProjectJ.Tests.EditMode
             var cls = data.GetOrAddClass(1);
             cls.Progress.Level = 12;
             cls.Progress.Exp = 40;
-            cls.Progress.FreePoints = 3;
-            cls.Progress.Allocated = new PrimaryStats(2, 0, 0, 1, 0, 0);
             var helm = Item(11, ItemSlotType.Helmet);
             helm.SetId = ItemSets.RiftLord;
             cls.Equipment.Add(new EquippedItem { Slot = (int)EquipSlot.Helmet, Item = helm });
@@ -57,7 +55,6 @@ namespace ProjectJ.Tests.EditMode
 
             var cls = back.FindClass(1);
             Assert.AreEqual(12, cls.Progress.Level);
-            Assert.AreEqual(2f, cls.Progress.Allocated.Strength);
             var equipment = SaveRules.ToEquipment(cls);
             Assert.AreEqual(11, equipment[EquipSlot.Helmet].Uid);
             Assert.AreEqual(ItemSets.RiftLord, equipment[EquipSlot.Helmet].SetId);

@@ -94,6 +94,66 @@ namespace ProjectJ.Gameplay
             return new Vector3(x, 0f, RowZ[r][Mathf.Min(row, RowZ[r].Length - 1)]);
         }
 
+        /// <summary>North–south travel lane between spot columns 3 and 4 (x = 0 and 18): no spot, no props.</summary>
+        public const float LaneX = FirstColumnX + SpotSpacing * 2.5f;
+
+        /// <summary>East–west lane just north of a spot row (half-way to the next row).</summary>
+        public static float LaneZNorthOf(int level) => PositionOf(level).z + SpotSpacing * 0.5f;
+
+        /// <summary>True if <paramref name="p"/> is within <paramref name="margin"/> of a travel lane (props stay off them).</summary>
+        public static bool OnLane(Vector3 p, float margin)
+        {
+            RegionBounds(0, out float north, out _);
+            if (Mathf.Abs(p.x - LaneX) < margin && p.z < north + 6f) return true;
+            foreach (var rows in RowZ)
+                foreach (float z in rows)
+                    if (Mathf.Abs(p.z - (z + SpotSpacing * 0.5f)) < margin) return true;
+            return false;
+        }
+
+        /// <summary>
+        /// Walking route between two points that avoids crossing other spots: leave the current spot (or the town gate)
+        /// northwards to its lane, take the north–south lane, then the target row's lane, then step into the target.
+        /// </summary>
+        public static List<Vector3> Route(Vector3 from, Vector3 to, Vector3? townGate)
+        {
+            var route = new List<Vector3>();
+            void Add(float x, float z)
+            {
+                var p = new Vector3(x, 0f, z);
+                if (route.Count == 0 ? CombatantRegistry.FlatDistance(from, p) > 0.5f : CombatantRegistry.FlatDistance(route[route.Count - 1], p) > 0.5f)
+                    route.Add(p);
+            }
+            bool fromTown = townGate.HasValue && from.z > townGate.Value.z;
+            bool toTown = townGate.HasValue && to.z > townGate.Value.z;
+            float exitZ, entryZ;
+            if (fromTown)
+            {
+                Add(townGate.Value.x, townGate.Value.z);
+                exitZ = townGate.Value.z - 2f;
+            }
+            else if (TryFindSpot(from, out var a))
+            {
+                exitZ = LaneZNorthOf(a.Level);
+                Add(from.x, exitZ);
+            }
+            else exitZ = from.z;
+
+            if (toTown) entryZ = townGate.Value.z - 2f;
+            else if (TryFindSpot(to, out var b)) entryZ = LaneZNorthOf(b.Level);
+            else entryZ = to.z;
+
+            Add(LaneX, exitZ);
+            Add(LaneX, entryZ);
+            if (toTown)
+            {
+                Add(townGate.Value.x, townGate.Value.z);
+            }
+            else Add(to.x, entryZ);
+            Add(to.x, to.z);
+            return route;
+        }
+
         /// <summary>North / south edge (z) of a region including its spots.</summary>
         public static void RegionBounds(int region, out float northZ, out float southZ)
         {

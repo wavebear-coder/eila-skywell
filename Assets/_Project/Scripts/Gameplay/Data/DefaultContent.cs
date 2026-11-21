@@ -24,55 +24,45 @@ namespace ProjectJ.Gameplay
 
         public static ClassData CreateClass(ClassId id)
         {
+            // GDD §5: Lv.1 stats (no equipment) + automatic growth per level (공격 / 방어 / HP / MP / 명중 / 회피 / 회복량).
+            // Growth folds in what the old stat points gave, so Lv.30 power matches the old "all points into attack" build.
             switch (id)
             {
-                // Lv.1 ≈ HP 420 · ATK 20 · DEF 20 · 치명 8% · 공속 0.9s
                 case ClassId.Bulwark:
                     return Class(id, "방벽수", "탱커 · 근접", ClassMechanic.Guard,
-                        Body("Bulwark", "방벽수", hp: 300f, atk: 11f, def: 15f, crit: 0.07f, critMult: 1.5f,
-                            move: 4.5f, range: 1.7f, interval: 0.92f, new Color(0.45f, 0.6f, 0.85f), 1.1f),
-                        basePrimary: new PrimaryStats(8, 4, 2, 12, 4, 3), growth: new PrimaryStats(1.0f, 0.4f, 0.1f, 1.4f, 0.3f, 0.2f),
-                        perStr: 1.0f, perAgi: 0.3f, perInt: 0f, hpPerLevel: 22f, ranged: false,
-                        CreateBulwarkSkills());
-                // Lv.1 ≈ HP 320 · ATK 28 · DEF 10 · 치명 15% · 공속 0.7s
+                        Body("Bulwark", "방벽수", hp: 420f, atk: 20f, def: 20f, crit: 0.08f, critMult: 1.5f,
+                            move: 4.5f, range: 1.7f, interval: 0.9f, new Color(0.45f, 0.6f, 0.85f), 1.1f),
+                        atk: 5.5f, def: 0.55f, hp: 36f, mana: 70f, manaPer: 7f, acc: 2f, eva: 1f, heal: 1.08f, healPer: 0.005f,
+                        ranged: false, CreateBulwarkSkills());
                 case ClassId.BladeDancer:
                     return Class(id, "칼날무희", "근접 딜러", ClassMechanic.Combo,
-                        Body("BladeDancer", "칼날무희", hp: 250f, atk: 11f, def: 7f, crit: 0.13f, critMult: 1.6f,
-                            move: 4.75f, range: 1.6f, interval: 0.73f, new Color(0.86f, 0.32f, 0.38f), 1f),
-                        basePrimary: new PrimaryStats(10, 9, 2, 7, 3, 5), growth: new PrimaryStats(1.2f, 1.0f, 0.1f, 0.8f, 0.2f, 0.4f),
-                        perStr: 1.2f, perAgi: 0.6f, perInt: 0f, hpPerLevel: 15f, ranged: false,
-                        CreateBladeDancerSkills());
-                // Lv.1 ≈ HP 240 · ATK 30 · DEF 6 · 치명 10% · 공속 1.0s · 사거리 6
+                        Body("BladeDancer", "칼날무희", hp: 320f, atk: 28f, def: 10f, crit: 0.15f, critMult: 1.6f,
+                            move: 4.75f, range: 1.6f, interval: 0.7f, new Color(0.86f, 0.32f, 0.38f), 1f),
+                        atk: 7.9f, def: 0.32f, hp: 23f, mana: 67f, manaPer: 7f, acc: 3f, eva: 3f, heal: 1.06f, healPer: 0.005f,
+                        ranged: false, CreateBladeDancerSkills());
                 case ClassId.Astromancer:
                     return Class(id, "별자리술사", "원거리 마법 딜러", ClassMechanic.Stars,
-                        Body("Astromancer", "별자리술사", hp: 190f, atk: 11f, def: 4f, crit: 0.084f, critMult: 1.5f,
-                            move: 4.5f, range: 6f, interval: 1.02f, new Color(0.62f, 0.45f, 0.9f), 1f),
-                        basePrimary: new PrimaryStats(2, 4, 13, 5, 7, 4), growth: new PrimaryStats(0.1f, 0.3f, 1.5f, 0.6f, 0.6f, 0.3f),
-                        perStr: 0f, perAgi: 0.2f, perInt: 1.4f, hpPerLevel: 12f, ranged: true,
-                        CreateAstromancerSkills());
-                // Lv.1 ≈ HP 270 · ATK 26 · DEF 8 · 치명 20% · 공속 0.8s · 사거리 7
+                        Body("Astromancer", "별자리술사", hp: 240f, atk: 30f, def: 6f, crit: 0.1f, critMult: 1.5f,
+                            move: 4.5f, range: 6f, interval: 1f, new Color(0.62f, 0.45f, 0.9f), 1f),
+                        atk: 7.8f, def: 0.23f, hp: 18f, mana: 123f, manaPer: 20f, acc: 2f, eva: 2f, heal: 1.14f, healPer: 0.005f,
+                        ranged: true, CreateAstromancerSkills());
                 case ClassId.Tracker:
                     return Class(id, "추적자", "원거리 물리 딜러", ClassMechanic.Traps,
-                        Body("Tracker", "추적자", hp: 210f, atk: 13f, def: 5.6f, crit: 0.164f, critMult: 1.7f,
-                            move: 4.75f, range: 7f, interval: 0.844f, new Color(0.4f, 0.7f, 0.45f), 1f),
-                        basePrimary: new PrimaryStats(4, 11, 3, 6, 3, 9), growth: new PrimaryStats(0.4f, 1.3f, 0.2f, 0.6f, 0.2f, 0.8f),
-                        perStr: 0.5f, perAgi: 1.0f, perInt: 0f, hpPerLevel: 14f, ranged: true,
-                        CreateTrackerSkills());
-                // Lv.1 ≈ HP 280 · ATK 18 · DEF 10 · 치명 8% · 공속 1.0s · 사거리 5.5 · 회복량 ×1.24
+                        Body("Tracker", "추적자", hp: 270f, atk: 26f, def: 8f, crit: 0.2f, critMult: 1.7f,
+                            move: 4.75f, range: 7f, interval: 0.8f, new Color(0.4f, 0.7f, 0.45f), 1f),
+                        atk: 8.5f, def: 0.23f, hp: 20f, mana: 71f, manaPer: 7f, acc: 3f, eva: 3f, heal: 1.06f, healPer: 0.005f,
+                        ranged: true, CreateTrackerSkills());
                 case ClassId.Wellkeeper:
                     return Class(id, "샘지기", "힐러 · 버퍼", ClassMechanic.Wells,
-                        Body("Wellkeeper", "샘지기", hp: 210f, atk: 9f, def: 7.2f, crit: 0.064f, critMult: 1.5f,
-                            move: 4.75f, range: 5.5f, interval: 1.02f, new Color(0.35f, 0.8f, 0.8f), 1f),
-                        basePrimary: new PrimaryStats(3, 4, 9, 7, 12, 4), growth: new PrimaryStats(0.1f, 0.3f, 1.0f, 0.8f, 1.4f, 0.3f),
-                        perStr: 0f, perAgi: 0f, perInt: 1.0f, hpPerLevel: 15f, ranged: true,
-                        CreateWellkeeperSkills(), perSpi: WellkeeperAttackPerSpirit);
+                        Body("Wellkeeper", "샘지기", hp: 280f, atk: 25f, def: 10f, crit: 0.08f, critMult: 1.5f,
+                            move: 4.75f, range: 5.5f, interval: 1f, new Color(0.35f, 0.8f, 0.8f), 1f),
+                        atk: 5f, def: 0.32f, hp: 23f, mana: 122f, manaPer: 18f, acc: 2f, eva: 2f, heal: 1.24f, healPer: 0.06f,
+                        ranged: true, CreateWellkeeperSkills());
                 default:
                     throw new System.ArgumentOutOfRangeException(nameof(id), id, null);
             }
         }
 
-        /// <summary>샘지기 정신 → 공격력 (healing and damage grow together).</summary>
-        public const float WellkeeperAttackPerSpirit = 0.6f;
 
         // ---------- skills (slot order; unlock Lv 1 / 3 / 5 / 8 / 12 / 50) ----------
         // 상태이상(기절·둔화·속박)은 Lv.50 스킬에만 붙는다. 예외: 추적자 약점 표식(Lv.1).
@@ -240,6 +230,7 @@ namespace ProjectJ.Gameplay
             var d = Body("Morgen", "균열군주 모르겐", hp: 58000f, atk: 96f, def: 40f, crit: 0.05f, critMult: 1.5f,
                 move: 3.2f, range: 2.4f, interval: 1.8f, new Color(0.42f, 0.2f, 0.55f), 1.8f);
             d.Level = 30;
+            d.Stats.StatusResist = 0.3f; // 기절·속박·둔화 land 70% of the time unless 상태이상 적중률 offsets it
             d.ExpReward = 0; // raid clear grants EXP instead
             d.AggroRange = 60f;
             d.LeashRange = 200f;
@@ -269,10 +260,10 @@ namespace ProjectJ.Gameplay
             var list = new List<ItemData>
             {
                 // Legacy 균열군주의 잔해 (4 pieces) — kept so saved items still resolve.
-                Legacy(Helmet("set_rift_helm", "균열군주의 투구", 0, tier, ItemStat.Vitality, ItemStat.Strength, ItemStat.Intelligence, ItemStat.Evasion)),
-                Legacy(Armor("set_rift_plate", "균열군주의 갑주", 0, tier, ItemStat.Vitality, ItemStat.MaxHealth, ItemStat.Spirit, ItemStat.Strength)),
-                Legacy(Gloves("set_rift_grip", "균열군주의 손아귀", 0, tier, ItemStat.Agility, ItemStat.Crit, ItemStat.AttackSpeedPct, ItemStat.Accuracy)),
-                Legacy(Boots("set_rift_stride", "균열군주의 발걸음", 0, tier, ItemStat.Agility, ItemStat.Luck, ItemStat.MoveSpeed, ItemStat.Evasion)),
+                Legacy(Helmet("set_rift_helm", "균열군주의 투구", 0, tier)),
+                Legacy(Armor("set_rift_plate", "균열군주의 갑주", 0, tier)),
+                Legacy(Gloves("set_rift_grip", "균열군주의 손아귀", 0, tier)),
+                Legacy(Boots("set_rift_stride", "균열군주의 발걸음", 0, tier)),
             };
 
             // id prefix, piece names (투구, 갑옷, 바지, 어깨, 장갑, 신발)
@@ -293,12 +284,12 @@ namespace ProjectJ.Gameplay
             {
                 var pieces = new[]
                 {
-                    Helmet($"{prefix}_helm", n[0], 0, tier, ItemStat.Vitality, ItemStat.Spirit, ItemStat.Intelligence, ItemStat.MaxHealth, ItemStat.Evasion),
-                    Armor($"{prefix}_armor", n[1], 0, tier, ItemStat.Vitality, ItemStat.MaxHealth, ItemStat.Strength, ItemStat.Spirit, ItemStat.Defense),
-                    Pants($"{prefix}_pants", n[2], 0, tier, ItemStat.Vitality, ItemStat.MaxHealth, ItemStat.Agility, ItemStat.Defense, ItemStat.Evasion),
-                    Shoulder($"{prefix}_shoulder", n[3], 0, tier, ItemStat.Strength, ItemStat.Vitality, ItemStat.Defense, ItemStat.MaxHealth),
-                    Gloves($"{prefix}_gloves", n[4], 0, tier, ItemStat.Agility, ItemStat.AttackSpeedPct, ItemStat.Crit, ItemStat.Strength, ItemStat.Accuracy),
-                    Boots($"{prefix}_boots", n[5], 0, tier, ItemStat.Agility, ItemStat.MoveSpeed, ItemStat.Vitality, ItemStat.Evasion),
+                    Helmet($"{prefix}_helm", n[0], 0, tier),
+                    Armor($"{prefix}_armor", n[1], 0, tier),
+                    Pants($"{prefix}_pants", n[2], 0, tier),
+                    Shoulder($"{prefix}_shoulder", n[3], 0, tier),
+                    Gloves($"{prefix}_gloves", n[4], 0, tier),
+                    Boots($"{prefix}_boots", n[5], 0, tier),
                 };
                 foreach (var p in pieces)
                 {
@@ -311,9 +302,9 @@ namespace ProjectJ.Gameplay
 
             foreach (var p in new[]
             {
-                Necklace("set_eye_necklace", "균열의 눈 목걸이", 0, tier, ItemStat.Intelligence, ItemStat.Spirit, ItemStat.Luck, ItemStat.Crit),
-                Ring("set_eye_ring", "균열의 눈 반지", 0, tier, ItemStat.Strength, ItemStat.Agility, ItemStat.Intelligence, ItemStat.Luck, ItemStat.Accuracy),
-                Bracelet("set_eye_bracelet", "균열의 눈 팔찌", 0, tier, ItemStat.Agility, ItemStat.Luck, ItemStat.MoveSpeed, ItemStat.Accuracy),
+                Necklace("set_eye_necklace", "균열의 눈 목걸이", 0, tier),
+                Ring("set_eye_ring", "균열의 눈 반지", 0, tier),
+                Bracelet("set_eye_bracelet", "균열의 눈 팔찌", 0, tier),
             })
             {
                 p.SetId = ItemSets.RiftEye;
@@ -370,41 +361,31 @@ namespace ProjectJ.Gameplay
                 var n = names[t];
                 var id = ids[t];
                 // 방벽수
-                list.Add(ClassGear(id[0], n[0], ItemSlotType.Weapon, tier, mult, ClassId.Bulwark, "hammer", ItemStat.Attack, 7f, 1.6f,
-                    ItemStat.Strength, ItemStat.Vitality, ItemStat.Defense, ItemStat.MaxHealth));
-                list.Add(ClassGear(id[1], n[1], ItemSlotType.Offhand, tier, mult, ClassId.Bulwark, "tower_shield", ItemStat.Defense, 8f, 1.6f,
-                    ItemStat.Vitality, ItemStat.MaxHealth, ItemStat.Defense, ItemStat.Strength));
+                list.Add(ClassGear(id[0], n[0], ItemSlotType.Weapon, tier, mult, ClassId.Bulwark, "hammer", ItemStat.Attack, 7f, 1.6f));
+                list.Add(ClassGear(id[1], n[1], ItemSlotType.Offhand, tier, mult, ClassId.Bulwark, "tower_shield", ItemStat.Defense, 8f, 1.6f));
                 // 칼날무희
-                list.Add(ClassGear(id[2], n[2], ItemSlotType.Weapon, tier, mult, ClassId.BladeDancer, "sabre", ItemStat.Attack, 7f, 1.8f,
-                    ItemStat.Strength, ItemStat.Agility, ItemStat.Crit, ItemStat.AttackSpeedPct, ItemStat.Attack));
-                list.Add(ClassGear(id[3], n[3], ItemSlotType.Offhand, tier, mult, ClassId.BladeDancer, "dagger", ItemStat.AttackSpeedPct, 4f, 0.1f,
-                    ItemStat.Agility, ItemStat.Crit, ItemStat.Attack, ItemStat.Luck));
+                list.Add(ClassGear(id[2], n[2], ItemSlotType.Weapon, tier, mult, ClassId.BladeDancer, "sabre", ItemStat.Attack, 7f, 1.8f));
+                list.Add(ClassGear(id[3], n[3], ItemSlotType.Offhand, tier, mult, ClassId.BladeDancer, "dagger", ItemStat.AttackSpeedPct, 4f, 0.1f));
                 // 별자리술사
-                list.Add(ClassGear(id[4], n[4], ItemSlotType.Weapon, tier, mult, ClassId.Astromancer, "staff", ItemStat.Attack, 9f, 2.2f,
-                    ItemStat.Intelligence, ItemStat.Spirit, ItemStat.Crit, ItemStat.Luck));
-                list.Add(ClassGear(id[5], n[5], ItemSlotType.Offhand, tier, mult, ClassId.Astromancer, "star_chart", ItemStat.Crit, 20f, 0.6f,
-                    ItemStat.Intelligence, ItemStat.Spirit, ItemStat.MaxHealth, ItemStat.Luck));
+                list.Add(ClassGear(id[4], n[4], ItemSlotType.Weapon, tier, mult, ClassId.Astromancer, "staff", ItemStat.Attack, 9f, 2.2f));
+                list.Add(ClassGear(id[5], n[5], ItemSlotType.Offhand, tier, mult, ClassId.Astromancer, "star_chart", ItemStat.Crit, 20f, 0.6f));
                 // 추적자
-                list.Add(ClassGear(id[6], n[6], ItemSlotType.Weapon, tier, mult, ClassId.Tracker, "bow", ItemStat.Attack, 8.5f, 2.1f,
-                    ItemStat.Agility, ItemStat.Crit, ItemStat.AttackSpeedPct, ItemStat.Luck));
-                list.Add(ClassGear(id[7], n[7], ItemSlotType.Offhand, tier, mult, ClassId.Tracker, "quiver", ItemStat.Crit, 25f, 0.6f,
-                    ItemStat.Agility, ItemStat.Attack, ItemStat.AttackSpeedPct, ItemStat.MoveSpeed));
+                list.Add(ClassGear(id[6], n[6], ItemSlotType.Weapon, tier, mult, ClassId.Tracker, "bow", ItemStat.Attack, 8.5f, 2.1f));
+                list.Add(ClassGear(id[7], n[7], ItemSlotType.Offhand, tier, mult, ClassId.Tracker, "quiver", ItemStat.Crit, 25f, 0.6f));
                 // 샘지기
-                list.Add(ClassGear(id[8], n[8], ItemSlotType.Weapon, tier, mult, ClassId.Wellkeeper, "scepter", ItemStat.Attack, 6f, 1.5f,
-                    ItemStat.Spirit, ItemStat.Intelligence, ItemStat.MaxHealth, ItemStat.Defense));
-                list.Add(ClassGear(id[9], n[9], ItemSlotType.Offhand, tier, mult, ClassId.Wellkeeper, "flask", ItemStat.Spirit, 4f, 1f,
-                    ItemStat.Spirit, ItemStat.Vitality, ItemStat.MaxHealth, ItemStat.Intelligence));
+                list.Add(ClassGear(id[8], n[8], ItemSlotType.Weapon, tier, mult, ClassId.Wellkeeper, "scepter", ItemStat.Attack, 6f, 1.5f));
+                list.Add(ClassGear(id[9], n[9], ItemSlotType.Offhand, tier, mult, ClassId.Wellkeeper, "flask", ItemStat.HealPowerPct, 4f, 0.15f));
 
                 var c = common[t];
-                list.Add(Helmet(c[0], c[1], tier, mult, ItemStat.Vitality, ItemStat.Spirit, ItemStat.Intelligence, ItemStat.MaxHealth, ItemStat.Evasion));
-                list.Add(Armor(c[2], c[3], tier, mult, ItemStat.Vitality, ItemStat.MaxHealth, ItemStat.Strength, ItemStat.Spirit, ItemStat.Defense));
-                list.Add(Gloves(c[4], c[5], tier, mult, ItemStat.Agility, ItemStat.AttackSpeedPct, ItemStat.Crit, ItemStat.Strength, ItemStat.Accuracy));
-                list.Add(Boots(c[6], c[7], tier, mult, ItemStat.Agility, ItemStat.MoveSpeed, ItemStat.Vitality, ItemStat.Evasion));
-                list.Add(Shoulder(c[8], c[9], tier, mult, ItemStat.Strength, ItemStat.Vitality, ItemStat.Defense, ItemStat.MaxHealth));
-                list.Add(Necklace(c[10], c[11], tier, mult, ItemStat.Intelligence, ItemStat.Spirit, ItemStat.Luck, ItemStat.Crit));
-                list.Add(Ring(c[12], c[13], tier, mult, ItemStat.Strength, ItemStat.Agility, ItemStat.Intelligence, ItemStat.Luck, ItemStat.Accuracy));
-                list.Add(Bracelet(c[14], c[15], tier, mult, ItemStat.Agility, ItemStat.Luck, ItemStat.MoveSpeed, ItemStat.Accuracy));
-                list.Add(Pants(c[16], c[17], tier, mult, ItemStat.Vitality, ItemStat.MaxHealth, ItemStat.Agility, ItemStat.Defense, ItemStat.Evasion));
+                list.Add(Helmet(c[0], c[1], tier, mult));
+                list.Add(Armor(c[2], c[3], tier, mult));
+                list.Add(Gloves(c[4], c[5], tier, mult));
+                list.Add(Boots(c[6], c[7], tier, mult));
+                list.Add(Shoulder(c[8], c[9], tier, mult));
+                list.Add(Necklace(c[10], c[11], tier, mult));
+                list.Add(Ring(c[12], c[13], tier, mult));
+                list.Add(Bracelet(c[14], c[15], tier, mult));
+                list.Add(Pants(c[16], c[17], tier, mult));
             }
             return list.ToArray();
         }
@@ -447,6 +428,7 @@ namespace ProjectJ.Gameplay
         private static ItemData Gear(string id, string name, ItemSlotType slot, int tier, float mult, ItemStat main, float mainBase, float mainPer,
             ItemStat sub, float subBase, float subPer, ItemStat[] pool)
         {
+            if (pool == null || pool.Length == 0) pool = SlotPool(slot);
             var d = Item(id, name, name.Length > 2 ? name.Substring(name.Length - 2) : name, slot, main, mainBase, mainPer, pool);
             d.SubStat = sub;
             d.SubBase = subBase;
@@ -459,11 +441,71 @@ namespace ProjectJ.Gameplay
         private static ItemData ClassGear(string id, string name, ItemSlotType slot, int tier, float mult, ClassId cls, string icon,
             ItemStat main, float mainBase, float mainPer, params ItemStat[] pool)
         {
+            if (pool == null || pool.Length == 0) pool = ClassPool(cls, slot);
             var d = Gear(id, name, slot, tier, mult, main, mainBase, mainPer, ItemStat.Defense, 0f, 0f, pool);
             d.ClassExclusive = true;
             d.RequiredClass = cls;
             d.IconKey = icon;
             return d;
+        }
+
+        /// <summary>GDD §7.3 regular option pools (세부 능력치) for common gear and set pieces.</summary>
+        public static ItemStat[] SlotPool(ItemSlotType slot)
+        {
+            switch (slot)
+            {
+                case ItemSlotType.Helmet:
+                    return new[] { ItemStat.MaxHealth, ItemStat.Defense, ItemStat.SkillDefense, ItemStat.CritResist, ItemStat.StatusResistPct, ItemStat.MaxMana };
+                case ItemSlotType.Armor:
+                    return new[] { ItemStat.MaxHealth, ItemStat.Defense, ItemStat.BasicDefense, ItemStat.SkillDefense, ItemStat.CritResist, ItemStat.MaxHealthPct };
+                case ItemSlotType.Pants:
+                    return new[] { ItemStat.MaxHealth, ItemStat.Defense, ItemStat.Evasion, ItemStat.BasicEvasion, ItemStat.BasicCritResist, ItemStat.StatusResistPct };
+                case ItemSlotType.Shoulder:
+                    return new[] { ItemStat.MaxHealth, ItemStat.Evasion, ItemStat.SkillEvasion, ItemStat.SkillCritResist, ItemStat.Defense };
+                case ItemSlotType.Gloves:
+                    return new[] { ItemStat.Attack, ItemStat.Crit, ItemStat.BasicCrit, ItemStat.AttackSpeedPct, ItemStat.Accuracy, ItemStat.BasicAccuracy };
+                case ItemSlotType.Boots:
+                    return new[] { ItemStat.MoveSpeedPct, ItemStat.Evasion, ItemStat.MaxHealth, ItemStat.StatusDurationReductionPct, ItemStat.Defense };
+                case ItemSlotType.Necklace:
+                    return new[] { ItemStat.Crit, ItemStat.SkillCrit, ItemStat.Accuracy, ItemStat.SkillAccuracy, ItemStat.MaxMana, ItemStat.HealPowerPct, ItemStat.HealingReceivedPct };
+                case ItemSlotType.Ring:
+                    return new[] { ItemStat.Attack, ItemStat.Crit, ItemStat.Accuracy, ItemStat.Penetration, ItemStat.BasicAttackPower, ItemStat.SkillAttackPower };
+                case ItemSlotType.Bracelet:
+                    return new[] { ItemStat.Evasion, ItemStat.CritResist, ItemStat.PotionHealPct, ItemStat.ManaCostReductionPct, ItemStat.HealingReceivedPct };
+                case ItemSlotType.Offhand:
+                    return new[] { ItemStat.Defense, ItemStat.MaxHealth, ItemStat.Crit, ItemStat.Accuracy, ItemStat.MaxMana };
+                default: // 무기
+                    return new[] { ItemStat.Attack, ItemStat.BasicAttackPower, ItemStat.SkillAttackPower, ItemStat.Crit, ItemStat.Accuracy, ItemStat.Penetration, ItemStat.AttackSpeedPct };
+            }
+        }
+
+        /// <summary>Class weapon / offhand pools: each class's own flavour of 세부 능력치.</summary>
+        public static ItemStat[] ClassPool(ClassId cls, ItemSlotType slot)
+        {
+            bool weapon = slot == ItemSlotType.Weapon;
+            switch (cls)
+            {
+                case ClassId.Bulwark:
+                    return weapon
+                        ? new[] { ItemStat.Attack, ItemStat.BasicAttackPower, ItemStat.Penetration, ItemStat.Accuracy, ItemStat.Defense, ItemStat.MaxHealth }
+                        : new[] { ItemStat.Defense, ItemStat.MaxHealth, ItemStat.BasicDefense, ItemStat.SkillDefense, ItemStat.CritResist, ItemStat.StatusResistPct };
+                case ClassId.BladeDancer:
+                    return weapon
+                        ? new[] { ItemStat.Attack, ItemStat.BasicAttackPower, ItemStat.BasicCrit, ItemStat.AttackSpeedPct, ItemStat.Penetration, ItemStat.Accuracy }
+                        : new[] { ItemStat.Attack, ItemStat.BasicCrit, ItemStat.Crit, ItemStat.Accuracy, ItemStat.BasicAttackPower };
+                case ClassId.Astromancer:
+                    return weapon
+                        ? new[] { ItemStat.Attack, ItemStat.SkillAttackPower, ItemStat.SkillCrit, ItemStat.SkillAccuracy, ItemStat.CastSpeedPct, ItemStat.Penetration }
+                        : new[] { ItemStat.SkillAttackPower, ItemStat.SkillCrit, ItemStat.MaxMana, ItemStat.CastSpeedPct, ItemStat.Crit };
+                case ClassId.Tracker:
+                    return weapon
+                        ? new[] { ItemStat.Attack, ItemStat.BasicAttackPower, ItemStat.Crit, ItemStat.BasicAccuracy, ItemStat.AttackSpeedPct, ItemStat.Penetration }
+                        : new[] { ItemStat.Attack, ItemStat.BasicAccuracy, ItemStat.AttackSpeedPct, ItemStat.MoveSpeedPct, ItemStat.BasicCrit };
+                default: // 샘지기
+                    return weapon
+                        ? new[] { ItemStat.Attack, ItemStat.SkillAttackPower, ItemStat.HealPowerPct, ItemStat.SkillAccuracy, ItemStat.CastSpeedPct, ItemStat.MaxMana }
+                        : new[] { ItemStat.HealPowerPct, ItemStat.MaxMana, ItemStat.MaxHealth, ItemStat.ManaCostReductionPct, ItemStat.HealingReceivedPct };
+            }
         }
 
         /// <summary>Items of one hunting-ground tier (loot tables drop only their own tier).</summary>
@@ -521,8 +563,8 @@ namespace ProjectJ.Gameplay
         // ---------- builders ----------
 
         private static ClassData Class(ClassId id, string displayName, string role, ClassMechanic mechanic, CharacterData body,
-            PrimaryStats basePrimary, PrimaryStats growth, float perStr, float perAgi, float perInt, float hpPerLevel, bool ranged,
-            SkillData[] skills, float perSpi = 0f)
+            float atk, float def, float hp, float mana, float manaPer, float acc, float eva, float heal, float healPer, bool ranged,
+            SkillData[] skills)
         {
             var c = ScriptableObject.CreateInstance<ClassData>();
             c.name = id.ToString();
@@ -531,13 +573,15 @@ namespace ProjectJ.Gameplay
             c.Role = role;
             c.Mechanic = mechanic;
             c.Body = body;
-            c.BasePrimary = basePrimary;
-            c.GrowthPerLevel = growth;
-            c.AttackPerStrength = perStr;
-            c.AttackPerAgility = perAgi;
-            c.AttackPerIntelligence = perInt;
-            c.AttackPerSpirit = perSpi;
-            c.HealthPerLevel = hpPerLevel;
+            c.AttackPerLevel = atk;
+            c.DefensePerLevel = def;
+            c.HealthPerLevel = hp;
+            c.BaseMana = mana;
+            c.ManaPerLevel = manaPer;
+            c.AccuracyPerLevel = acc;
+            c.EvasionPerLevel = eva;
+            c.BaseHealPower = heal;
+            c.HealPowerPerLevel = healPer;
             c.RangedBasicAttack = ranged;
             c.Skills = skills;
             return c;

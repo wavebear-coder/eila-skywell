@@ -77,14 +77,11 @@ namespace ProjectJ.UI
             }
         }
 
+        /// <summary>Lifting the finger keeps the description open; the next tap anywhere closes it (TooltipView).</summary>
         private void Release()
         {
             _pressed = false;
-            if (_shown)
-            {
-                _shown = false;
-                TooltipView.Hide();
-            }
+            _shown = false;
             if (_suppressed != null && isActiveAndEnabled) StartCoroutine(Restore(_suppressed));
             else if (_suppressed != null) _suppressed.enabled = true;
             _suppressed = null;
@@ -134,6 +131,12 @@ namespace ProjectJ.UI
         }
     }
 
+    /// <summary>Closes the description on the next press anywhere on screen.</summary>
+    internal sealed class TooltipDismiss : MonoBehaviour, IPointerDownHandler
+    {
+        public void OnPointerDown(PointerEventData e) => TooltipView.Hide();
+    }
+
     /// <summary>The single floating description box (own sorting order so it covers every window).</summary>
     public static class TooltipView
     {
@@ -148,12 +151,16 @@ namespace ProjectJ.UI
         private static void ResetStatics()
         {
             _root = null;
+            Blocker = null;
             _panel = null;
             _text = null;
             _owner = null;
         }
 
         public static bool IsShowing => _root != null && _root.activeSelf;
+
+        /// <summary>Full-screen invisible layer under the box: the next tap anywhere lands here and closes it.</summary>
+        public static GameObject Blocker { get; private set; }
         public static string Text => IsShowing ? _text.text : null;
 
         public static void Show(Canvas anyCanvas, string text, Vector2 screenPos)
@@ -197,6 +204,14 @@ namespace ProjectJ.UI
             var c = _root.AddComponent<Canvas>();
             c.overrideSorting = true;
             c.sortingOrder = 1000;
+            _root.AddComponent<GraphicRaycaster>();
+
+            // Any other tap (anywhere, including the box) closes the description; that tap is used up.
+            var blocker = NewImage("Dismiss", rt, new Color(0f, 0f, 0f, 0f));
+            Stretch(blocker.rectTransform);
+            blocker.raycastTarget = true;
+            blocker.gameObject.AddComponent<TooltipDismiss>();
+            Blocker = blocker.gameObject;
 
             var bg = NewImage("Panel", rt, new Color(0.05f, 0.06f, 0.09f, 0.96f));
             bg.raycastTarget = false;
@@ -322,7 +337,7 @@ namespace ProjectJ.UI
             sb.Append($"{def.Describe()}\n");
             sb.Append(def.IsBuff
                 ? "<color=#AAAAAA>같은 물약을 다시 마시면 더 강한 효과와 더 긴 시간이 남습니다. 쓰러지면 사라집니다.</color>\n"
-                : $"<color=#AAAAAA>HP·MP 물약은 재사용 대기 {ConsumableService.PotionCooldown:0}초를 함께 씁니다.</color>\n");
+                : $"<color=#AAAAAA>{ConsumableService.PotionCooldown:0}초에 하나씩 마실 수 있습니다. 물약 회복량 옵션만큼 더 회복합니다.</color>\n");
             sb.Append(def.SoldInShop
                 ? $"\n<color=#FFD25A>상점가 {def.Price:N0} 골드</color>"
                 : "\n<color=#E39CFF>상점 미판매 · 레이드 보상으로 획득</color>");

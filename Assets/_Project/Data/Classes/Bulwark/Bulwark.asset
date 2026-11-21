@@ -17,25 +17,15 @@ MonoBehaviour:
   Role: "\uD0F1\uCEE4 \xB7 \uADFC\uC811"
   Mechanic: 2
   Body: {fileID: 11400000, guid: b1929c932716245d8bc3cc08f7be874b, type: 2}
-  BasePrimary:
-    Strength: 8
-    Agility: 4
-    Intelligence: 2
-    Vitality: 12
-    Spirit: 4
-    Luck: 3
-  GrowthPerLevel:
-    Strength: 1
-    Agility: 0.4
-    Intelligence: 0.1
-    Vitality: 1.4
-    Spirit: 0.3
-    Luck: 0.2
-  AttackPerStrength: 1
-  AttackPerAgility: 0.3
-  AttackPerIntelligence: 0
-  AttackPerSpirit: 0
-  HealthPerLevel: 22
+  AttackPerLevel: 5.5
+  DefensePerLevel: 0.55
+  HealthPerLevel: 36
+  BaseMana: 70
+  ManaPerLevel: 7
+  AccuracyPerLevel: 2
+  EvasionPerLevel: 1
+  BaseHealPower: 1.08
+  HealPowerPerLevel: 0.005
   RangedBasicAttack: 0
   Skills:
   - {fileID: 11400000, guid: 26283febdda7d4d92a471f42bd7581f4, type: 2}

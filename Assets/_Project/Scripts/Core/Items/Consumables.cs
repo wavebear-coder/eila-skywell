@@ -5,9 +5,9 @@ namespace ProjectJ.Core.Items
 {
     public enum ConsumableKind
     {
-        /// <summary>Restores Magnitude × max HP + Flat.</summary>
+        /// <summary>Restores a fixed Flat HP (× 물약 회복량).</summary>
         HealHp,
-        /// <summary>Restores Magnitude × max MP + Flat.</summary>
+        /// <summary>Removed (MP 물약 no longer exists); kept so later values keep their numbers.</summary>
         HealMp,
         /// <summary>힘: attack +Magnitude (fraction) for Duration seconds.</summary>
         Strength,
@@ -33,7 +33,7 @@ namespace ProjectJ.Core.Items
         public string Id;
         public string Name;
         public ConsumableKind Kind;
-        /// <summary>1..5 for buff potions (1 = best); 0 for HP/MP potions.</summary>
+        /// <summary>1..5 for buff potions (1 = best); 0 for the HP potion.</summary>
         public int Grade;
         public float Magnitude;
         public float Flat;
@@ -42,7 +42,7 @@ namespace ProjectJ.Core.Items
 
         public bool IsBuff => Kind != ConsumableKind.HealHp && Kind != ConsumableKind.HealMp;
 
-        /// <summary>The shop (잡화상) only stocks HP/MP and buff grades 5 … <see cref="ConsumableCatalog.ShopBestGrade"/>.</summary>
+        /// <summary>The shop (잡화상) only stocks HP and buff grades 5 … <see cref="ConsumableCatalog.ShopBestGrade"/>.</summary>
         public bool SoldInShop => !IsBuff || Grade >= ConsumableCatalog.ShopBestGrade;
 
         /// <summary>Short Korean effect line for shop/bag rows.</summary>
@@ -50,8 +50,7 @@ namespace ProjectJ.Core.Items
         {
             switch (Kind)
             {
-                case ConsumableKind.HealHp: return $"HP {Magnitude * 100f:0}% + {Flat:0} 회복";
-                case ConsumableKind.HealMp: return $"MP {Magnitude * 100f:0}% + {Flat:0} 회복";
+                case ConsumableKind.HealHp: return $"HP {Flat:0} 회복";
                 case ConsumableKind.Strength: return $"공격력 +{Magnitude * 100f:0}% · {Duration:0}초";
                 case ConsumableKind.Accuracy: return $"명중 +{Magnitude * 100f:0}% · {Duration:0}초";
                 case ConsumableKind.Evasion: return $"회피 +{Magnitude * 100f:0}% · {Duration:0}초";
@@ -68,7 +67,8 @@ namespace ProjectJ.Core.Items
     public static class ConsumableCatalog
     {
         public const string HpPotion = "pot_hp";
-        public const string MpPotion = "pot_mp";
+        /// <summary>HP 물약 heals this fixed amount (not a share of max HP).</summary>
+        public const float HpPotionHeal = 150f;
 
         private static readonly float[] Durations = { 300f, 180f, 120f, 90f, 60f };
         private static readonly int[] Prices = { 1500, 600, 250, 100, 40 };
@@ -81,7 +81,7 @@ namespace ProjectJ.Core.Items
         private static readonly Dictionary<string, ConsumableDef> ById = Index(AllDefs);
         private static readonly List<ConsumableDef> ShopDefs = AllDefs.FindAll(d => d.SoldInShop);
 
-        /// <summary>Shop order: HP, MP, then each buff family from grade 5 to 1.</summary>
+        /// <summary>Shop order: HP, then each buff family from grade 5 to 1.</summary>
         public static IReadOnlyList<ConsumableDef> All => AllDefs;
 
         /// <summary>Best buff grade the shop sells (grades 2 and 1 are not for sale).</summary>
@@ -121,8 +121,7 @@ namespace ProjectJ.Core.Items
         {
             var list = new List<ConsumableDef>
             {
-                new ConsumableDef { Id = HpPotion, Name = "HP 물약", Kind = ConsumableKind.HealHp, Magnitude = 0.35f, Flat = 40f, Price = 15 },
-                new ConsumableDef { Id = MpPotion, Name = "MP 물약", Kind = ConsumableKind.HealMp, Magnitude = 0.35f, Flat = 20f, Price = 15 },
+                new ConsumableDef { Id = HpPotion, Name = "HP 물약", Kind = ConsumableKind.HealHp, Flat = HpPotionHeal, Price = 15 },
             };
             AddFamily(list, ConsumableKind.Strength, "힘의 물약", StrengthBy);
             AddFamily(list, ConsumableKind.Accuracy, "명중의 물약", AccuracyBy);

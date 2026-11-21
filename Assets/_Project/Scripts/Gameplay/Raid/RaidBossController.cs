@@ -15,7 +15,7 @@ namespace ProjectJ.Gameplay
     [RequireComponent(typeof(CharacterController), typeof(Combatant))]
     public sealed class RaidBossController : MonoBehaviour
     {
-        public const float TankThreatMultiplier = 3f;
+        public const float TankThreatMultiplier = 4f;
 
         public CharacterData AddData;
         public Vector3 ArenaCenter;

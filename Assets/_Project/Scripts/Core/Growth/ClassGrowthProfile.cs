@@ -4,20 +4,24 @@ using ProjectJ.Core.Combat;
 namespace ProjectJ.Core.Growth
 {
     /// <summary>
-    /// Everything about a class that the stat formula needs. Base combat stats are the "naked" values before
-    /// primary stats; primaries start at <see cref="BasePrimary"/> and grow by <see cref="GrowthPerLevel"/>.
+    /// GDD §5: a class's Lv.1 combat stats plus automatic growth per level. Only the basics grow with level —
+    /// 공격력, 방어력, 최대 HP, 최대 MP, 명중, 회피 (and the healer's 회복량); everything else comes from equipment.
     /// </summary>
     [Serializable]
     public struct ClassGrowthProfile
     {
+        /// <summary>Stats at Lv.1 without equipment.</summary>
         public CombatStats BaseCombat;
-        public PrimaryStats BasePrimary;
-        public PrimaryStats GrowthPerLevel;
-        public float AttackPerStrength;
-        public float AttackPerAgility;
-        public float AttackPerIntelligence;
-        /// <summary>샘지기: 정신 also raises attack (healing and damage grow from one stat).</summary>
-        public float AttackPerSpirit;
+        public float AttackPerLevel;
+        public float DefensePerLevel;
         public float HealthPerLevel;
+        public float BaseMana;
+        public float ManaPerLevel;
+        /// <summary>명중 / 회피 ratings per level (10 = 1%).</summary>
+        public float AccuracyPerLevel;
+        public float EvasionPerLevel;
+        /// <summary>Heal multiplier at Lv.1 and its growth (샘지기 grows fastest).</summary>
+        public float BaseHealPower;
+        public float HealPowerPerLevel;
     }
 }

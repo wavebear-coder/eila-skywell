@@ -83,7 +83,7 @@ namespace ProjectJ.Core.Items
                     Tiers = new[]
                     {
                         T(2, SetEffect.None, O(ItemStat.Defense, 20f), O(ItemStat.Attack, 10f)),
-                        T(4, SetEffect.None, O(ItemStat.DamageReductionPct, 5f), O(ItemStat.MaxHealth, 60f)),
+                        T(4, SetEffect.None, O(ItemStat.DamageReductionPct, 4f), O(ItemStat.MaxHealth, 60f)),
                         T(6, SetEffect.LowHealthGuard),
                     },
                 },
@@ -93,7 +93,7 @@ namespace ProjectJ.Core.Items
                     Tiers = new[]
                     {
                         T(2, SetEffect.None, O(ItemStat.Attack, 10f), O(ItemStat.AttackSpeedPct, 3f)),
-                        T(4, SetEffect.None, O(ItemStat.CritDamagePct, 20f), O(ItemStat.Attack, 15f)),
+                        T(4, SetEffect.None, O(ItemStat.CritDamagePct, 10f), O(ItemStat.Attack, 15f)),
                         T(6, SetEffect.ComboFury),
                     },
                 },
@@ -103,7 +103,7 @@ namespace ProjectJ.Core.Items
                     Tiers = new[]
                     {
                         T(2, SetEffect.None, O(ItemStat.Attack, 10f), O(ItemStat.Crit, 50f)),
-                        T(4, SetEffect.None, O(ItemStat.SkillDamagePct, 24f), O(ItemStat.Attack, 15f)),
+                        T(4, SetEffect.None, O(ItemStat.SkillDamagePct, 10f), O(ItemStat.Attack, 15f)),
                         T(6, SetEffect.StarAlignment),
                     },
                 },
@@ -113,7 +113,7 @@ namespace ProjectJ.Core.Items
                     Tiers = new[]
                     {
                         T(2, SetEffect.None, O(ItemStat.Attack, 15f), O(ItemStat.Accuracy, 30f)),
-                        T(4, SetEffect.None, O(ItemStat.BasicAttackDamagePct, 18f), O(ItemStat.Attack, 15f)),
+                        T(4, SetEffect.None, O(ItemStat.BasicAttackDamagePct, 9f), O(ItemStat.Attack, 15f)),
                         T(6, SetEffect.TrapHunter),
                     },
                 },
@@ -133,7 +133,7 @@ namespace ProjectJ.Core.Items
                     Tiers = new[]
                     {
                         T(2, SetEffect.None, O(ItemStat.Accuracy, 60f), O(ItemStat.Attack, 10f)),
-                        T(3, SetEffect.None, O(ItemStat.SkillDamagePct, 10f), O(ItemStat.BasicAttackDamagePct, 10f)),
+                        T(3, SetEffect.None, O(ItemStat.SkillDamagePct, 4f), O(ItemStat.BasicAttackDamagePct, 4f)),
                     },
                 },
             };
@@ -180,14 +180,14 @@ namespace ProjectJ.Core.Items
 
         /// <summary>
         /// 공격 / 방어 / 최대 HP set bonuses are written for item Lv.8 and grow like item main stats (base 8 + 2/level):
-        /// ×(4 + Lv) / 12 — Lv.30 ≈ ×2.83. Ratings (치명·명중 …) and % bonuses don't scale with level.
+        /// ×(20 + Lv) / 28 — Lv.30 ≈ ×1.8. Ratings (치명·명중 …) and % bonuses don't scale with level.
         /// </summary>
         public const int FlatReferenceLevel = 8;
 
         public static bool ScalesWithLevel(ItemStat stat) =>
             stat == ItemStat.Attack || stat == ItemStat.Defense || stat == ItemStat.MaxHealth;
 
-        public static float LevelScale(int itemLevel) => (4f + Math.Max(1, itemLevel)) / (4f + FlatReferenceLevel);
+        public static float LevelScale(int itemLevel) => (20f + Math.Max(1, itemLevel)) / (20f + FlatReferenceLevel);
 
         /// <summary>Lowest item level among the worn pieces of <paramref name="setId"/> (reference level if none).</summary>
         public static int LowestItemLevel(ItemInstance[] worn, string setId)

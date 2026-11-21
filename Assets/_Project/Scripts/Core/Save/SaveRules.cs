@@ -26,6 +26,9 @@ namespace ProjectJ.Core.Save
             // v2 → v3: 치명타 and 이동 속도 became ratings (was %): crit ×10 (10 = 1%), move ×5 (1 = 0.01 m/s ≈ 0.2%).
             //          Main stats are re-derived from the templates by the game layer on load anyway.
             if (data.Version < 3) ConvertPercentStats(data);
+            // v3 → v4: 1차 스탯 removed (GDD §5). Stat points disappear (levels grow stats automatically); item lines with
+            //          힘·민첩·지능·체력·정신·행운 become the nearest 세부 능력치 (same-stat lines merged).
+            if (data.Version < 4) ConvertPrimaryOptions(data);
             data.Version = SaveData.CurrentVersion;
             return SaveCheck.Ok;
         }
@@ -59,6 +62,45 @@ namespace ProjectJ.Core.Save
             return value;
         }
 
+        /// <summary>Legacy 1차 스탯 line → (new stat, value per point).</summary>
+        public static (ItemStat stat, float perPoint) PrimaryReplacement(ItemStat legacy)
+        {
+            switch (legacy)
+            {
+                case ItemStat.Strength: return (ItemStat.Attack, 1f);
+                case ItemStat.Agility: return (ItemStat.Attack, 0.8f);
+                case ItemStat.Intelligence: return (ItemStat.Attack, 1.2f);
+                case ItemStat.Vitality: return (ItemStat.MaxHealth, 10f);
+                case ItemStat.Spirit: return (ItemStat.HealPowerPct, 2f);
+                case ItemStat.Luck: return (ItemStat.Crit, 4f);
+                default: return (legacy, 1f);
+            }
+        }
+
+        /// <summary>Replaces 1차 스탯 option lines on one item (merging into an existing line of the same stat).</summary>
+        public static void ConvertPrimaryOptions(ItemInstance item)
+        {
+            if (item?.Options == null) return;
+            var result = new List<ItemOption>();
+            foreach (var o in item.Options)
+            {
+                var (stat, k) = ItemStats.IsLegacy(o.Stat) ? PrimaryReplacement(o.Stat) : (o.Stat, 1f);
+                float value = ItemStats.IsLegacy(o.Stat) ? (float)Math.Round(o.Value * k, ItemStats.IsPercent(stat) ? 1 : 0) : o.Value;
+                int same = result.FindIndex(x => x.Stat == stat);
+                if (same >= 0) result[same] = new ItemOption(stat, result[same].Value + value);
+                else result.Add(new ItemOption(stat, value));
+            }
+            item.Options = result;
+        }
+
+        private static void ConvertPrimaryOptions(SaveData data)
+        {
+            foreach (var item in data.Bag?.Items ?? new List<ItemInstance>()) ConvertPrimaryOptions(item);
+            foreach (var item in data.Storage?.Items ?? new List<ItemInstance>()) ConvertPrimaryOptions(item);
+            foreach (var c in data.Classes ?? new List<ClassSave>())
+                foreach (var e in c?.Equipment ?? new List<EquippedItem>()) ConvertPrimaryOptions(e?.Item);
+        }
+
         /// <summary>
         /// Clamps out-of-range values, drops empty/duplicate items (JsonUtility turns nulls into blank objects),
         /// and keeps <see cref="SaveData.LastItemUid"/> above every stored id.
@@ -89,7 +131,6 @@ namespace ProjectJ.Core.Save
                 var p = c.Progress ?? (c.Progress = new CharacterProgress());
                 p.Level = Math.Max(1, Math.Min(LevelCurve.MaxLevel, p.Level));
                 p.Exp = p.Level >= LevelCurve.MaxLevel ? 0 : Math.Max(0, Math.Min(p.Exp, LevelCurve.ExpToNext(p.Level) - 1));
-                p.FreePoints = Math.Max(0, p.FreePoints);
                 var learned = new List<string>();
                 foreach (var id in p.LearnedSkills ?? new List<string>())
                     if (!string.IsNullOrEmpty(id) && !learned.Contains(id)) learned.Add(id);

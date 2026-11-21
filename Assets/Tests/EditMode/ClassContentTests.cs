@@ -57,8 +57,8 @@ namespace ProjectJ.Tests.EditMode
         public void EachClass_GrowsStrongerWithLevel(ClassId id)
         {
             var profile = DefaultContent.CreateClass(id).ToProfile();
-            var lv1 = StatFormula.Derive(profile, 1, StatFormula.PrimaryAt(profile, 1, default));
-            var lv30 = StatFormula.Derive(profile, 30, StatFormula.PrimaryAt(profile, 30, default));
+            var lv1 = StatFormula.Derive(profile, 1);
+            var lv30 = StatFormula.Derive(profile, 30);
             Assert.Greater(lv1.MaxHealth, 0f);
             Assert.Greater(lv1.Attack, 0f);
             Assert.Greater(lv30.MaxHealth, lv1.MaxHealth * 1.5f);
@@ -75,18 +75,21 @@ namespace ProjectJ.Tests.EditMode
             Assert.AreEqual(4, attacks.Length, "Lv.50 심판의 사슬 included");
             Assert.IsTrue(attacks.All(s => s.DamageMultiplier > 0f));
             Assert.AreEqual(3, attacks.Count(s => s.WellEmpowered), "물살 창 · 심연의 소용돌이 · 심판의 사슬 use the wells");
-            Assert.Greater(DefaultContent.CreateClass(ClassId.Wellkeeper).AttackPerSpirit, 0f, "정신 → 공격력");
+            var wk = DefaultContent.CreateClass(ClassId.Wellkeeper);
+            foreach (var other in DefaultContent.AllClasses)
+                if (other != ClassId.Wellkeeper)
+                    Assert.Greater(wk.HealPowerPerLevel, DefaultContent.CreateClass(other).HealPowerPerLevel, "샘지기 회복량 grows fastest");
         }
 
         [TestCase(ClassId.Bulwark, 420f, 20f)]
         [TestCase(ClassId.BladeDancer, 320f, 28f)]
         [TestCase(ClassId.Astromancer, 240f, 30f)]
         [TestCase(ClassId.Tracker, 270f, 26f)]
-        [TestCase(ClassId.Wellkeeper, 280f, 25f)] // 정신 → 공격력 (×0.6)
+        [TestCase(ClassId.Wellkeeper, 280f, 25f)]
         public void Level1_MatchesDesignTargets(ClassId id, float hp, float attack)
         {
             var profile = DefaultContent.CreateClass(id).ToProfile();
-            var s = StatFormula.Derive(profile, 1, StatFormula.PrimaryAt(profile, 1, default));
+            var s = StatFormula.Derive(profile, 1);
             Assert.AreEqual(hp, s.MaxHealth, hp * 0.05f);
             Assert.AreEqual(attack, s.Attack, attack * 0.05f);
         }
@@ -97,7 +100,7 @@ namespace ProjectJ.Tests.EditMode
             float Hp(ClassId id)
             {
                 var p = DefaultContent.CreateClass(id).ToProfile();
-                return StatFormula.Derive(p, 1, StatFormula.PrimaryAt(p, 1, default)).MaxHealth;
+                return StatFormula.Derive(p, 1).MaxHealth;
             }
             foreach (var id in DefaultContent.AllClasses)
                 if (id != ClassId.Bulwark) Assert.Greater(Hp(ClassId.Bulwark), Hp(id));

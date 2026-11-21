@@ -27,5 +27,5 @@ MonoBehaviour:
   ClassExclusive: 1
   RequiredClass: 3
   IconKey: 
-  OptionPool: 0900000002000000060000000a00000001000000i
+  OptionPool: 02000000010000002b0000002c000000340000003a000000i
   SetId: set_tracker

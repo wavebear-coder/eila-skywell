@@ -47,6 +47,39 @@ namespace ProjectJ.Tests.EditMode
                 Assert.LessOrEqual(Vector3.Distance(HuntingGrounds.PositionOf(lv), HuntingGrounds.PositionOf(lv + 1)), 31f, $"Lv.{lv} → {lv + 1}");
         }
 
+        /// <summary>Map travel never walks through another level's spot: town ↔ every spot, and spot → spot.</summary>
+        [Test]
+        public void TravelRoutes_UseLanes_AndNeverCrossOtherSpots()
+        {
+            var gate = new Vector3(0f, 0f, 52f - 12f - 1.5f);
+            var town = new Vector3(0f, 0f, 48f);
+            void Check(Vector3 from, Vector3 to, string what)
+            {
+                var points = new List<Vector3> { from };
+                points.AddRange(HuntingGrounds.Route(from, to, gate));
+                Assert.Less(Vector3.Distance(points[points.Count - 1], to), 0.01f, $"{what} ends at the target");
+                for (int i = 1; i < points.Count; i++)
+                    for (float t = 0f; t <= 1f; t += 0.02f)
+                    {
+                        var p = Vector3.Lerp(points[i - 1], points[i], t);
+                        foreach (var s in HuntingGrounds.Spots)
+                        {
+                            bool endpoint = Vector3.Distance(s.Position, from) < 0.1f || Vector3.Distance(s.Position, to) < 0.1f;
+                            if (endpoint) continue;
+                            Assert.GreaterOrEqual(Vector3.Distance(p, s.Position), HuntingGrounds.SpotRadius, $"{what}: crosses Lv.{s.Level}");
+                        }
+                    }
+            }
+            foreach (var s in HuntingGrounds.Spots)
+            {
+                Check(town, s.Position, $"town → Lv.{s.Level}");
+                Check(s.Position, town, $"Lv.{s.Level} → town");
+            }
+            Check(HuntingGrounds.PositionOf(5), HuntingGrounds.PositionOf(23), "Lv.5 → Lv.23");
+            Check(HuntingGrounds.PositionOf(29), HuntingGrounds.PositionOf(1), "Lv.29 → Lv.1");
+            Assert.IsTrue(HuntingGrounds.OnLane(new Vector3(HuntingGrounds.LaneX, 0f, -20f), 1f));
+        }
+
         [Test]
         public void Species_ThirdsOfEachRegion_MatchTheirBaseLevel()
         {

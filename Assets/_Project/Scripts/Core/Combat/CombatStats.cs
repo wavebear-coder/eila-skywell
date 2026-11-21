@@ -36,6 +36,54 @@ namespace ProjectJ.Core.Combat
         /// <summary>MP 재생: fraction of max MP restored once every RegenPeriodSeconds (5 s).</summary>
         public float MpRegen;
 
+        // ---- 세부 능력치 (GDD §5.2). Probabilities / percents are fractions (0.05 = 5%). ----
+        public float BasicAttackPower;
+        public float SkillAttackPower;
+        /// <summary>피해량 증가 (all hits).</summary>
+        public float DamageBonus;
+        /// <summary>Extra damage on targets that are stunned, rooted or slowed.</summary>
+        public float StatusTargetDamage;
+        public float BossDamage;
+        /// <summary>관통: flat defense ignored (after % ignore).</summary>
+        public float Penetration;
+        public float BasicArmorIgnore;
+        public float SkillArmorIgnore;
+        /// <summary>Extra 명중 for basic attacks / skills (added to <see cref="Accuracy"/>).</summary>
+        public float BasicAccuracy;
+        public float SkillAccuracy;
+        /// <summary>Extra crit chance for basic attacks / skills (added to <see cref="CritChance"/>).</summary>
+        public float BasicCritChance;
+        public float SkillCritChance;
+        /// <summary>극대화 chance: the damage roll is forced to its maximum and gains +20%.</summary>
+        public float Maximize;
+        /// <summary>스킬 시전 속도: shortens the delay between skills.</summary>
+        public float CastSpeed;
+        /// <summary>상태이상 적중률: cancels the target's 상태이상 저항.</summary>
+        public float StatusHit;
+
+        public float BasicDefense;
+        public float SkillDefense;
+        public float BasicDamageReduction;
+        public float SkillDamageReduction;
+        public float BasicEvasion;
+        public float SkillEvasion;
+        /// <summary>치명타 저항 (lowers the attacker's crit chance).</summary>
+        public float CritResist;
+        public float BasicCritResist;
+        public float SkillCritResist;
+        /// <summary>Lowers the attacker's crit multiplier (never below ×1).</summary>
+        public float CritDamageReduction;
+        /// <summary>Chance to shrug off 기절·속박·둔화 (minus the attacker's 상태이상 적중률).</summary>
+        public float StatusResist;
+        public float StatusDurationReduction;
+
+        public float HealingReceived;
+        public float PotionHeal;
+        public float ManaCostReduction;
+        public float ExpGain;
+        public float GoldGain;
+        public float DropRate;
+
         public static CombatStats Default => new CombatStats
         {
             MaxHealth = 100f,

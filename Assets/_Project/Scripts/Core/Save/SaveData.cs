@@ -14,7 +14,7 @@ namespace ProjectJ.Core.Save
     public sealed class SaveData
     {
         /// <summary>v2: consumables in the bag, storage (창고), learned skill books.</summary>
-        public const int CurrentVersion = 3;
+        public const int CurrentVersion = 4;
 
         public int Version = CurrentVersion;
         public string SavedAtUtc = "";

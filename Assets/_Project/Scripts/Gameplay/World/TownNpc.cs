@@ -5,7 +5,7 @@ namespace ProjectJ.Gameplay
 {
     public enum NpcRole
     {
-        /// <summary>잡화상: HP/MP and buff potions.</summary>
+        /// <summary>잡화상: HP and buff potions.</summary>
         Shop,
         /// <summary>스킬서 상인: early skill books for every class.</summary>
         SkillBooks,

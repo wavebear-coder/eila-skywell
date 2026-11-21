@@ -62,12 +62,62 @@ namespace ProjectJ.UI
 
         public bool IsBuilt => _built;
 
-        /// <summary>Draws the static layer once the bootstrap (and its areas) exist.</summary>
-        public void Build(PrototypeBootstrap boot, float? fitScale = null)
+        private Image _highlight;
+        private RectTransform _popup;
+        private Text _popupText;
+        private System.Action _popupAction;
+        private const float PopupWidth = 420f, PopupHeight = 150f;
+
+        /// <summary>
+        /// Small panel standing just above <paramref name="area"/> on screen (kept upright like the labels) with
+        /// <paramref name="text"/> and an "이동" button that runs <paramref name="onMove"/>.
+        /// </summary>
+        public void ShowPopup(MapArea area, string text, System.Action onMove)
+        {
+            if (_popup == null)
+            {
+                var bg = NewImage("Popup", _content, new Color(0.08f, 0.09f, 0.12f, 0.94f));
+                _popup = bg.rectTransform;
+                _popup.anchorMin = _popup.anchorMax = new Vector2(0.5f, 0.5f);
+                _popup.sizeDelta = new Vector2(PopupWidth, PopupHeight);
+                _popupText = NewText("Text", _popup, 26, TextAnchor.MiddleCenter);
+                _popupText.rectTransform.anchorMin = new Vector2(0f, 0.5f);
+                _popupText.rectTransform.anchorMax = new Vector2(1f, 1f);
+                _popupText.rectTransform.offsetMin = new Vector2(12f, 0f);
+                _popupText.rectTransform.offsetMax = new Vector2(-12f, -6f);
+                AddOutline(_popupText);
+                var move = NewButton(_popup, "Move", "이동", 30, new Color(0.25f, 0.55f, 0.95f, 0.95f), () => _popupAction?.Invoke());
+                var rt = move.background.rectTransform;
+                rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0f);
+                rt.pivot = new Vector2(0.5f, 0f);
+                rt.anchoredPosition = new Vector2(0f, 12f);
+                rt.sizeDelta = new Vector2(180f, 56f);
+                _labels.Add(_popup);
+            }
+            _popupAction = onMove;
+            _popupText.text = text;
+            // Pivot below the panel so it floats over the area's top edge whatever the map rotation.
+            _popup.pivot = new Vector2(0.5f, -(area.Radius * _scale * 0.6f + 6f) / PopupHeight);
+            _popup.anchoredPosition = new Vector2(area.Center.x, area.Center.z) * _scale;
+            _popup.localRotation = Quaternion.Euler(0f, 0f, -_rotor.localEulerAngles.z);
+            _popup.gameObject.SetActive(true);
+            _popup.SetAsLastSibling();
+        }
+
+        public void HidePopup()
+        {
+            if (_popup != null) _popup.gameObject.SetActive(false);
+            _popupAction = null;
+        }
+
+        /// <summary>Draws the static layer once the bootstrap (and its areas) exist. With <paramref name="onAreaTap"/>, areas
+        /// that have a <see cref="MapArea.Detail"/> become tappable.</summary>
+        public void Build(PrototypeBootstrap boot, float? fitScale = null, System.Action<MapArea> onAreaTap = null)
         {
             if (fitScale.HasValue) _scale = fitScale.Value;
             foreach (Transform child in _static) Object.Destroy(child.gameObject);
             _labels.Clear();
+            if (_popup != null) _labels.Add(_popup);
 
             var w = boot.WorldRect;
             var ground = NewImage("Ground", _static, GroundColor);
@@ -85,8 +135,14 @@ namespace ProjectJ.UI
             foreach (var a in areas)
             {
                 if (a.InnerRadius > 0f) continue;
-                Circle(a.Center, a.Radius, Fade(a.Color, a.Safe ? 0.45f : 0.3f), PlaceholderSprites.Disc);
+                var disc = Circle(a.Center, a.Radius, Fade(a.Color, a.Safe ? 0.45f : 0.3f), PlaceholderSprites.Disc);
                 if (a.Safe) Circle(a.Center, a.Radius, a.Color, PlaceholderSprites.Ring);
+                if (onAreaTap == null || a.Detail == null) continue;
+                disc.raycastTarget = true;
+                var area = a;
+                var button = disc.gameObject.AddComponent<Button>();
+                button.transition = Selectable.Transition.None;
+                button.onClick.AddListener(() => onAreaTap(area));
             }
             foreach (var a in areas)
             {
@@ -105,11 +161,26 @@ namespace ProjectJ.UI
 
         private static Color Fade(Color c, float a) => new Color(c.r, c.g, c.b, a);
 
-        private void Circle(Vector3 center, float radius, Color color, Sprite sprite)
+        /// <summary>Outlines one area (the tapped spot); null hides it.</summary>
+        public void Highlight(MapArea? area)
+        {
+            if (_highlight == null)
+            {
+                _highlight = NewImage("Highlight", _content, Color.white, PlaceholderSprites.Ring);
+                _highlight.raycastTarget = false;
+            }
+            _highlight.enabled = area.HasValue;
+            if (!area.HasValue) return;
+            Place(_highlight.rectTransform, area.Value.Center, Vector2.one * (area.Value.Radius * 2f + 3f));
+            _highlight.transform.SetSiblingIndex(_dots.GetSiblingIndex()); // above areas, below dots
+        }
+
+        private Image Circle(Vector3 center, float radius, Color color, Sprite sprite)
         {
             var img = NewImage("Area", _static, color, sprite);
             img.raycastTarget = false;
             Place(img.rectTransform, center, Vector2.one * radius * 2f);
+            return img;
         }
 
         private void Place(RectTransform rt, Vector3 world, Vector2 sizeMetres)
@@ -181,12 +252,15 @@ namespace ProjectJ.UI
 
         private readonly MapView _mini, _world;
         private readonly GameObject _miniRoot, _worldRoot;
-        private readonly Text _coords;
+        private readonly Text _coords, _spotInfo;
 
         public bool IsWorldMapOpen => _worldRoot.activeSelf;
 
-        public MiniMap(RectTransform canvas)
+        private readonly System.Action<string, Color> _toast;
+
+        public MiniMap(RectTransform canvas, System.Action<string, Color> toast = null)
         {
+            _toast = toast;
             // Minimap: thin frame + map + tap target.
             var frame = NewImage("MiniMapFrame", canvas, new Color(0.85f, 0.75f, 0.5f, 0.8f));
             Anchor(frame.rectTransform, new Vector2(1f, 1f), new Vector2(-30f - MiniSize * 0.5f, -30f - MiniSize * 0.5f),
@@ -238,13 +312,47 @@ namespace ProjectJ.UI
                 new Vector2(320f, 40f));
             AddOutline(_coords);
 
+            _spotInfo = NewText("SpotInfo", dim.transform, 30, TextAnchor.MiddleCenter);
+            Anchor(_spotInfo.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, WorldMapSize.y * 0.5f - 45f), new Vector2(900f, 56f));
+            _spotInfo.color = new Color(1f, 0.92f, 0.65f);
+            AddOutline(_spotInfo);
+
             _worldRoot.SetActive(false);
         }
+
+        /// <summary>Text currently shown for the tapped spot (empty when none).</summary>
+        public string SpotInfo => _spotInfo.text;
+
+        private void ShowSpot(MapArea area)
+        {
+            _spotInfo.text = area.Detail;
+            _world.Highlight(area);
+            _world.ShowPopup(area, area.Detail.Replace(" — ", "\n"), () => TravelTo(area));
+        }
+
+        /// <summary>
+        /// The popup's "이동": close the map and walk there — town → its spawn point (not the well); a hunting spot → halfway
+        /// between its north edge and centre: inside auto-combat range of the nearest monsters, not in the middle of the pack.
+        /// </summary>
+        private void TravelTo(MapArea area)
+        {
+            var boot = PrototypeBootstrap.Instance;
+            if (boot == null) return;
+            Vector3 destination = area.Safe ? boot.PlayerSpawn : area.Center + new Vector3(0f, 0f, area.Radius * 0.5f);
+            string label = area.Detail.Split('—')[0].Trim();
+            bool ok = boot.BeginTravel(destination, label, out var message);
+            if (ok) SetWorldMapOpen(false);
+            _toast?.Invoke(message, ok ? new Color(0.6f, 0.9f, 1f) : new Color(1f, 0.5f, 0.4f));
+        }
+
 
         public void SetWorldMapOpen(bool open)
         {
             _nextTick = 0f; // draw immediately
             _worldRoot.SetActive(open);
+            _spotInfo.text = "구역을 누르면 몬스터 정보와 이동 버튼이 나옵니다";
+            _world.Highlight(null);
+            _world.HidePopup();
             if (open) _worldRoot.transform.SetAsLastSibling();
         }
 
@@ -269,7 +377,7 @@ namespace ProjectJ.UI
             _mini.Tick(player.transform.position, player, null);
 
             if (!IsWorldMapOpen) return;
-            if (!_world.IsBuilt) _world.Build(boot, FitScale(boot.WorldRect));
+            if (!_world.IsBuilt) _world.Build(boot, FitScale(boot.WorldRect), ShowSpot);
             var w = boot.WorldRect;
             _world.Tick(new Vector3(w.center.x, 0f, w.center.y), player, null);
             var p = player.transform.position;

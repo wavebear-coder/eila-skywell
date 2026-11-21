@@ -36,7 +36,7 @@ namespace ProjectJ.EditorTools
             var sb = new StringBuilder();
             sb.AppendLine("# Project J — 밸런스 리포트");
             sb.AppendLine();
-            sb.AppendLine("> 자동 생성 (`ProjectJ ▸ Balance Report`). 장비 없음 · 스탯 포인트 미분배 · 기본공격 기준 추정치. 스킬·장비·세트는 포함하지 않음.");
+            sb.AppendLine("> 자동 생성 (`ProjectJ ▸ Balance Report`). 장비 없음 · 레벨 자동 성장 · 기본공격 기준 추정치. 스킬·장비·세트는 포함하지 않음.");
             sb.AppendLine();
 
             sb.AppendLine("## 1. 직업별 성장 곡선");
@@ -50,7 +50,7 @@ namespace ProjectJ.EditorTools
                 sb.AppendLine("|---|---|---|---|---|---|---|---|---|---|---|");
                 foreach (int lv in Levels)
                 {
-                    var s = StatFormula.Derive(profile, lv, StatFormula.PrimaryAt(profile, lv, default));
+                    var s = StatFormula.Derive(profile, lv);
                     sb.AppendLine($"| {lv} | {s.MaxHealth:0} | {s.Attack:0.#} | {s.Defense:0.#} | {s.CritChance * 100f:0.#}% | {s.AttackInterval:0.00}s | " +
                                   $"{BalanceMath.BasicDps(s, moss.Stats.Defense):0.#} | {BalanceMath.SecondsToKill(s, moss.Stats.MaxHealth, moss.Stats.Defense):0.0} | " +
                                   $"{BalanceMath.SecondsToKill(s, thorn.Stats.MaxHealth, thorn.Stats.Defense):0.0} | " +

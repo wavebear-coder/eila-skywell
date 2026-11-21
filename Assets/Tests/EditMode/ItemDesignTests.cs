@@ -137,7 +137,7 @@ namespace ProjectJ.Tests.EditMode
             Assert.AreEqual(SaveCheck.Ok, SaveRules.Migrate(data));
             SaveRules.Sanitize(data);
             var ring = data.Bag.Items[0];
-            Assert.AreEqual(3, data.Version);
+            Assert.AreEqual(SaveData.CurrentVersion, data.Version);
             Assert.AreEqual(15f, ring.MainValue, "1.5% crit → 15");
             Assert.AreEqual(20f, ring.Options[0].Value, "2% crit → 20");
             Assert.AreEqual(15f, ring.Options[1].Value, "3% move → 15");
@@ -160,7 +160,8 @@ namespace ProjectJ.Tests.EditMode
                 Assert.GreaterOrEqual(pool.Length, 3, $"{t}: 신화 needs 3 distinct specials");
                 Assert.IsTrue(pool.All(ItemStats.IsSpecial));
             }
-            Assert.AreEqual(8, Enumerable.Range(0, ItemStats.Count).Count(i => ItemStats.IsSpecial((ItemStat)i)));
+            // GDD §5.2: the original 8 specials + 18 detailed ones (피해량, 방어력 무시, 극대화, 확률 %, 회피율, 일반/스킬 피해 감소 …).
+            Assert.AreEqual(26, Enumerable.Range(0, ItemStats.Count).Count(i => ItemStats.IsSpecial((ItemStat)i)));
             Assert.IsTrue(ItemStats.SpecialPool(ItemSlotType.Weapon).Contains(ItemStat.BasicAttackDamagePct));
         }
 
@@ -179,7 +180,10 @@ namespace ProjectJ.Tests.EditMode
         {
             var pool = ItemStats.SpecialPool(slot);
             foreach (var x in excluded) CollectionAssert.DoesNotContain(pool, x, $"{slot} must not roll {x}");
-            Assert.AreEqual(8 - excluded.Length, pool.Length, "everything else is allowed");
+            var original = new[] { ItemStat.CritDamagePct, ItemStat.SkillDamagePct, ItemStat.BasicAttackDamagePct, ItemStat.CooldownReductionPct,
+                ItemStat.DamageReductionPct, ItemStat.LifestealPct, ItemStat.HpRegenPct, ItemStat.MpRegen };
+            foreach (var o in original.Except(excluded)) CollectionAssert.Contains(pool, o, $"{slot} keeps {o}");
+            Assert.AreEqual(ItemStats.IsWeaponGroup(slot) ? 18 : ItemStats.IsAccessory(slot) ? 13 : 12, pool.Length);
 
             // Rolled items respect it too.
             var t = Helmet();
@@ -284,19 +288,19 @@ namespace ProjectJ.Tests.EditMode
         public void SetBonuses_FlatAttackDefenseHp_ScaleWithTheLowestItemLevel()
         {
             Assert.AreEqual(1f, ItemSets.LevelScale(8), 1e-5);
-            Assert.AreEqual(34f / 12f, ItemSets.LevelScale(30), 1e-5);
+            Assert.AreEqual(50f / 28f, ItemSets.LevelScale(30), 1e-5);
             var worn = Wear(Piece(ItemSlotType.Necklace, ItemSets.RiftEye, level: 30), Piece(ItemSlotType.Ring, ItemSets.RiftEye, level: 35));
             var b = new StatBonus();
             ItemSets.AddBonuses(worn, ref b);
-            Assert.AreEqual(28f, b[ItemStat.Attack], "10 × 34/12 = 28.3 → 28 (lowest item level 30)");
+            Assert.AreEqual(18f, b[ItemStat.Attack], "10 × 50/28 = 17.9 → 18 (lowest item level 30)");
             Assert.AreEqual(60f, b[ItemStat.Accuracy], "명중 is a rating: no level scaling");
 
             var bulwark = Wear(ArmorSix.Select(t => Piece(t, ItemSets.Bulwark, level: 30)).ToArray());
             var all = new StatBonus();
             ItemSets.AddBonuses(bulwark, ref all);
-            Assert.AreEqual(Mathf.Round(20f * 34f / 12f), all[ItemStat.Defense]);
-            Assert.AreEqual(Mathf.Round(60f * 34f / 12f), all[ItemStat.MaxHealth]);
-            Assert.AreEqual(5f, all[ItemStat.DamageReductionPct], "% bonuses don't scale with level");
+            Assert.AreEqual(Mathf.Round(20f * 50f / 28f), all[ItemStat.Defense]);
+            Assert.AreEqual(Mathf.Round(60f * 50f / 28f), all[ItemStat.MaxHealth]);
+            Assert.AreEqual(4f, all[ItemStat.DamageReductionPct], "% bonuses don't scale with level");
         }
 
         private static ItemInstance[] Wear(params ItemInstance[] items)
@@ -358,7 +362,7 @@ namespace ProjectJ.Tests.EditMode
             var all = new StatBonus();
             ItemSets.AddBonuses(six, ref all);
             Assert.AreEqual(20f, all[ItemStat.Defense]);
-            Assert.AreEqual(5f, all[ItemStat.DamageReductionPct]);
+            Assert.AreEqual(4f, all[ItemStat.DamageReductionPct]);
             Assert.AreEqual(60f, all[ItemStat.MaxHealth]);
             var effects = ItemSets.ActiveEffects(six);
             Assert.AreEqual(1, effects.Count);

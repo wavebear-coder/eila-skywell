@@ -14,18 +14,62 @@ MonoBehaviour:
   m_EditorClassIdentifier: ProjectJ.Gameplay::ProjectJ.Gameplay.CharacterData
   DisplayName: "\uC0D8\uC9C0\uAE30"
   Stats:
-    MaxHealth: 210
-    Attack: 9
-    Defense: 7.2
-    CritChance: 0.064
+    MaxHealth: 280
+    Attack: 25
+    Defense: 10
+    CritChance: 0.08
     CritMultiplier: 1.5
     MoveSpeed: 4.75
     AttackRange: 5.5
-    AttackInterval: 1.02
+    AttackInterval: 1
+    Accuracy: 0
+    Evasion: 0
+    SkillDamage: 0
+    BasicAttackDamage: 0
+    CooldownReduction: 0
+    DamageReduction: 0
+    Lifesteal: 0
+    HpRegen: 0
+    MpRegen: 0
+    BasicAttackPower: 0
+    SkillAttackPower: 0
+    DamageBonus: 0
+    StatusTargetDamage: 0
+    BossDamage: 0
+    Penetration: 0
+    BasicArmorIgnore: 0
+    SkillArmorIgnore: 0
+    BasicAccuracy: 0
+    SkillAccuracy: 0
+    BasicCritChance: 0
+    SkillCritChance: 0
+    Maximize: 0
+    CastSpeed: 0
+    StatusHit: 0
+    BasicDefense: 0
+    SkillDefense: 0
+    BasicDamageReduction: 0
+    SkillDamageReduction: 0
+    BasicEvasion: 0
+    SkillEvasion: 0
+    CritResist: 0
+    BasicCritResist: 0
+    SkillCritResist: 0
+    CritDamageReduction: 0
+    StatusResist: 0
+    StatusDurationReduction: 0
+    HealingReceived: 0
+    PotionHeal: 0
+    ManaCostReduction: 0
+    ExpGain: 0
+    GoldGain: 0
+    DropRate: 0
   Level: 1
   ExpReward: 15
+  LootTable: {fileID: 0}
   AggroRange: 6
   LeashRange: 12
+  Evasion: -1
   Sprites: {fileID: 0}
   PlaceholderColor: {r: 0.35, g: 0.8, b: 0.8, a: 1}
   Scale: 1

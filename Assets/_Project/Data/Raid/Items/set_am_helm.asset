@@ -27,5 +27,5 @@ MonoBehaviour:
   ClassExclusive: 1
   RequiredClass: 2
   IconKey: 
-  OptionPool: 090000000a00000008000000020000000d000000i
+  OptionPool: 02000000010000002c00000034000000380000003d000000i
   SetId: set_astromancer

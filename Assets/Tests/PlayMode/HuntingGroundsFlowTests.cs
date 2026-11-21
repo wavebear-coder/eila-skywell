@@ -85,8 +85,52 @@ namespace ProjectJ.Tests.PlayMode
             StringAssert.StartsWith("수정 협곡", _boot.DescribeLocation(between, out _));
 
             int labels = 0;
-            foreach (var a in _boot.MapAreas()) if (a.Name.StartsWith("Lv.")) labels++;
+            foreach (var a in _boot.MapAreas())
+            {
+                if (!a.Name.StartsWith("Lv.")) continue;
+                labels++;
+                Assert.IsNotNull(a.Detail, $"{a.Name} is tappable");
+            }
             Assert.AreEqual(29, labels, "every spot is drawn on the map");
+            Assert.AreEqual("가시 덤불 Lv.14 — 덤불 늑대 Lv.14 ×2", _boot.SpotDetail(14), "tapping a spot names its monsters and level");
+        }
+
+        /// <summary>Map "이동": leaves the town by the south gate, walks to the spot, stops on joystick input.</summary>
+        [UnityTest]
+        public IEnumerator MapTravel_WalksFromTownToTheSpot_AndJoystickCancels()
+        {
+            _boot = new GameObject("Boot").AddComponent<PrototypeBootstrap>();
+            _boot.MonsterCount = 0;
+            _boot.FieldSpecies = DefaultContent.CreateFieldSpecies();
+            _boot.MonstersPerSpot = 0; // nothing to fight on the way
+            _boot.TownRadius = 12f;
+            _boot.TownCenter = new Vector3(0f, 0f, 52f);
+            _boot.PlayerSpawn = new Vector3(0f, 0f, 48f);
+            yield return null;
+            var player = PrototypeBootstrap.Player;
+            bool? ended = null;
+            player.TravelEnded += arrived => ended = arrived;
+
+            var target = HuntingGrounds.PositionOf(3);
+            Assert.IsTrue(_boot.BeginTravel(target, "이끼 들판 Lv.3", out var message));
+            StringAssert.Contains("이끼 들판 Lv.3", message);
+            Assert.IsTrue(player.IsTraveling);
+            Assert.AreEqual(target.z, player.TravelDestination.z, 0.01f);
+            float until = Time.time + 12f;
+            while (ended == null && Time.time < until) yield return null;
+            Assert.AreEqual(true, ended, "arrived");
+            Assert.Less(CombatantRegistry.FlatDistance(player.transform.position, target), 1.5f);
+            Assert.IsFalse(player.IsTraveling);
+
+            ended = null;
+            Assert.IsTrue(_boot.BeginTravel(HuntingGrounds.PositionOf(29), "수정 협곡 Lv.29", out _));
+            yield return new WaitForSeconds(0.3f);
+            player.InputOverride = Vector2.right;
+            yield return null;
+            yield return null;
+            player.InputOverride = null;
+            Assert.IsFalse(player.IsTraveling, "the joystick takes over");
+            Assert.AreEqual(false, ended);
         }
 
         [UnityTest]

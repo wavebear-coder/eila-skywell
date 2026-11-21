@@ -25,31 +25,56 @@ namespace ProjectJ.Gameplay
 
         public static IRandomSource Random { get; set; } = new UnityRandomSource();
 
-        /// <param name="kind">일반 공격 or 스킬 — selects which damage bonus applies; basic attacks also lifesteal.</param>
+        /// <summary>
+        /// One hit with every 세부 능력치 (GDD §5.2): 일반공격/스킬 accuracy vs evasion, attack power, crit vs 치명타 저항,
+        /// 방어력 (+일반/스킬) minus 방어력 무시 % and 관통, damage bonuses (kind, 피해량, 상태이상 대상, 보스, set), 받는 피해 감소
+        /// (+일반/스킬), 극대화. Basic attacks also lifesteal.
+        /// </summary>
+        /// <param name="kind">일반 공격 or 스킬.</param>
         public static DamageResult Hit(Combatant attacker, Combatant defender, float multiplier, HitKind kind = HitKind.Skill)
         {
             float now = Time.time;
-            float accuracy = Accuracy(attacker, now);
-            if (HitChance.Rolls(accuracy, Evasion(defender, now), Random))
+            bool basic = kind == HitKind.Basic;
+            var def = EffectiveDefense(defender, now);
+            float accuracy = Accuracy(attacker, now) + (attacker == null ? 0f : basic ? attacker.Stats.BasicAccuracy : attacker.Stats.SkillAccuracy);
+            float evasion = Evasion(defender, now) + (basic ? def.BasicEvasion : def.SkillEvasion);
+            if (HitChance.Rolls(accuracy, evasion, Random))
             {
                 defender.ReceiveDamage(DamageResult.Miss, attacker);
                 return DamageResult.Miss;
             }
+
+            var atk = attacker != null ? EffectiveAttack(attacker, defender) : CombatStats.Default;
+            atk.Attack += basic ? atk.BasicAttackPower : atk.SkillAttackPower;
+            float resist = def.CritResist + (basic ? def.BasicCritResist : def.SkillCritResist);
+            atk.CritChance = Mathf.Clamp(atk.CritChance + (basic ? atk.BasicCritChance : atk.SkillCritChance) - resist, 0f, Core.Growth.StatFormula.MaxCritChance);
+            atk.CritMultiplier = Mathf.Max(1f, atk.CritMultiplier - def.CritDamageReduction);
+
+            float ignore = Mathf.Min(ItemStats.MaxArmorIgnore, basic ? atk.BasicArmorIgnore : atk.SkillArmorIgnore);
+            def.Defense = Mathf.Max(0f, (def.Defense + (basic ? def.BasicDefense : def.SkillDefense)) * (1f - ignore) - atk.Penetration);
+
             if (attacker != null)
             {
-                float bonus = kind == HitKind.Basic ? attacker.Stats.BasicAttackDamage : attacker.Stats.SkillDamage;
+                float bonus = (basic ? atk.BasicAttackDamage : atk.SkillDamage) + atk.DamageBonus;
+                if (atk.StatusTargetDamage > 0f && IsControlled(defender, now)) bonus += atk.StatusTargetDamage;
+                if (atk.BossDamage > 0f && defender.IsBoss) bonus += atk.BossDamage;
                 if (attacker.SetEffects != null) bonus += attacker.SetEffects.OutgoingBonus(defender, kind);
                 multiplier *= 1f + bonus;
             }
-            var result = DamageCalculator.Calculate(EffectiveAttack(attacker, defender), EffectiveDefense(defender, now), multiplier, Random);
-            float reduction = defender.Stats.DamageReduction + (defender.SetEffects != null ? defender.SetEffects.IncomingReduction() : 0f);
+            var result = DamageCalculator.Calculate(atk, def, multiplier, Random, 1f, attacker != null ? atk.Maximize : 0f);
+            float reduction = def.DamageReduction + (basic ? def.BasicDamageReduction : def.SkillDamageReduction)
+                              + (defender.SetEffects != null ? defender.SetEffects.IncomingReduction() : 0f);
             result = Reduce(result, reduction);
             defender.ReceiveDamage(result, attacker);
-            if (kind == HitKind.Skill && attacker != null && attacker.SetEffects != null) attacker.SetEffects.OnSkillHit(defender);
-            if (kind == HitKind.Basic && attacker != null && !attacker.IsDead && attacker.Stats.Lifesteal > 0f && result.Amount > 0)
+            if (!basic && attacker != null && attacker.SetEffects != null) attacker.SetEffects.OnSkillHit(defender);
+            if (basic && attacker != null && !attacker.IsDead && attacker.Stats.Lifesteal > 0f && result.Amount > 0)
                 attacker.Regenerate(result.Amount * attacker.Stats.Lifesteal);
             return result;
         }
+
+        /// <summary>Stunned, rooted or slowed (상태이상 대상).</summary>
+        public static bool IsControlled(Combatant c, float now) =>
+            c != null && (c.Status.Has(StatusKind.Stun, now) || c.Status.Has(StatusKind.Root, now) || c.Status.Has(StatusKind.Slow, now));
 
         /// <summary>받는 피해 감소 (equipment), at least 1 damage left on a hit.</summary>
         public static DamageResult Reduce(DamageResult r, float reduction)
@@ -99,10 +124,22 @@ namespace ProjectJ.Gameplay
             return target.Heal(amount, healer);
         }
 
+        /// <summary>
+        /// Applies a skill's status. 기절·속박·둔화 can be resisted (target 상태이상 저항 − source 상태이상 적중률) and are
+        /// shortened by 상태이상 지속시간 감소. Marks and buffs always land.
+        /// </summary>
         public static void ApplyStatus(SkillData skill, Combatant target, Combatant source)
         {
             if (skill.Status == StatusKind.None || target.IsDead) return;
-            target.Status.Apply(skill.Status, Time.time, skill.StatusDuration, skill.StatusMagnitude, source);
+            float duration = skill.StatusDuration;
+            bool control = skill.Status == StatusKind.Stun || skill.Status == StatusKind.Root || skill.Status == StatusKind.Slow;
+            if (control && target != source)
+            {
+                float resist = target.Stats.StatusResist - (source != null ? source.Stats.StatusHit : 0f);
+                if (resist > 0f && Random.NextFloat() < Mathf.Min(1f, resist)) return;
+                duration *= 1f - Mathf.Min(ItemStats.MaxStatusDurationReduction, target.Stats.StatusDurationReduction);
+            }
+            target.Status.Apply(skill.Status, Time.time, duration, skill.StatusMagnitude, source);
         }
 
         public static Vector3 FlatDirection(Vector3 from, Vector3 to)

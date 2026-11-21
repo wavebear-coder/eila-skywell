@@ -250,22 +250,20 @@ namespace ProjectJ.Tests.EditMode
         // ---------- stats ----------
 
         [Test]
-        public void Derive_WithEquipment_AddsPrimaryAndFlatBonuses()
+        public void Derive_WithEquipment_AddsFlatRatingAndPercentBonuses()
         {
             var profile = new ClassGrowthProfile
             {
                 BaseCombat = new CombatStats { MaxHealth = 100f, Attack = 10f, CritChance = 0.1f, AttackInterval = 1f, MoveSpeed = 4f },
-                AttackPerStrength = 2f,
             };
             var bonus = new StatBonus();
-            bonus.Add(ItemStat.Strength, 5f);
             bonus.Add(ItemStat.Attack, 7f);
             bonus.Add(ItemStat.Crit, 100f);      // rating: 10 = 1% → +10%
             bonus.Add(ItemStat.MoveSpeed, 100f); // rating: 1 = 0.01 m/s → +1 m/s
             bonus.Add(ItemStat.AttackSpeedPct, 100f);
 
-            var s = StatFormula.Derive(profile, 1, default, bonus);
-            Assert.AreEqual(10f + 5 * 2f + 7f, s.Attack, 1e-4);
+            var s = StatFormula.Derive(profile, 1, bonus);
+            Assert.AreEqual(10f + 7f, s.Attack, 1e-4);
             Assert.AreEqual(0.2f, s.CritChance, 1e-4);
             Assert.AreEqual(5f, s.MoveSpeed, 1e-4);
             Assert.AreEqual(0.5f, s.AttackInterval, 1e-4);

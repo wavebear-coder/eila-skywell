@@ -101,17 +101,8 @@ namespace ProjectJ.Tests.PlayMode
             Assert.Greater(Player.Self.Stats.MaxHealth, before.MaxHealth);
             Assert.Greater(Player.Self.Stats.Attack, before.Attack);
             Assert.AreEqual(Player.Self.Stats.MaxHealth, Player.Self.Health);
-            Assert.AreEqual(LevelCurve.StatPointsPerLevel, Progression.Progress.FreePoints);
-        }
-
-        [UnityTest]
-        public IEnumerator AllocatingStrength_RaisesAttack()
-        {
-            yield return Boot(ClassId.BladeDancer);
-            Progression.GainExp(LevelCurve.ExpToNext(1));
-            float attack = Player.Self.Stats.Attack;
-            Assert.IsTrue(Progression.TryAllocate(PrimaryStat.Strength));
-            Assert.Greater(Player.Self.Stats.Attack, attack);
+            Assert.Greater(Player.Self.Stats.Defense, before.Defense, "방어력 grows by level too");
+            Assert.AreEqual(before.CritChance, Player.Self.Stats.CritChance, 1e-5, "치명타 comes from gear, not levels");
         }
 
         [UnityTest]

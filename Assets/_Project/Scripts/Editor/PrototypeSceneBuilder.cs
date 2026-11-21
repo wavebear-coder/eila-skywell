@@ -144,6 +144,7 @@ namespace ProjectJ.EditorTools
             boot.HitFeedbackEnabled = true;
             boot.UseMana = true;
             boot.RequireSkillBooks = true;
+            boot.SkillGlobalCooldown = 0.4f;
             boot.WorldRect = new Rect(-50f, -110f, 100f, 190f); // matches the ground plane above
             boot.RaidBossData = raidBoss;
             boot.RaidAddData = raidAdd;
@@ -176,7 +177,21 @@ namespace ProjectJ.EditorTools
                 var synced = new SkillData[def.Skills.Length];
                 for (int i = 0; i < def.Skills.Length; i++) synced[i] = Sync($"{dir}/Skills/{def.Skills[i].Id}.asset", def.Skills[i]);
                 existing.Skills = synced;
-                existing.AttackPerSpirit = def.AttackPerSpirit;
+                // Growth is code-owned too (GDD §5 automatic growth): Lv.1 body stats and per-level values.
+                existing.AttackPerLevel = def.AttackPerLevel;
+                existing.DefensePerLevel = def.DefensePerLevel;
+                existing.HealthPerLevel = def.HealthPerLevel;
+                existing.BaseMana = def.BaseMana;
+                existing.ManaPerLevel = def.ManaPerLevel;
+                existing.AccuracyPerLevel = def.AccuracyPerLevel;
+                existing.EvasionPerLevel = def.EvasionPerLevel;
+                existing.BaseHealPower = def.BaseHealPower;
+                existing.HealPowerPerLevel = def.HealPowerPerLevel;
+                if (existing.Body != null && def.Body != null)
+                {
+                    existing.Body.Stats = def.Body.Stats;
+                    EditorUtility.SetDirty(existing.Body);
+                }
                 EditorUtility.SetDirty(existing);
                 return existing;
             }
@@ -240,7 +255,7 @@ namespace ProjectJ.EditorTools
                 bool blocked = false;
                 foreach (var spot in HuntingGrounds.Spots)
                     if (CombatantRegistry.FlatDistance(pos, spot.Position) < HuntingGrounds.SpotRadius + 1.5f) { blocked = true; break; }
-                if (blocked || Mathf.Abs(pos.x) < 3f) continue; // keep the centre path south from the town gate clear
+                if (blocked || Mathf.Abs(pos.x) < 3f || HuntingGrounds.OnLane(pos, 2.5f)) continue; // gate path and travel lanes stay clear
                 placed++;
                 int region = HuntingGrounds.RegionAt(pos);
                 bool shard = region == 2 ? placed % 3 != 0 : placed % 5 == 0;

@@ -150,7 +150,7 @@ namespace ProjectJ.Gameplay
             if (Role == CompanionRole.Healer && TryHeal()) return true;
             for (int slot = 0; slot < _caster.Skills.Count; slot++)
             {
-                if (!_caster.IsReady(slot) || !IsUseful(_caster.SkillAt(slot))) continue;
+                if (!_caster.IsReady(slot) || !_caster.IsUsefulAgainst(slot, CurrentTarget)) continue;
                 if (_caster.TryCast(slot) == CastResult.Success) return true;
             }
             return false;
@@ -179,50 +179,6 @@ namespace ProjectJ.Gameplay
                     }
                     return _caster.TryCast(slot) == CastResult.Success;
                 }
-            }
-            return false;
-        }
-
-        private bool IsUseful(SkillData skill)
-        {
-            if (skill == null) return false;
-            var target = CurrentTarget;
-            float d = target != null ? CombatantRegistry.FlatDistance(transform.position, target.transform.position) : float.MaxValue;
-            switch (skill.Shape)
-            {
-                case SkillShape.HealingWell:
-                case SkillShape.Blessing:
-                    return false; // handled by TryHeal
-                case SkillShape.ShieldSelf:
-                    return _self.HealthFraction < 0.8f || _caster.Guard.Value >= 0.8f;
-                case SkillShape.GuardRelease:
-                    return _caster.Guard.Value >= 0.5f && d <= skill.Radius;
-                case SkillShape.Constellation:
-                    return _caster.Stars.Count >= 3 || (_caster.Stars.Count >= 2 && !AnyStarSkillReady());
-                case SkillShape.SingleTarget:
-                    if (skill.Combo == ComboRole.Finisher && _caster.ComboStage < 2) return false;
-                    if (skill.Status == StatusKind.Mark && target != null &&
-                        ReferenceEquals(target.Status.Source(StatusKind.Mark, Time.time), _self)) return false;
-                    return d <= skill.Range;
-                case SkillShape.Circle:
-                    return d <= skill.Radius;
-                case SkillShape.Dash:
-                    return d <= skill.Range && d > 1f;
-                case SkillShape.GroundCircle:
-                case SkillShape.Trap:
-                case SkillShape.Line:
-                    return d <= skill.Range;
-                default:
-                    return false;
-            }
-        }
-
-        private bool AnyStarSkillReady()
-        {
-            for (int slot = 0; slot < _caster.Skills.Count; slot++)
-            {
-                var s = _caster.SkillAt(slot);
-                if (s != null && s.PlacesStar && _caster.IsReady(slot)) return true;
             }
             return false;
         }

@@ -31,6 +31,39 @@ MonoBehaviour:
     Lifesteal: 0
     HpRegen: 0
     MpRegen: 0
+    BasicAttackPower: 0
+    SkillAttackPower: 0
+    DamageBonus: 0
+    StatusTargetDamage: 0
+    BossDamage: 0
+    Penetration: 0
+    BasicArmorIgnore: 0
+    SkillArmorIgnore: 0
+    BasicAccuracy: 0
+    SkillAccuracy: 0
+    BasicCritChance: 0
+    SkillCritChance: 0
+    Maximize: 0
+    CastSpeed: 0
+    StatusHit: 0
+    BasicDefense: 0
+    SkillDefense: 0
+    BasicDamageReduction: 0
+    SkillDamageReduction: 0
+    BasicEvasion: 0
+    SkillEvasion: 0
+    CritResist: 0
+    BasicCritResist: 0
+    SkillCritResist: 0
+    CritDamageReduction: 0
+    StatusResist: 0.3
+    StatusDurationReduction: 0
+    HealingReceived: 0
+    PotionHeal: 0
+    ManaCostReduction: 0
+    ExpGain: 0
+    GoldGain: 0
+    DropRate: 0
   Level: 30
   ExpReward: 0
   LootTable: {fileID: 0}

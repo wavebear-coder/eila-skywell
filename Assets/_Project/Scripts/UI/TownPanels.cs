@@ -174,7 +174,7 @@ namespace ProjectJ.UI
         protected static string Hex(Color c) => ColorUtility.ToHtmlStringRGB(c);
     }
 
-    /// <summary>잡화상: HP/MP potions and the four buff families in grades 5 … 3 (icons; hold for details).</summary>
+    /// <summary>잡화상: HP potions and the four buff families in grades 5 … 3 (icons; hold for details).</summary>
     internal sealed class ShopPanel : TownWindow
     {
         private readonly ScrollList _list;

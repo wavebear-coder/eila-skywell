@@ -10,19 +10,18 @@ namespace ProjectJ.Gameplay
         NoneLeft,
         Unknown,
         Dead,
-        /// <summary>HP/MP potion while already full.</summary>
+        /// <summary>HP potion while already full.</summary>
         AlreadyFull,
-        /// <summary>HP/MP potions share a short cooldown.</summary>
+        /// <summary>HP potions: one per second.</summary>
         OnCooldown,
     }
 
-    /// <summary>Drinking potions: HP/MP restore (shared 1 s cooldown) and timed buffs (힘·명중·회피·방어).</summary>
+    /// <summary>Drinking potions: HP restore (fixed amount, one per second) and timed buffs (힘·명중·회피·방어).</summary>
     public static class ConsumableService
     {
         public const float PotionCooldown = 1f;
-        /// <summary>Auto potion drinks HP below this fraction (and MP below <see cref="AutoMpBelow"/>).</summary>
-        public const float AutoHpBelow = 0.4f;
-        public const float AutoMpBelow = 0.2f;
+        /// <summary>Auto potion drinks HP below this fraction — the 설정 value.</summary>
+        public static float AutoHpBelow => GameSettings.AutoPotionHpPercent / 100f;
 
         public static StatusKind StatusFor(ConsumableKind kind)
         {
@@ -48,20 +47,10 @@ namespace ProjectJ.Gameplay
             if (!def.IsBuff)
             {
                 if (now < player.PotionReadyAt) return UseResult.OnCooldown;
-                var caster = player.GetComponent<SkillCaster>();
-                if (def.Kind == ConsumableKind.HealHp)
-                {
-                    if (self.HealthFraction >= 0.999f) return UseResult.AlreadyFull;
-                    bag.TryTakeConsumable(id);
-                    self.Heal(self.Stats.MaxHealth * def.Magnitude + def.Flat, self);
-                }
-                else
-                {
-                    if (caster == null || caster.Mana >= caster.MaxMana - 0.5f) return UseResult.AlreadyFull;
-                    bag.TryTakeConsumable(id);
-                    caster.RestoreMana(caster.MaxMana * def.Magnitude + def.Flat);
-                    DamageNumberSpawner.ShowText(player.transform.position, "MP 회복", new Color(0.45f, 0.65f, 1f), 0.8f, 0.8f);
-                }
+                if (def.Kind != ConsumableKind.HealHp) return UseResult.Unknown;
+                if (self.HealthFraction >= 0.999f) return UseResult.AlreadyFull;
+                bag.TryTakeConsumable(id);
+                self.Heal(def.Flat * (1f + self.Stats.PotionHeal), self); // fixed amount × 물약 회복량
                 player.PotionReadyAt = now + PotionCooldown;
                 return UseResult.Used;
             }
@@ -74,16 +63,12 @@ namespace ProjectJ.Gameplay
             return UseResult.Used;
         }
 
-        /// <summary>Auto potion: one HP or MP potion when low (respects the shared cooldown). Returns what was drunk.</summary>
+        /// <summary>Auto potion: one HP potion when HP is below the 설정 line (one per second). Returns what was drunk.</summary>
         public static string TickAuto(PlayerController player, Inventory bag)
         {
             if (player == null || bag == null || player.Self.IsDead || Time.time < player.PotionReadyAt) return null;
             if (player.Self.HealthFraction < AutoHpBelow && Use(ConsumableCatalog.HpPotion, player, bag) == UseResult.Used)
                 return ConsumableCatalog.HpPotion;
-            var caster = player.GetComponent<SkillCaster>();
-            if (caster != null && caster.UsesMana && caster.Mana < caster.MaxMana * AutoMpBelow &&
-                Use(ConsumableCatalog.MpPotion, player, bag) == UseResult.Used)
-                return ConsumableCatalog.MpPotion;
             return null;
         }
 

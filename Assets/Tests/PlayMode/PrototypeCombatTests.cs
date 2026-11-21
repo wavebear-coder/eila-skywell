@@ -76,6 +76,62 @@ namespace ProjectJ.Tests.PlayMode
             Assert.LessOrEqual(d, PrototypeBootstrap.Player.Self.Stats.AttackRange + 0.3f);
         }
 
+        private static bool AnySkillOnCooldown(SkillCaster caster)
+        {
+            for (int i = 0; i < caster.Skills.Count; i++)
+                if (caster.CooldownFraction(i) > 0f) return true;
+            return false;
+        }
+
+        [Test]
+        public void AutoCombatButton_CyclesAuto_ThenBasicOnly_ThenOff()
+        {
+            var before = GameSettings.AutoCombatMode;
+            try
+            {
+                GameSettings.AutoCombatMode = AutoCombatMode.Off;
+                var seen = new List<AutoCombatMode>();
+                for (int i = 0; i < 3; i++)
+                {
+                    GameSettings.AutoCombatMode = GameSettings.NextAutoCombatMode(GameSettings.AutoCombatMode);
+                    seen.Add(GameSettings.AutoCombatMode);
+                }
+                CollectionAssert.AreEqual(new[] { AutoCombatMode.Full, AutoCombatMode.BasicOnly, AutoCombatMode.Off }, seen);
+                GameSettings.AutoCombatMode = AutoCombatMode.Full;
+                Assert.IsTrue(GameSettings.AutoCombat);
+                Assert.IsTrue(GameSettings.AutoSkills);
+                GameSettings.AutoCombatMode = AutoCombatMode.BasicOnly;
+                Assert.IsTrue(GameSettings.AutoCombat);
+                Assert.IsFalse(GameSettings.AutoSkills);
+            }
+            finally
+            {
+                GameSettings.AutoCombatMode = before;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator AutoMode_CastsReadySkills_BasicOnlyMode_DoesNot()
+        {
+            GameSettings.AutoCombatMode = AutoCombatMode.BasicOnly;
+            yield return Boot(0);
+            UnlockAllSkills();
+            var caster = PrototypeBootstrap.Player.GetComponent<SkillCaster>();
+            var monster = _boot.Spawner.SpawnAt(PlayerPos + new Vector3(1.2f, 0f, 0f));
+            monster.GetComponent<MonsterController>().enabled = false;
+            var tough = monster.Stats;
+            tough.MaxHealth = 100000f;
+            monster.SetStats(tough);
+            monster.Revive();
+            yield return new WaitForSeconds(1.5f);
+            Assert.Less(monster.Health, monster.Stats.MaxHealth, "평타만: still basic-attacks");
+            Assert.IsFalse(AnySkillOnCooldown(caster), "평타만: no automatic skills");
+
+            GameSettings.AutoCombatMode = AutoCombatMode.Full;
+            yield return new WaitForSeconds(1.5f);
+            Assert.IsTrue(AnySkillOnCooldown(caster), "AUTO: casts skills when ready");
+        }
+
         [UnityTest]
         public IEnumerator Player_WithAutoCombatOff_NeitherChasesNorAttacks()
         {
