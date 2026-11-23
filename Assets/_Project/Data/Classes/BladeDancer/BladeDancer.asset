@@ -18,12 +18,12 @@ MonoBehaviour:
   Mechanic: 1
   Body: {fileID: 11400000, guid: 0c154e7962b53411fbf23d35be99b0bf, type: 2}
   AttackPerLevel: 7.9
-  DefensePerLevel: 0.32
+  DefensePerLevel: 3.2
   HealthPerLevel: 23
   BaseMana: 67
   ManaPerLevel: 7
-  AccuracyPerLevel: 3
-  EvasionPerLevel: 3
+  AccuracyPerLevel: 2.8
+  EvasionPerLevel: 2.8
   BaseHealPower: 1.06
   HealPowerPerLevel: 0.005
   RangedBasicAttack: 0

@@ -74,9 +74,9 @@ namespace ProjectJ.Gameplay
             }
 
             // 1. Never stand in a telegraphed hazard.
-            if (_self.CanMove && RaidHazard.IsDangerous(transform.position, out var escape))
+            if (_self.CanMove && RaidHazard.FindEscape(transform.position, out var escape))
             {
-                Move(escape);
+                Move(escape, true);
                 return;
             }
 
@@ -209,9 +209,10 @@ namespace ProjectJ.Gameplay
 
         // ---------- movement ----------
 
-        private void Move(Vector3 direction)
+        /// <param name="escaping">Stepping out of a hazard; otherwise a step that would walk into one waits instead.</param>
+        private void Move(Vector3 direction, bool escaping = false)
         {
-            if (direction == Vector3.zero)
+            if (direction == Vector3.zero || (!escaping && RaidHazard.WouldEnter(transform.position, direction)))
             {
                 Stop();
                 return;

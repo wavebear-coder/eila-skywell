@@ -205,6 +205,55 @@ namespace ProjectJ.Tests.PlayMode
             Assert.IsFalse(Player.Self.IsDead, "revived on leaving");
         }
 
+        /// <summary>The player falling fails the raid even with the companions standing (자동 전투 that eats patterns can't clear).</summary>
+        [UnityTest]
+        public IEnumerator PlayerDown_IsDefeat_EvenWithCompanionsAlive()
+        {
+            yield return Boot();
+            yield return BeginFight();
+            Player.Self.ReceiveDamage(new DamageResult(1_000_000, false), null);
+            yield return new WaitForSeconds(0.1f);
+            Assert.AreEqual(RaidState.Defeat, Raid.State);
+            foreach (var c in Raid.Companions) Assert.IsFalse(c.IsDead);
+            Assert.AreEqual(WeeklyLockout.DefaultClearsPerWeek, Raid.Lockout.Remaining, "a failure keeps the weekly entry");
+            Raid.Leave();
+            yield return null;
+        }
+
+        /// <summary>회피 패턴 deal a share of 최대 HP (gear can't tank them); 자동 전투 never walks into a telegraph.</summary>
+        [UnityTest]
+        public IEnumerator DodgePatterns_HitByMaxHealth_AndAutoCombatDoesNotWalkIn()
+        {
+            yield return Boot();
+            yield return BeginFight();
+            var randomBefore = CombatService.Random;
+            CombatService.Random = new NeverMiss();
+            try
+            {
+                float max = Player.Self.Stats.MaxHealth;
+                Player.Self.HealToFull();
+                int got = -1;
+                System.Action<Combatant, int, string> onHit = (victim, amount, _) => { if (victim == Player.Self) got = amount; };
+                RaidHazard.Hit += onHit;
+                RaidHazard.Burst(Raid.Boss, Player.transform.position, 2f, 0.1f, 0.4f).DealsMaxHealth();
+                yield return new WaitForSeconds(0.4f);
+                RaidHazard.Hit -= onHit;
+                float reduction = Mathf.Min(ItemStats.MaxDamageReduction, Player.Self.Stats.DamageReduction);
+                Assert.AreEqual(max * 0.4f * (1f - reduction), got, max * 0.01f, "40% of 최대 HP regardless of 방어력");
+            }
+            finally
+            {
+                CombatService.Random = randomBefore;
+            }
+
+            var from = Player.transform.position;
+            var dir = CombatService.FlatDirection(from, Raid.Boss.transform.position);
+            RaidHazard.Linger(Raid.Boss, from + dir * 1.8f, 1f, 0.1f, 5f, 0.5f, 0.01f);
+            Assert.IsTrue(RaidHazard.WouldEnter(from, dir, 1.5f), "the pool lies on the way to the boss");
+            Assert.IsTrue(RaidHazard.FindEscape(from + dir * 1.8f, out var escape));
+            Assert.IsFalse(RaidHazard.IsDangerous(from + dir * 1.8f + escape * 2.5f), "the escape leads out");
+        }
+
         [UnityTest]
         public IEnumerator BelowLv30_CannotStart()
         {
@@ -270,7 +319,13 @@ namespace ProjectJ.Tests.PlayMode
                 CombatService.Random = randomBefore;
             }
             Assert.Less(Player.Self.Health, hp, "player stood still in the burst");
-            Assert.IsFalse(RaidHazard.IsDangerous(archer.transform.position, out _), "companion left the zone");
+            // The archer may be mid-cast (locked) when the zone appears: it steps out as soon as it can move, well
+            // before the 5 s zone ends.
+            var ai = archer.GetComponent<CompanionController>();
+            float until = Time.time + 2f;
+            while (Time.time < until && RaidHazard.IsDangerous(archer.transform.position, out _)) yield return null;
+            Assert.IsFalse(RaidHazard.IsDangerous(archer.transform.position, out _),
+                $"companion left the zone (locked {ai.IsLocked}, can move {archer.CanMove}, can act {archer.CanAct}, dead {archer.IsDead})");
         }
 
         [UnityTest]

@@ -191,7 +191,7 @@ namespace ProjectJ.Tests.EditMode
 
         /// <summary>
         /// Soft tuning bounds with 고급 field gear: a same-level monster dies in 1–8 s of basic attacks, the hunter survives
-        /// 40+ hits, and a level takes about <see cref="MonsterCurve.KillsPerLevel"/> same-level kills (5 at Lv.1 … ~50 at Lv.89).
+        /// 40+ hits, and hunting a level takes the kills <see cref="GrowthPace"/> plans for it (±10%).
         /// </summary>
         [Test]
         public void Balance_EverySpot_KillTime_Survival_AndPace()
@@ -203,7 +203,9 @@ namespace ProjectJ.Tests.EditMode
                 Assert.GreaterOrEqual(GearBalance.HitsToDie(ClassId.BladeDancer, lv), 40f, $"Lv.{lv} 칼날무희 생존");
                 Assert.That(GearBalance.SecondsToKill(ClassId.Bulwark, lv), Is.LessThan(20f), $"Lv.{lv} 방벽수 처치 시간");
                 var m = GearBalance.SpotMonster(lv);
-                Assert.LessOrEqual(LevelCurve.ExpToNext(lv) / (float)m.ExpReward, MonsterCurve.KillsPerLevel(lv) + 1f, $"Lv.{lv} 처치 수");
+                if (lv >= LevelCurve.MaxLevel) continue; // no next level at 90
+                double hunted = LevelCurve.ExpToNext(lv) * GrowthPace.HuntShare / (m.ExpReward * (1.0 + GrowthPace.ExpBonusAt(lv)));
+                Assert.That(hunted / GrowthPace.KillsPerLevel(lv), Is.InRange(0.9, 1.1), $"Lv.{lv} 처치 수");
             }
         }
 

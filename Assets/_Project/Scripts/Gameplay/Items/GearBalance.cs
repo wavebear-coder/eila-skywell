@@ -168,6 +168,69 @@ namespace ProjectJ.Gameplay
         /// <summary>Hunter wearing <paramref name="grade"/> field gear of item level <paramref name="itemLevel"/> in every slot.</summary>
         public static CombatStats FieldHunter(ClassId cls, int level, ItemGrade grade, int itemLevel)
         {
+            var worn = FieldLoadout(cls, level, grade, itemLevel);
+            var profile = DefaultContent.CreateClass(cls).ToProfile();
+            var bonus = new StatBonus();
+            foreach (var item in worn.Slots) item?.AddTo(ref bonus);
+            return StatFormula.Derive(profile, level, bonus);
+        }
+
+        /// <summary>
+        /// The 12 field items a <paramref name="cls"/> hunter of <paramref name="level"/> wears: the level's region tier,
+        /// <paramref name="grade"/>, item level <paramref name="itemLevel"/>, mid rolls (equipped into a scratch set).
+        /// </summary>
+        public static EquipmentSet FieldLoadout(ClassId cls, int level, ItemGrade grade, int itemLevel) =>
+            FieldLoadout(cls, level, _ => grade, itemLevel);
+
+        /// <summary>레이드 입장 기준 장비: 무기 · 갑옷 전설, 나머지 영웅 (그 레벨 사냥터 장비, 전부 +8).</summary>
+        public static readonly ItemSlotType[] RaidEntryLegendarySlots = { ItemSlotType.Weapon, ItemSlotType.Armor };
+
+        public const int RaidEntryEnhance = 8;
+
+        public static EquipmentSet RaidEntryLoadout(ClassId cls, int level) =>
+            FieldLoadout(cls, level, slot => Array.IndexOf(RaidEntryLegendarySlots, slot) >= 0 ? ItemGrade.Legendary : ItemGrade.Heroic, level, RaidEntryEnhance);
+
+        /// <summary>레이드 압도 기준 장비: 그 레벨 사냥터 장비 전부 신화 +8.</summary>
+        public const int RaidMasteryEnhance = 8;
+
+        public static EquipmentSet RaidMasteryLoadout(ClassId cls, int level) =>
+            FieldLoadout(cls, level, _ => ItemGrade.Mythic, level, RaidMasteryEnhance);
+
+        /// <summary>Max-HP pattern damage left at (or above) mastery power: 압도하면 패턴을 맞아도 자동 전투로 버틴다.</summary>
+        public const float MasteredHazardScale = 0.15f;
+
+        private static readonly Dictionary<(ClassId, int, bool), float> RaidPowerCache = new Dictionary<(ClassId, int, bool), float>();
+
+        /// <summary>CombatPower of <paramref name="cls"/> at <paramref name="level"/> in the raid-entry (false) or mastery (true) loadout.</summary>
+        public static float RaidReferencePower(ClassId cls, int level, bool mastery)
+        {
+            var key = (cls, level, mastery);
+            if (RaidPowerCache.TryGetValue(key, out var p)) return p;
+            var set = mastery ? RaidMasteryLoadout(cls, level) : RaidEntryLoadout(cls, level);
+            p = CombatPower(DefaultContent.CreateClass(cls).ToProfile(), level, set.Slots);
+            RaidPowerCache[key] = p;
+            return p;
+        }
+
+        /// <summary>
+        /// 레이드 압도: pattern damage multiplier for a character of <paramref name="power"/> (CombatPower) in a raid of
+        /// <paramref name="raidLevel"/>. 1 at or below the raid-entry gear's power, <see cref="MasteredHazardScale"/> at or
+        /// above full 신화 +8, linear in between.
+        /// </summary>
+        public static float RaidHazardScale(ClassId cls, int raidLevel, float power)
+        {
+            float entry = RaidReferencePower(cls, raidLevel, false), mastery = RaidReferencePower(cls, raidLevel, true);
+            float t = mastery <= entry ? 1f : Math.Max(0f, Math.Min(1f, (power - entry) / (mastery - entry)));
+            return 1f + (MasteredHazardScale - 1f) * t;
+        }
+
+        public static float RaidHazardScale(PlayerProgression progression, int raidLevel) =>
+            progression == null || progression.Class == null ? 1f
+                : RaidHazardScale(progression.Class.Id, raidLevel, CombatPower(progression.Profile, progression.Level, progression.Equipment.Slots));
+
+        /// <summary>Like the overload above, with a grade per slot.</summary>
+        public static EquipmentSet FieldLoadout(ClassId cls, int level, Func<ItemSlotType, ItemGrade> gradeOf, int itemLevel, int enhance = 0)
+        {
             var field = DefaultContent.CreateItems();
             int tier = Math.Min(DefaultContent.FieldItemTiers, HuntingGrounds.RegionOf(level) + 1); // the region's own item tier
             var rng = new MidRandom();
@@ -176,7 +239,8 @@ namespace ProjectJ.Gameplay
             void Wear(ItemData d)
             {
                 if (d == null) return;
-                var item = ItemGenerator.Generate(d.ToTemplate(), grade, Math.Max(1, itemLevel), rng);
+                var item = ItemGenerator.Generate(d.ToTemplate(), gradeOf(d.SlotType), Math.Max(1, itemLevel), rng);
+                item.Enhance = enhance;
                 bag.Items.Add(item);
                 worn.Equip(bag, item.Uid, 99);
             }
@@ -184,11 +248,7 @@ namespace ProjectJ.Gameplay
                 Wear(field.FirstOrDefault(d => d.Tier == tier && d.ClassExclusive && d.RequiredClass == cls && d.SlotType == slot));
             foreach (var slot in CommonSlots)
                 Wear(field.FirstOrDefault(d => d.Tier == tier && !d.ClassExclusive && d.SlotType == slot));
-
-            var profile = DefaultContent.CreateClass(cls).ToProfile();
-            var bonus = new StatBonus();
-            foreach (var item in worn.Slots) item?.AddTo(ref bonus);
-            return StatFormula.Derive(profile, level, bonus);
+            return worn;
         }
 
         /// <summary>Seconds of basic attacks to kill the same-level spot monster.</summary>

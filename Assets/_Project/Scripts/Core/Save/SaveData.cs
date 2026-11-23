@@ -26,6 +26,9 @@ namespace ProjectJ.Core.Save
         public List<ClassSave> Classes = new List<ClassSave>();
         public string LockoutWeekKey = "";
         public int LockoutClears;
+        /// <summary>펫 경험치 던전 daily limit (day key yyyyMMdd + rewarded clears that day).</summary>
+        public string PetDungeonDayKey = "";
+        public int PetDungeonClears;
         public Storage Storage = new Storage();
         /// <summary>
         /// Skill books arrived in v2. Characters that already reached a skill's level before that keep it
@@ -65,6 +68,39 @@ namespace ProjectJ.Core.Save
     {
         public int Slot;
         public ItemInstance Item;
+    }
+
+    /// <summary>펫 경험치 던전 daily limit backed by the save data (<see cref="ILockoutStore.WeekKey"/> holds the day key).</summary>
+    public sealed class SavePetDungeonStore : ILockoutStore
+    {
+        private readonly SaveData _data;
+        private readonly Action _changed;
+
+        public SavePetDungeonStore(SaveData data, Action changed)
+        {
+            _data = data ?? throw new ArgumentNullException(nameof(data));
+            _changed = changed;
+        }
+
+        public string WeekKey
+        {
+            get => _data.PetDungeonDayKey ?? "";
+            set
+            {
+                _data.PetDungeonDayKey = value;
+                _changed?.Invoke();
+            }
+        }
+
+        public int Clears
+        {
+            get => _data.PetDungeonClears;
+            set
+            {
+                _data.PetDungeonClears = value;
+                _changed?.Invoke();
+            }
+        }
     }
 
     /// <summary>Raid lockout backed by the save data; <paramref name="changed"/> marks the save dirty.</summary>

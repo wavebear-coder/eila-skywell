@@ -117,14 +117,19 @@ namespace ProjectJ.UI
         protected static readonly Color Bad = new Color(1f, 0.55f, 0.45f);
 
         private readonly GameObject _root;
-        private readonly Text _gold;
+        private readonly Text _gold, _title;
+        private readonly string _roleTitle;
+        private readonly NpcRole? _role;
         protected readonly RectTransform Frame;
 
         public event Action<string, Color> Message;
         public bool IsOpen => _root.activeSelf;
 
-        protected TownWindow(RectTransform canvas, string name, string title, Vector2 size)
+        /// <param name="role">The NPC behind the window: its title then names the nearest town's NPC ("잡화상 토비").</param>
+        protected TownWindow(RectTransform canvas, string name, string title, Vector2 size, NpcRole? role = null)
         {
+            _roleTitle = title;
+            _role = role;
             var dim = NewImage(name, canvas, new Color(0f, 0f, 0f, 0.45f));
             Stretch(dim.rectTransform);
             _root = dim.gameObject;
@@ -135,6 +140,7 @@ namespace ProjectJ.UI
             Anchor(t.rectTransform, new Vector2(0f, 1f), new Vector2(250f, -50f), new Vector2(440f, 60f));
             t.text = title;
             t.supportRichText = true;
+            _title = t;
             _gold = NewText("Gold", Frame, 28, TextAnchor.MiddleRight);
             Anchor(_gold.rectTransform, new Vector2(1f, 1f), new Vector2(-390f, -50f), new Vector2(360f, 60f));
             _gold.supportRichText = true;
@@ -149,6 +155,7 @@ namespace ProjectJ.UI
             if (open)
             {
                 _root.transform.SetAsLastSibling();
+                if (_role.HasValue && Boot != null) _title.text = $"{_roleTitle} {Boot.NpcNameOf(Boot.Town, _role.Value)}";
                 Refresh();
             }
         }
@@ -175,7 +182,8 @@ namespace ProjectJ.UI
     }
 
     /// <summary>
-    /// 잡화상 모라 — the only place to sell equipment. 구매 tab: HP potions and the four buff families in grades 5 … 3.
+    /// 잡화상 — the only place to sell equipment. 구매 tab: HP potions and the four buff families from grade 5 up to the
+    /// town's zone grade (1구역 5 · 2·3구역 4 · 4구역 3, see <see cref="TownServices.ShopBestGradeOfZone"/>).
     /// 판매 tab: every bag item with its price (locked ones can't be sold) plus 일괄 판매 by grade.
     /// </summary>
     internal sealed class ShopPanel : TownWindow
@@ -188,7 +196,7 @@ namespace ProjectJ.UI
 
         public bool IsSelling => IsOpen && _selling;
 
-        public ShopPanel(RectTransform canvas) : base(canvas, "ShopPanel", "잡화상 모라", new Vector2(1200f, 820f))
+        public ShopPanel(RectTransform canvas) : base(canvas, "ShopPanel", "잡화상", new Vector2(1200f, 820f), NpcRole.Shop)
         {
             _list = new ScrollList(Frame, new Vector2(0f, -90f), new Vector2(1140f, 580f));
             var buy = NewButton(Frame, "BuyTab", "구매", 28, Color.white, () => SetSelling(false));
@@ -224,7 +232,11 @@ namespace ProjectJ.UI
                 RebuildSell(bag);
                 return;
             }
-            foreach (var def in ConsumableCatalog.ShopStock)
+            int best = TownServices.ShopBestGrade(Boot);
+            var gradeRow = _list.AddRow(44f, new Color(0f, 0f, 0f, 0f));
+            ScrollList.Label(gradeRow, $"<color=#8CD8FF>이 마을 잡화상은 버프 물약 {best}등급까지 판매</color>" +
+                (best > ConsumableCatalog.ShopBestGrade ? $" <color=#AAAAAA>(더 높은 등급은 다음 구역 마을에서)</color>" : ""), 12f, 1100f, 22);
+            foreach (var def in ConsumableCatalog.ShopStockFor(best))
             {
                 var row = _list.AddRow(100f);
                 var d = def;
@@ -307,7 +319,7 @@ namespace ProjectJ.UI
         private ClassId _selected;
         private bool _selectedSet;
 
-        public SkillBookPanel(RectTransform canvas) : base(canvas, "SkillBookPanel", "스킬서 상인 에델", new Vector2(1200f, 820f))
+        public SkillBookPanel(RectTransform canvas) : base(canvas, "SkillBookPanel", "스킬서 상인", new Vector2(1200f, 820f), NpcRole.SkillBooks)
         {
             _list = new ScrollList(Frame, new Vector2(0f, -90f), new Vector2(1140f, 580f));
         }
@@ -399,7 +411,7 @@ namespace ProjectJ.UI
         private readonly ScrollList _bag, _storage;
         private readonly Text _bagTitle, _storageTitle;
 
-        public StoragePanel(RectTransform canvas) : base(canvas, "StoragePanel", "창고지기 구스타", new Vector2(1400f, 820f))
+        public StoragePanel(RectTransform canvas) : base(canvas, "StoragePanel", "창고지기", new Vector2(1400f, 820f), NpcRole.Storage)
         {
             _bagTitle = NewText("BagTitle", Frame, 28, TextAnchor.MiddleLeft);
             Anchor(_bagTitle.rectTransform, new Vector2(0.5f, 1f), new Vector2(-340f, -120f), new Vector2(640f, 40f));
@@ -454,7 +466,7 @@ namespace ProjectJ.UI
     {
         private readonly ScrollList _list;
 
-        public TeleportPanel(RectTransform canvas) : base(canvas, "TeleportPanel", "텔레포터 세린", new Vector2(1000f, 640f))
+        public TeleportPanel(RectTransform canvas) : base(canvas, "TeleportPanel", "텔레포터", new Vector2(1000f, 640f), NpcRole.Teleporter)
         {
             _list = new ScrollList(Frame, new Vector2(0f, -40f), new Vector2(940f, 500f));
         }

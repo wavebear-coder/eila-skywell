@@ -47,6 +47,17 @@ namespace ProjectJ.UI
             var def = inst?.Def;
             if (def == null) return "";
             var lines = CosmeticCollection.StatsOf(inst);
+            if (def.IsPet && !compact)
+            {
+                // 기본 (펫 레벨 따라 성장) / 심화 (고급부터) / 특화 (전설부터)
+                int nb = Math.Min(lines.Count, CosmeticRules.PetBaseLines);
+                int nd = def.Grade >= ItemGrade.Rare ? Math.Min(2, lines.Count - nb) : 0;
+                var psb = new StringBuilder("<color=#9FB4C8>기본</color> ").Append(string.Join(" · ", lines.GetRange(0, nb).ConvertAll(Line)));
+                if (nd > 0) psb.Append("\n<color=#8CD9FF>심화</color> ").Append(string.Join(" · ", lines.GetRange(nb, nd).ConvertAll(Line)));
+                if (lines.Count > nb + nd)
+                    psb.Append("\n<color=#FFD25A>특화</color> ").Append(string.Join(" · ", lines.GetRange(nb + nd, lines.Count - nb - nd).ConvertAll(Line)));
+                return psb.ToString();
+            }
             if (!IsCostume(def))
             {
                 var parts = new List<string>();
@@ -207,7 +218,7 @@ namespace ProjectJ.UI
                 ? "<size=20>무기: 공격력/일반/스킬 중 1 · 공속 · 치명타 · 관통 · 명중\n전신: 방어력/일반/스킬 중 1 · 경험치 · 회피 · 치명 저항 · 물약\n고급부터 심화 2줄, 전설부터 특수 (디자인마다 고정)</size>"
                 : _banner == GachaBanner.Mount
                     ? "<size=22>탑승 중 이동 속도 (등급별 +1.0 ~ +3.5 m/s)\n회피는 착용만 해도 적용</size>"
-                    : "<size=22>펫마다 능력이 다릅니다 (여우 · 거북 · 올빼미 · 정령 · 도마뱀)\n최대 Lv.10, 같은 펫 2마리로 초월 → 상위 등급</size>");
+                    : "<size=22>펫마다 능력이 다릅니다 (여우 · 거북 · 올빼미 · 정령 · 도마뱀)\n최대 Lv.30 (펫 경험치 던전 보상으로 성장), 같은 펫 2마리로 초월 → 상위 등급</size>");
             _odds.text = sb.ToString();
 
             _results.Clear();
@@ -284,6 +295,11 @@ namespace ProjectJ.UI
         private readonly Image[] _gradeBg = new Image[CosmeticCatalog.GradeCount - 1];
         private readonly Text[] _gradeText = new Text[CosmeticCatalog.GradeCount - 1];
         private readonly GameObject _mergeRow;
+        /// <summary>Pet tab: 펫 경험치 결정 소 · 중 · 대 (use one) + 모두 사용.</summary>
+        private readonly GameObject _petRow;
+        private readonly Text[] _petItemText = new Text[3];
+        private readonly Button[] _petItemButton = new Button[3];
+        private readonly Button _petAll;
         private readonly Button _merge;
         private readonly Image _mergeBg;
         private readonly ScrollList _list;
@@ -350,6 +366,22 @@ namespace ProjectJ.UI
             Anchor(merge.background.rectTransform, new Vector2(1f, 0.5f), new Vector2(-150f, 0f), new Vector2(220f, 64f));
             _merge = merge.button;
             _mergeBg = merge.background;
+
+            _petRow = NewRect("PetExpRow", frame).gameObject;
+            var petRt = (RectTransform)_petRow.transform;
+            Anchor(petRt, new Vector2(0f, 0f), new Vector2(700f, 50f), new Vector2(1400f, 70f));
+            for (int i = 0; i < 3; i++)
+            {
+                var item = (PetExpItem)i;
+                var b = NewButton(petRt, $"PetExp{i}", "", 22, new Color(0.3f, 0.55f, 0.4f), () => UsePetExp(item, 1));
+                Anchor(b.background.rectTransform, new Vector2(0f, 0.5f), new Vector2(180f + i * 330f, 0f), new Vector2(310f, 62f));
+                b.label.supportRichText = true;
+                _petItemText[i] = b.label;
+                _petItemButton[i] = b.button;
+            }
+            var all = NewButton(petRt, "PetExpAll", "모두 사용", 26, new Color(0.75f, 0.5f, 0.2f), UseAllPetExp);
+            Anchor(all.background.rectTransform, new Vector2(1f, 0.5f), new Vector2(-150f, 0f), new Vector2(220f, 64f));
+            _petAll = all.button;
             _root.SetActive(false);
         }
 
@@ -439,10 +471,22 @@ namespace ProjectJ.UI
 
             bool pets = _kind == CosmeticKind.Pet;
             _mergeRow.SetActive(!pets);
+            _petRow.SetActive(pets);
             if (pets)
             {
-                _mergeInfo.text = $"<color=#FFD25A>초월</color>  Lv.{CosmeticRules.PetMaxLevel} 펫 + 같은 펫(같은 종 · 같은 등급) 1마리 → 한 등급 위의 같은 펫 (Lv.1부터)." +
-                                  "  <color=#AAAAAA>착용한 펫이 사냥 경험치를 함께 얻습니다.</color>";
+                _mergeInfo.text = $"<color=#FFD25A>초월</color>  Lv.{CosmeticRules.PetMaxLevel} 펫 + 같은 펫 1마리 → 한 등급 위 (Lv.1부터).  " +
+                                  "<color=#8CD8FF>펫 경험치 결정</color><color=#AAAAAA>은 착용한 펫에게 사용 (펫 경험치 던전 보상)</color>";
+                var pet = worn;
+                bool canFeed = pet != null && !pet.IsMaxLevel;
+                for (int i = 0; i < 3; i++)
+                {
+                    var item = (PetExpItem)i;
+                    int have = c.PetExpItemCount(item);
+                    string size = item == PetExpItem.Small ? "소" : item == PetExpItem.Medium ? "중" : "대";
+                    _petItemText[i].text = $"결정({size}) +{PetDungeonRules.ExpOf(item):N0}  <color=#FFD25A>×{have}</color>";
+                    _petItemButton[i].interactable = canFeed && have > 0;
+                }
+                _petAll.interactable = canFeed && (c.PetExpItemCount(PetExpItem.Small) + c.PetExpItemCount(PetExpItem.Medium) + c.PetExpItemCount(PetExpItem.Large)) > 0;
                 return;
             }
             float rate = CosmeticRules.MergeSuccess[(int)_mergeGrade] * 100f;
@@ -456,6 +500,32 @@ namespace ProjectJ.UI
             }
             _merge.interactable = c.MergeCandidates(_kind, _mergeGrade).Count >= CosmeticRules.MergeCount;
             _mergeBg.color = _merge.interactable ? new Color(0.75f, 0.5f, 0.2f) : new Color(0.25f, 0.25f, 0.28f);
+        }
+
+        private void UsePetExp(PetExpItem item, int count)
+        {
+            var c = Collection;
+            if (c == null) return;
+            var pet = c.Equipped(CosmeticKind.Pet);
+            if (pet == null)
+            {
+                Message?.Invoke("먼저 펫을 착용하세요", new Color(1f, 0.6f, 0.5f));
+                return;
+            }
+            int used = c.UsePetExpItems(item, count, out int levels);
+            if (used <= 0) return;
+            Message?.Invoke(pet.IsMaxLevel ? $"{pet.Def.Name} Lv.{pet.Level} MAX!"
+                : levels > 0 ? $"{pet.Def.Name} Lv.{pet.Level}!" : $"{pet.Def.Name} 경험치 +{PetDungeonRules.ExpOf(item) * used:N0}",
+                new Color(0.55f, 1f, 0.65f));
+        }
+
+        /// <summary>Big crystals first, until the pet is MAX or nothing is left (nothing is wasted on a MAX pet).</summary>
+        private void UseAllPetExp()
+        {
+            var c = Collection;
+            if (c == null) return;
+            foreach (var item in new[] { PetExpItem.Large, PetExpItem.Medium, PetExpItem.Small })
+                UsePetExp(item, c.PetExpItemCount(item));
         }
 
         private void ToggleWear(CosmeticInstance item)

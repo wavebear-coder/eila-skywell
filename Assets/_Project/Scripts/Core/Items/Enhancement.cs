@@ -12,6 +12,59 @@ namespace ProjectJ.Core.Items
         NotEnoughShards,
         NotEnoughCores,
         NotFound,
+        NotEnoughScrolls,
+    }
+
+    /// <summary>강화 주문서 kinds: 무기 (weapon + offhand), 방어구 (helmet … boots), 장신구 (necklace, rings, bracelet).</summary>
+    public enum EnhanceScroll
+    {
+        Weapon,
+        Armor,
+        Accessory,
+    }
+
+    /// <summary>
+    /// 강화 주문서: an enhancement attempt uses the scrolls of the item's kind (1 for +1~5, 2 for +6~10, 3 for +11~15).
+    /// Scrolls are made from 파편 조각 (<see cref="ShardsPerScroll"/> each) anywhere — no NPC needed.
+    /// </summary>
+    public static class EnhanceScrolls
+    {
+        public const int ShardsPerScroll = 4;
+        public static readonly EnhanceScroll[] All = { EnhanceScroll.Weapon, EnhanceScroll.Armor, EnhanceScroll.Accessory };
+
+        public static EnhanceScroll For(ItemSlotType type)
+        {
+            switch (type)
+            {
+                case ItemSlotType.Weapon:
+                case ItemSlotType.Offhand:
+                    return EnhanceScroll.Weapon;
+                case ItemSlotType.Necklace:
+                case ItemSlotType.Ring:
+                case ItemSlotType.Bracelet:
+                    return EnhanceScroll.Accessory;
+                default:
+                    return EnhanceScroll.Armor;
+            }
+        }
+
+        /// <summary>Tab label: 무기 / 방어구 / 장신구.</summary>
+        public static string Category(EnhanceScroll kind) =>
+            kind == EnhanceScroll.Weapon ? "무기" : kind == EnhanceScroll.Armor ? "방어구" : "장신구";
+
+        public static string Name(EnhanceScroll kind) => $"{Category(kind)} 강화 주문서";
+
+        /// <summary>Most scrolls of one kind the bag's 파편 조각 can make.</summary>
+        public static int Craftable(Inventory bag) => bag == null ? 0 : bag.Shards / ShardsPerScroll;
+
+        /// <summary>Turns 파편 조각 into <paramref name="count"/> scrolls of <paramref name="kind"/>. False when short.</summary>
+        public static bool Craft(Inventory bag, EnhanceScroll kind, int count)
+        {
+            if (bag == null || count <= 0 || bag.Shards < count * ShardsPerScroll) return false;
+            bag.Spend(0, count * ShardsPerScroll, 0);
+            bag.AddScrolls(kind, count);
+            return true;
+        }
     }
 
     /// <summary>Cost and odds of one enhancement attempt (current level → current + 1).</summary>
@@ -23,17 +76,18 @@ namespace ProjectJ.Core.Items
         /// <summary>Added to the chance per consecutive failure at this item (실패 누적 보정).</summary>
         public readonly float PityPerFailure;
         public readonly int Gold;
-        public readonly int Shards;
+        /// <summary>강화 주문서 of the item's kind used per attempt.</summary>
+        public readonly int Scrolls;
         /// <summary>균열 핵 — raid material required for +11 and above (Phase 5 source).</summary>
         public readonly int Cores;
 
-        public EnhanceStep(int targetLevel, float baseChance, float pityPerFailure, int gold, int shards, int cores)
+        public EnhanceStep(int targetLevel, float baseChance, float pityPerFailure, int gold, int scrolls, int cores)
         {
             TargetLevel = targetLevel;
             BaseChance = baseChance;
             PityPerFailure = pityPerFailure;
             Gold = gold;
-            Shards = shards;
+            Scrolls = scrolls;
             Cores = cores;
         }
 
@@ -46,7 +100,7 @@ namespace ProjectJ.Core.Items
     }
 
     /// <summary>
-    /// GDD §8: +0 → +15, no item destruction. Failure consumes materials only and raises the next chance by
+    /// GDD §8: +0 → +15 anywhere (강화 탭, no NPC), paid with gold + 강화 주문서 (+ 균열 핵 from +11), no item destruction. Failure consumes materials only and raises the next chance by
     /// <see cref="PityFactor"/> × the base chance, so every stage has a guaranteed ceiling. All numbers are shown in the UI.
     /// </summary>
     public static class Enhancement
@@ -55,12 +109,12 @@ namespace ProjectJ.Core.Items
         /// <summary>Pity per failure as a fraction of the base chance (Phase 6 balance: 0.5 → 0.3).</summary>
         public const float PityFactor = 0.3f;
 
-        // Target level 1..15: base chance, base gold, shards, cores.
-        private static readonly (float chance, int gold, int shards, int cores)[] Table =
+        // Target level 1..15: base chance, base gold, 강화 주문서, cores.
+        private static readonly (float chance, int gold, int scrolls, int cores)[] Table =
         {
-            (1.00f, 50, 1, 0), (0.95f, 80, 1, 0), (0.90f, 120, 2, 0), (0.85f, 170, 2, 0), (0.80f, 230, 3, 0),
-            (0.70f, 320, 4, 0), (0.60f, 430, 5, 0), (0.50f, 560, 6, 0), (0.40f, 720, 8, 0), (0.30f, 900, 10, 0),
-            (0.25f, 1200, 12, 1), (0.20f, 1500, 14, 1), (0.15f, 1900, 16, 2), (0.10f, 2400, 18, 2), (0.05f, 3000, 20, 3),
+            (1.00f, 50, 1, 0), (0.95f, 80, 1, 0), (0.90f, 120, 1, 0), (0.85f, 170, 1, 0), (0.80f, 230, 1, 0),
+            (0.70f, 320, 2, 0), (0.60f, 430, 2, 0), (0.50f, 560, 2, 0), (0.40f, 720, 2, 0), (0.30f, 900, 2, 0),
+            (0.25f, 1200, 3, 1), (0.20f, 1500, 3, 1), (0.15f, 1900, 3, 2), (0.10f, 2400, 3, 2), (0.05f, 3000, 3, 3),
         };
 
         /// <summary>Main-stat bonus per stage reached: +5% (1–5), +8% (6–10), +12% (11–15).</summary>
@@ -80,7 +134,7 @@ namespace ProjectJ.Core.Items
             if (currentLevel < 0 || currentLevel >= MaxLevel) throw new ArgumentOutOfRangeException(nameof(currentLevel));
             var row = Table[currentLevel];
             int gold = (int)Math.Round(row.gold * (1.0 + 0.05 * (Math.Max(1, itemLevel) - 1)), MidpointRounding.AwayFromZero);
-            return new EnhanceStep(currentLevel + 1, row.chance, row.chance * PityFactor, gold, row.shards, row.cores);
+            return new EnhanceStep(currentLevel + 1, row.chance, row.chance * PityFactor, gold, row.scrolls, row.cores);
         }
 
         public static EnhanceOutcome CanAttempt(ItemInstance item, Inventory bag)
@@ -89,7 +143,7 @@ namespace ProjectJ.Core.Items
             if (item.Enhance >= MaxLevel) return EnhanceOutcome.MaxLevel;
             var step = StepFor(item.Enhance, item.ItemLevel);
             if (bag.Gold < step.Gold) return EnhanceOutcome.NotEnoughGold;
-            if (bag.Shards < step.Shards) return EnhanceOutcome.NotEnoughShards;
+            if (bag.ScrollsOf(EnhanceScrolls.For(item.SlotType)) < step.Scrolls) return EnhanceOutcome.NotEnoughScrolls;
             if (bag.RiftCores < step.Cores) return EnhanceOutcome.NotEnoughCores;
             return EnhanceOutcome.Success;
         }
@@ -105,7 +159,8 @@ namespace ProjectJ.Core.Items
             if (check != EnhanceOutcome.Success) return check;
 
             var step = StepFor(item.Enhance, item.ItemLevel);
-            bag.Spend(step.Gold, step.Shards, step.Cores);
+            bag.Spend(step.Gold, 0, step.Cores);
+            bag.AddScrolls(EnhanceScrolls.For(item.SlotType), -step.Scrolls);
 
             if (random.NextFloat() < step.ChanceWith(item.EnhanceFailures))
             {

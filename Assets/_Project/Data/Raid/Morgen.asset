@@ -14,15 +14,15 @@ MonoBehaviour:
   m_EditorClassIdentifier: ProjectJ.Gameplay::ProjectJ.Gameplay.CharacterData
   DisplayName: "\uADE0\uC5F4\uAD70\uC8FC \uBAA8\uB974\uAC90"
   Stats:
-    MaxHealth: 58000
-    Attack: 96
+    MaxHealth: 696000
+    Attack: 960
     Defense: 40
     CritChance: 0.05
     CritMultiplier: 1.5
     MoveSpeed: 3.2
     AttackRange: 2.4
     AttackInterval: 1.8
-    Accuracy: 0
+    Accuracy: 0.087
     Evasion: 0
     SkillDamage: 0
     BasicAttackDamage: 0

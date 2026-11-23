@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using ProjectJ.Core.Combat;
+using ProjectJ.Core.Items;
 using ProjectJ.Gameplay;
 using UnityEngine;
 using UnityEngine.UI;
@@ -103,8 +104,8 @@ namespace ProjectJ.UI
             }
 
             var p = _progression.Class;
-            _growth.text = $"레벨업 자동 성장: 공격력 +{p.AttackPerLevel:0.#} · 방어력 +{p.DefensePerLevel:0.##} · 최대 HP +{p.HealthPerLevel:0} · " +
-                           $"최대 MP +{p.ManaPerLevel:0} · 명중 +{p.AccuracyPerLevel:0} · 회피 +{p.EvasionPerLevel:0}";
+            _growth.text = $"레벨업 자동 성장: 공격력 +{p.AttackPerLevel:0.#} · 방어력 +{p.DefensePerLevel:0.#} · 최대 HP +{p.HealthPerLevel:0} · " +
+                           $"최대 MP +{p.ManaPerLevel:0} · 명중 +{p.AccuracyPerLevel:0.#} · 회피 +{p.EvasionPerLevel:0.#}";
         }
 
         /// <summary>(name, value) rows of one tab: 0 공격, 1 방어, 2 보조 (HP·받는 회복량·물약 회복량 are 보조).</summary>
@@ -135,7 +136,7 @@ namespace ProjectJ.UI
                     Row("스킬 방어력 무시(수치)", $"{s.SkillPenetration:0}");
                     Row("일반공격력 증가율", Plus(s.BasicPowerBonus));
                     Row("스킬공격력 증가율", Plus(s.SkillPowerBonus));
-                    Row("명중", Pct(s.Accuracy));
+                    Row("명중", $"{s.Accuracy * StatRatings.AccuracyPerPercent * 100f:0} <size=20>({s.Accuracy * 100f:0.#}%)</size>");
                     Row("일반공격 명중", Plus(s.BasicAccuracy));
                     Row("스킬 명중", Plus(s.SkillAccuracy));
                     Row("치명타 확률", Pct(s.CritChance));
@@ -158,7 +159,7 @@ namespace ProjectJ.UI
                     Row("받는 피해 감소", Pct(s.DamageReduction));
                     Row("일반공격 받는 피해 감소", Pct(s.BasicDamageReduction));
                     Row("스킬 받는 피해 감소", Pct(s.SkillDamageReduction));
-                    Row("회피", Pct(s.Evasion));
+                    Row("회피", $"{s.Evasion * StatRatings.EvasionPerPercent * 100f:0} <size=20>({s.Evasion * 100f:0.#}%)</size>");
                     Row("일반공격 회피", Plus(s.BasicEvasion));
                     Row("스킬 회피", Plus(s.SkillEvasion));
                     Row("치명타 저항", Pct(s.CritResist));

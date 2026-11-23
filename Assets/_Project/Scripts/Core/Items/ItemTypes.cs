@@ -171,6 +171,8 @@ namespace ProjectJ.Core.Items
         BasicAttackIgnore,
         /// <summary>스킬공격력 무시: the attacker's attack power on skill hits against you is lowered by this.</summary>
         SkillAttackIgnore,
+        /// <summary>방어력 무시율 %: both basic and skill hits ignore this share of the target's defense (펫 특화).</summary>
+        ArmorIgnorePct,
     }
 
     /// <summary>Stat window tabs (GDD §5.2): 공격 / 방어 / 보조. Legacy = removed 1차 스탯.</summary>
@@ -257,7 +259,7 @@ namespace ProjectJ.Core.Items
 
     public static class ItemStats
     {
-        public const int Count = (int)ItemStat.SkillAttackIgnore + 1;
+        public const int Count = (int)ItemStat.ArmorIgnorePct + 1;
 
         /// <summary>HP/MP 재생 values are "% per this many seconds".</summary>
         public const float RegenPeriodSeconds = 5f;
@@ -456,6 +458,7 @@ namespace ProjectJ.Core.Items
                 case ItemStat.MpRegenFlat: return "MP 자연 회복량";
                 case ItemStat.BasicAttackIgnore: return "일반공격력 무시";
                 case ItemStat.SkillAttackIgnore: return "스킬공격력 무시";
+                case ItemStat.ArmorIgnorePct: return "방어력 무시율";
                 case ItemStat.Strength: return "힘";
                 case ItemStat.Agility: return "민첩";
                 case ItemStat.Intelligence: return "지능";

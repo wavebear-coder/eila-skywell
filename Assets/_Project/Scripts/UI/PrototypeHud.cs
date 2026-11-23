@@ -98,6 +98,7 @@ namespace ProjectJ.UI
         private ClassPanel _classPanel;
         private InventoryPanel _inventoryPanel;
         private EnhancePanel _enhancePanel;
+        private PetDungeonPanel _petDungeonPanel;
         private RaidEntryPanel _raidPanel;
         private SettingsPanel _settingsPanel;
         private RaidOverlay _raidOverlay;
@@ -148,6 +149,8 @@ namespace ProjectJ.UI
             _inventoryPanel.Message += Toast;
             _raidPanel = new RaidEntryPanel(_canvas);
             _settingsPanel = new SettingsPanel(_canvas);
+            _petDungeonPanel = new PetDungeonPanel(_canvas);
+            _petDungeonPanel.Message += Toast;
             _enhancePanel = new EnhancePanel(_canvas);
             _enhancePanel.Message += Toast;
             _enhancePanel.Changed += () => _inventoryPanel.Refresh();
@@ -384,7 +387,7 @@ namespace ProjectJ.UI
                 return;
             }
             if (!boot.HasTown) return;
-            if (boot.Raid != null && boot.Raid.IsActive) Toast("레이드 중에는 귀환할 수 없습니다", new Color(1f, 0.6f, 0.5f));
+            if (boot.InInstance) Toast("레이드 · 던전 중에는 귀환할 수 없습니다", new Color(1f, 0.6f, 0.5f));
             else if (boot.TownAt(_controller.transform.position) != null) Toast("이미 마을 안입니다", new Color(0.8f, 0.9f, 1f));
             else if (!boot.BeginRecall()) Toast("지금은 귀환할 수 없습니다", new Color(1f, 0.6f, 0.5f));
         }
@@ -428,7 +431,7 @@ namespace ProjectJ.UI
         private void UpdateRecall(PrototypeBootstrap boot)
         {
             bool safe = _wasSafe ?? false;
-            bool canRecall = boot.HasTown && !(boot.Raid != null && boot.Raid.IsActive);
+            bool canRecall = boot.HasTown && !boot.InInstance;
             _recallBg.gameObject.SetActive(boot.HasTown);
             _recallBg.color = _controller.IsRecalling ? new Color(0.85f, 0.65f, 0.25f, 0.95f)
                 : canRecall && !safe ? new Color(0.22f, 0.42f, 0.32f, 0.9f) : new Color(0.15f, 0.17f, 0.22f, 0.6f);
@@ -505,6 +508,7 @@ namespace ProjectJ.UI
         {
             UpdateToasts();
             _enhancePanel.Tick();
+            _petDungeonPanel.Tick();
             _upgradePrompt.Tick();
             _levelUpPrompt.Tick();
             _gachaPanel.Tick();
@@ -649,7 +653,7 @@ namespace ProjectJ.UI
             var boot = PrototypeBootstrap.Instance;
             bool show = boot != null && boot.HasHuntingGrounds && boot.LastHuntingSpot > 0 && boot.HasTown &&
                         boot.TownAt(_controller.transform.position) != null && !_player.IsDead && !_controller.IsTraveling &&
-                        !(boot.Raid != null && boot.Raid.IsActive);
+                        !boot.InInstance;
             if (_returnButton.activeSelf != show) _returnButton.SetActive(show);
         }
 
@@ -1001,6 +1005,13 @@ namespace ProjectJ.UI
             _bagDot.raycastTarget = false;
             _bagDot.enabled = false;
 
+            var petDungeon = NewButton(_canvas, "PetDungeonButton", "펫 던전", 26, new Color(0.2f, 0.42f, 0.32f, 0.9f),
+                () => _petDungeonPanel.SetOpen(!_petDungeonPanel.IsOpen));
+            Anchor(petDungeon.background.rectTransform, new Vector2(0f, 1f), new Vector2(MenuX(4), -215f), MenuSize);
+
+            var enhance = NewButton(_canvas, "EnhanceButton", "강화", 28, new Color(0.55f, 0.35f, 0.12f, 0.9f), ToggleEnhance);
+            Anchor(enhance.background.rectTransform, new Vector2(0f, 1f), new Vector2(MenuX(5), -215f), MenuSize); // second row (귀환 sits at slot 6)
+
             var save = NewButton(_canvas, "PowerSaveButton", "절전", 28, new Color(0.15f, 0.17f, 0.22f, 0.85f), () => _powerSave.SetOn(true));
             Anchor(save.background.rectTransform, new Vector2(0f, 1f), new Vector2(MenuX(7), -150f), MenuSize);
 
@@ -1015,6 +1026,19 @@ namespace ProjectJ.UI
             Anchor(back.background.rectTransform, new Vector2(0f, 1f), new Vector2(MenuX(10) + 30f, -150f), new Vector2(200f, 58f));
             _returnButton = back.background.gameObject;
             _returnButton.SetActive(false);
+        }
+
+        /// <summary>강화 탭: enhance the current character's worn and bag equipment anywhere (no NPC).</summary>
+        private void ToggleEnhance()
+        {
+            if (_enhancePanel.IsOpen)
+            {
+                _enhancePanel.SetOpen(false);
+                return;
+            }
+            var boot = PrototypeBootstrap.Instance;
+            var progression = PrototypeBootstrap.Player != null ? PrototypeBootstrap.Player.GetComponent<PlayerProgression>() : null;
+            if (boot != null) _enhancePanel.OpenTab(boot.Bag, progression != null ? progression.Equipment : null);
         }
 
         private void BuildLocation()

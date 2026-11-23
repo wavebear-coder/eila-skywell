@@ -32,6 +32,20 @@ namespace ProjectJ.Gameplay
         /// <summary>즉시 이동 price for <paramref name="distance"/> metres (at least 1 gold).</summary>
         public static int InstantTravelCost(float distance) => Mathf.Max(1, Mathf.CeilToInt(distance * GoldPerMeter));
 
+        /// <summary>
+        /// 구역별 잡화상: the best buff potion grade sold in a town of <paramref name="zone"/> (0-based) — 1구역 5등급,
+        /// 2·3구역 4등급, 4구역부터 (later zones too) 3등급. Lower grades are always sold too.
+        /// </summary>
+        public static int ShopBestGradeOfZone(int zone) => zone <= 0 ? 5 : zone <= 2 ? 4 : ConsumableCatalog.ShopBestGrade;
+
+        /// <summary>Best buff grade of the 잡화상 the player uses (nearest town; the single test town sells up to 3등급).</summary>
+        public static int ShopBestGrade(PrototypeBootstrap boot)
+        {
+            if (boot == null || !boot.UseWorldTowns) return ConsumableCatalog.ShopBestGrade;
+            var town = boot.Town;
+            return town != null ? ShopBestGradeOfZone(HuntingGrounds.ZoneAt(town.Center)) : ConsumableCatalog.ShopBestGrade;
+        }
+
         /// <summary>Skill book price by the skill's unlock level (Lv.3 → 150, Lv.5 → 500).</summary>
         public static int SkillBookPrice(SkillData skill) =>
             skill == null || skill.UnlockLevel <= 1 ? 0 : skill.UnlockLevel <= 3 ? 150 : skill.UnlockLevel <= 5 ? 500 : 200 * skill.UnlockLevel;
@@ -47,6 +61,12 @@ namespace ProjectJ.Gameplay
             if (!def.SoldInShop)
             {
                 message = "상점에서 판매하지 않는 물약입니다";
+                return false;
+            }
+            int best = ShopBestGrade(boot);
+            if (def.IsBuff && def.Grade < best)
+            {
+                message = $"이 마을 잡화상은 {best}등급 물약까지만 팝니다";
                 return false;
             }
             var bag = boot.Bag;
@@ -166,7 +186,7 @@ namespace ProjectJ.Gameplay
         public static bool Teleport(PrototypeBootstrap boot, TeleportDestination to, out string message)
         {
             var player = PrototypeBootstrap.Player;
-            if (boot == null || player == null || player.Self.IsDead || (boot.Raid != null && boot.Raid.IsActive))
+            if (boot == null || player == null || player.Self.IsDead || boot.InInstance)
             {
                 message = "지금은 이동할 수 없습니다";
                 return false;

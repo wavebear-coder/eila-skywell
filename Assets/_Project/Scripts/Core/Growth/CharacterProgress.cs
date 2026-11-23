@@ -11,7 +11,8 @@ namespace ProjectJ.Core.Growth
     public sealed class CharacterProgress
     {
         public int Level = 1;
-        public int Exp;
+        /// <summary>EXP inside the current level (long: late levels need tens of billions; old int saves load as-is).</summary>
+        public long Exp;
         /// <summary>Skill ids learned from skill books (스킬서).</summary>
         public List<string> LearnedSkills = new List<string>();
         /// <summary>HUD 스킬 칸 1~5: skill id per slot ("" = empty). Empty list = default (first five skills).</summary>
@@ -30,22 +31,22 @@ namespace ProjectJ.Core.Growth
         }
 
         public bool IsMaxLevel => Level >= LevelCurve.MaxLevel;
-        public int ExpToNext => LevelCurve.ExpToNext(Level);
-        public float ExpFraction => IsMaxLevel ? 1f : (float)Exp / Math.Max(1, ExpToNext);
+        public long ExpToNext => LevelCurve.ExpToNext(Level);
+        public float ExpFraction => IsMaxLevel ? 1f : (float)((double)Exp / Math.Max(1L, ExpToNext));
 
         /// <summary>Adds EXP, levelling up as many times as it covers. Returns levels gained.</summary>
-        public int AddExp(int amount)
+        public int AddExp(long amount)
         {
             if (amount <= 0 || IsMaxLevel) return 0;
-            Exp += amount;
+            long exp = Exp + Math.Min(amount, long.MaxValue / 4);
             int gained = 0;
-            while (!IsMaxLevel && Exp >= ExpToNext)
+            while (!IsMaxLevel && exp >= ExpToNext)
             {
-                Exp -= ExpToNext;
+                exp -= ExpToNext;
                 Level++;
                 gained++;
             }
-            if (IsMaxLevel) Exp = 0;
+            Exp = IsMaxLevel ? 0 : exp;
             return gained;
         }
     }

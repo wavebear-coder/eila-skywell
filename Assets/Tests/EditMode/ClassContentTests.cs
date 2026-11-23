@@ -81,6 +81,20 @@ namespace ProjectJ.Tests.EditMode
             foreach (var other in DefaultContent.AllClasses)
                 if (other != ClassId.Wellkeeper)
                     Assert.Greater(wk.HealPowerPerLevel, DefaultContent.CreateClass(other).HealPowerPerLevel, "샘지기 회복량 grows fastest");
+            float wk90 = StatFormula.HealPower(wk.ToProfile(), 90);
+            float bw90 = StatFormula.HealPower(DefaultContent.CreateClass(ClassId.Bulwark).ToProfile(), 90);
+            Assert.LessOrEqual(wk90, bw90 * 3f, "샘지기 회복량 ≤ 방벽수 × 3 at Lv.90");
+            Assert.Greater(wk90, bw90 * 2.8f);
+        }
+
+        /// <summary>명중 · 회피 growth stays close across classes (Lv.90 within 15%).</summary>
+        [Test]
+        public void AccuracyAndEvasionGrowth_AreSimilarAcrossClasses()
+        {
+            var acc = DefaultContent.AllClasses.Select(c => DefaultContent.CreateClass(c).AccuracyPerLevel).ToArray();
+            var eva = DefaultContent.AllClasses.Select(c => DefaultContent.CreateClass(c).EvasionPerLevel).ToArray();
+            Assert.LessOrEqual(acc.Max() / acc.Min(), 1.15f);
+            Assert.LessOrEqual(eva.Max() / eva.Min(), 1.15f);
         }
 
         [TestCase(ClassId.Bulwark, 420f, 20f)]

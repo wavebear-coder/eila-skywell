@@ -59,17 +59,47 @@ namespace ProjectJ.Tests.EditMode
         [Test]
         public void LevelCurve_IsIncreasing_AndZeroAtMax()
         {
-            Assert.AreEqual(60, LevelCurve.ExpToNext(1));
+            Assert.Greater(LevelCurve.ExpToNext(1), 0);
             for (int lv = 1; lv < LevelCurve.MaxLevel - 1; lv++)
                 Assert.Less(LevelCurve.ExpToNext(lv), LevelCurve.ExpToNext(lv + 1));
             Assert.AreEqual(0, LevelCurve.ExpToNext(LevelCurve.MaxLevel));
+        }
+
+        /// <summary>
+        /// GDD §5 성장 속도: 20 hours of auto-hunting a day (raids and quests on top), Lv.30 in 3 days with a 노말/매직 body
+        /// costume, Lv.90 in about 400 days with a 신화 one — fast at first, every level a little longer than the last.
+        /// </summary>
+        [Test]
+        public void GrowthPace_Lv30In3Days_Lv90In400Days_SlowlyLonger()
+        {
+            Assert.AreEqual(3.0, GrowthPace.DaysTo(30), 0.01);
+            Assert.AreEqual(400.0, GrowthPace.DaysTo(90), 0.5);
+            Assert.Less(GrowthPace.HoursToNext(1) * 60.0, 5.0, "Lv.1 takes a few minutes");
+            Assert.Less(GrowthPace.DaysTo(10), 0.25, "Lv.10 the same session");
+            for (int lv = 2; lv < LevelCurve.MaxLevel; lv++)
+                Assert.Greater(GrowthPace.HoursToNext(lv), GrowthPace.HoursToNext(lv - 1), $"Lv.{lv}");
+            Assert.Less(GrowthPace.HoursToNext(30) / GrowthPace.HoursToNext(29), 1.5, "no wall at Lv.30");
+
+            // Per-kill EXP climbs every level: 12 at Lv.1 → 70,000 at Lv.80 (105,000 with 신화 +50%), then +3% a level.
+            Assert.AreEqual(12, MonsterCurve.Exp(1));
+            Assert.AreEqual(70000, MonsterCurve.Exp(80));
+            Assert.AreEqual(105000.0, MonsterCurve.Exp(80) * (1.0 + GrowthPace.LateExpBonus), 0.5);
+            for (int lv = 2; lv < LevelCurve.MaxLevel; lv++) Assert.Greater(MonsterCurve.Exp(lv), MonsterCurve.Exp(lv - 1), $"Lv.{lv}");
+            Assert.Greater(LevelCurve.ExpToNext(89), (long)int.MaxValue, "late levels need more than an int holds");
+
+            // The EXP table carries the pace: hunting EXP/hour × hours ÷ hunting share.
+            foreach (int lv in new[] { 1, 15, 29, 30, 60, 89 })
+                Assert.AreEqual(GrowthPace.HuntExpPerHour(lv) * GrowthPace.HoursToNext(lv) / GrowthPace.HuntShare,
+                    LevelCurve.ExpToNext(lv), 1.0, $"Lv.{lv}");
+            Assert.AreEqual(1.5, GrowthPace.HuntExpPerHour(60) / (MonsterCurve.Exp(60) * 360.0), 1e-9, "신화 +50% from Lv.30");
+            Assert.AreEqual(1.25, GrowthPace.HuntExpPerHour(20) / (MonsterCurve.Exp(20) * 360.0), 1e-9, "노말/매직 +25% before");
         }
 
         [Test]
         public void AddExp_LevelsUpMultipleTimes_CarryingRemainder()
         {
             var p = new CharacterProgress();
-            int need = LevelCurve.ExpToNext(1) + LevelCurve.ExpToNext(2);
+            long need = LevelCurve.ExpToNext(1) + LevelCurve.ExpToNext(2);
             int gained = p.AddExp(need + 5);
             Assert.AreEqual(2, gained);
             Assert.AreEqual(3, p.Level);
@@ -80,7 +110,7 @@ namespace ProjectJ.Tests.EditMode
         public void AddExp_StopsAtMaxLevel()
         {
             var p = new CharacterProgress();
-            p.AddExp(int.MaxValue / 2);
+            p.AddExp(long.MaxValue);
             Assert.AreEqual(LevelCurve.MaxLevel, p.Level);
             Assert.AreEqual(0, p.Exp);
             Assert.AreEqual(1f, p.ExpFraction);

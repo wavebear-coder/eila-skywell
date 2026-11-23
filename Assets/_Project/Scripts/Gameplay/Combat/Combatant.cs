@@ -48,6 +48,8 @@ namespace ProjectJ.Gameplay
 
         /// <summary>Multiplier on heals this combatant casts (샘지기 정신 scaling). Set by progression.</summary>
         public float HealPower { get; set; } = 1f;
+        /// <summary>Multiplier on max-HP raid pattern damage (레이드 압도: set per raid from 전투력, 1 = full damage).</summary>
+        public float HazardDamageScale { get; set; } = 1f;
         /// <summary>Raid boss (보스 피해 증가 applies).</summary>
         public bool IsBoss { get; set; }
 

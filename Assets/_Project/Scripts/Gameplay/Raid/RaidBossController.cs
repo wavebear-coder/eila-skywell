@@ -32,6 +32,12 @@ namespace ProjectJ.Gameplay
         public float ArenaRadius = 16f;
         public int MaxAdds = 4;
 
+        /// <summary>
+        /// 회피 패턴 피해 (share of the victim's 최대 HP, see <see cref="RaidHazard.DealsMaxHealth"/>): standing in them on
+        /// 자동 전투 gets a geared player killed; stepping out costs nothing. Lingering pools are per 0.5 s tick.
+        /// </summary>
+        public const float SlamHp = 0.4f, PoolTickHp = 0.08f, IceFallHp = 0.4f, ChargeHp = 0.5f, MistTickHp = 0.08f, CollapseHp = 0.45f;
+
         [Header("Pattern timings (s)")]
         public float SlamEvery = 9f;
         public float PoolsEvery = 14f;
@@ -188,7 +194,7 @@ namespace ProjectJ.Gameplay
             if (now >= _nextSlam)
             {
                 _nextSlam = now + SlamEvery;
-                RaidHazard.Burst(_self, Target.transform.position, 3f, 1.5f, 1.8f * DamageMultiplier);
+                RaidHazard.Burst(_self, Target.transform.position, 3f, 1.5f, SlamHp * DamageMultiplier).DealsMaxHealth().Named("내려찍기");
                 _castingUntil = now + 1.5f;
                 return;
             }
@@ -207,7 +213,7 @@ namespace ProjectJ.Gameplay
                 foreach (var member in _party)
                 {
                     if (member.IsDead || placed >= 3) continue;
-                    RaidHazard.Linger(_self, member.transform.position, 2f, 1.2f, 6f, 0.5f, 0.25f * DamageMultiplier);
+                    RaidHazard.Linger(_self, member.transform.position, 2f, 1.2f, 6f, 0.5f, PoolTickHp * DamageMultiplier).DealsMaxHealth().Named("장판");
                     placed++;
                 }
             }
@@ -222,7 +228,7 @@ namespace ProjectJ.Gameplay
             {
                 _nextPulse = now + PulseEvery;
                 // Unavoidable raid-wide pulse: healers must top everyone up (hazard sits outside AI dodge checks).
-                RaidHazard.Burst(_self, ArenaCenter, ArenaRadius + 6f, 2f, 0.45f * DamageMultiplier).MarkUnavoidable();
+                RaidHazard.Burst(_self, ArenaCenter, ArenaRadius + 6f, 2f, 0.45f * DamageMultiplier).MarkUnavoidable().Named("파멸 파동");
                 Announce?.Invoke("파멸 파동!", new Color(1f, 0.6f, 0.4f));
             }
         }
@@ -254,14 +260,14 @@ namespace ProjectJ.Gameplay
                     for (int i = 0; i < 6; i++)
                     {
                         var p = ArenaCenter + RandomInCircle(ArenaRadius - 2f);
-                        RaidHazard.Linger(_self, p, 2.5f, 1.2f, 8f, 0.5f, 0.3f * DamageMultiplier);
+                        RaidHazard.Linger(_self, p, 2.5f, 1.2f, 8f, 0.5f, MistTickHp * DamageMultiplier).DealsMaxHealth().Named("독안개");
                     }
                     Announce?.Invoke("독안개 확산! 초록 장판을 피하세요", new Color(0.5f, 0.9f, 0.6f));
                     break;
                 case RaidSpecial.IceFall:
                     // 빙염 낙하: a spike under every party member at once — standing together stacks the hits.
                     foreach (var member in _party)
-                        if (!member.IsDead) RaidHazard.Burst(_self, member.transform.position, 2.2f, 1.8f, 1.2f * DamageMultiplier);
+                        if (!member.IsDead) RaidHazard.Burst(_self, member.transform.position, 2.2f, 1.8f, IceFallHp * DamageMultiplier).DealsMaxHealth().Named("빙염 낙하");
                     _castingUntil = now + 1.2f;
                     Announce?.Invoke("빙염 낙하! 흩어지세요", new Color(0.65f, 0.85f, 1f));
                     break;
@@ -286,7 +292,7 @@ namespace ProjectJ.Gameplay
                     float length = CombatantRegistry.FlatDistance(from, _chargeTo);
                     int steps = Mathf.Max(1, Mathf.CeilToInt(length / 2.5f));
                     for (int i = 1; i <= steps; i++)
-                        RaidHazard.Burst(_self, Vector3.Lerp(from, _chargeTo, i / (float)steps), 1.8f, 1.5f, 1.5f * DamageMultiplier);
+                        RaidHazard.Burst(_self, Vector3.Lerp(from, _chargeTo, i / (float)steps), 1.8f, 1.5f, ChargeHp * DamageMultiplier).DealsMaxHealth().Named("돌진");
                     _chargeAt = now + 1.5f;
                     _castingUntil = now + 1.7f;
                     Announce?.Invoke($"{BossName}의 돌진! 표시된 길에서 비키세요", new Color(1f, 0.8f, 0.4f));
@@ -303,7 +309,7 @@ namespace ProjectJ.Gameplay
                             var p = ArenaCenter + new Vector3(x, 0f, z);
                             if (CombatantRegistry.FlatDistance(p, ArenaCenter) > ArenaRadius + 1f) continue;
                             if (CombatantRegistry.FlatDistance(p, safe) < safeRadius) continue;
-                            RaidHazard.Burst(_self, p, 2.7f, 2.8f, 1.6f * DamageMultiplier);
+                            RaidHazard.Burst(_self, p, 2.7f, 2.8f, CollapseHp * DamageMultiplier).DealsMaxHealth().Named("심연 붕괴");
                         }
                     var marker = new GameObject("Safe Circle");
                     GroundDecal.Disc(marker.transform, safe, safeRadius * 2f, new Color(1f, 0.95f, 0.6f, 0.55f), PlaceholderSprites.Ring);

@@ -72,7 +72,7 @@ namespace ProjectJ.UI
         public bool Offer(PlayerProgression progression, int level)
         {
             var boot = PrototypeBootstrap.Instance;
-            if (progression == null || boot == null || (boot.Raid != null && boot.Raid.IsActive)) return false;
+            if (progression == null || boot == null || boot.InInstance) return false;
             _level = level;
 
             bool zone = boot.HasHuntingGrounds && level >= HuntingGrounds.MinLevel && level <= HuntingGrounds.MaxLevel;

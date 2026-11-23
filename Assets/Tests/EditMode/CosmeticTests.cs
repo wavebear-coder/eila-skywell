@@ -321,8 +321,117 @@ namespace ProjectJ.Tests.EditMode
 
             var max = new StatBonus();
             c.AddBonusTo(ref max);
-            Assert.AreEqual(lv1[ItemStat.Attack] * CosmeticRules.PetStatScale(CosmeticRules.PetMaxLevel), max[ItemStat.Attack], 1e-3f);
+            Assert.AreEqual(1f, CosmeticRules.PetStatScale(CosmeticRules.PetMaxLevel), 1e-5f, "기본 option values are the MAX values");
+            Assert.AreEqual(max[ItemStat.Attack] * CosmeticRules.PetStatScale(1), lv1[ItemStat.Attack], 1e-3f);
+            Assert.AreEqual(2.45f, max[ItemStat.Attack] / lv1[ItemStat.Attack], 1e-3f, "Lv.30 = ×2.45 of Lv.1");
             Assert.Greater(max[ItemStat.BasicAttackDamagePct], lv1[ItemStat.BasicAttackDamagePct]);
+        }
+
+        /// <summary>
+        /// 펫 options: 기본 2줄 (신화 MAX = the values below, lower grades on the costume grade curve, level-scaled),
+        /// 심화 2줄 from 고급 (명중 · 회피 · HP / MP 자연 회복 중 2개, per species), 특화 1줄 from 전설 (3% / 6%, fixed).
+        /// </summary>
+        [Test]
+        public void Pets_MythicMaxValues_DeepFromRare_SpecialFromLegendary()
+        {
+            float Max(PetSpecies s, ItemGrade g, ItemStat stat)
+            {
+                var inst = new CosmeticInstance { DefId = CosmeticCatalog.PetOf(s, g).Id, Level = CosmeticRules.PetMaxLevel };
+                var line = CosmeticCollection.StatsOf(inst).Find(l => l.Stat == stat);
+                return line.Stat == stat ? line.Value : 0f;
+            }
+            var M = ItemGrade.Mythic;
+            Assert.AreEqual(120f, Max(PetSpecies.ShardFox, M, ItemStat.Penetration));
+            Assert.AreEqual(10f, Max(PetSpecies.ShardFox, M, ItemStat.HitRatePct));
+            Assert.AreEqual(220f, Max(PetSpecies.MossTurtle, M, ItemStat.Defense));
+            Assert.AreEqual(10f, Max(PetSpecies.MossTurtle, M, ItemStat.DamageReductionPct));
+            Assert.AreEqual(180f, Max(PetSpecies.StarOwl, M, ItemStat.Crit));
+            Assert.AreEqual(10f, Max(PetSpecies.StarOwl, M, ItemStat.SkillDamagePct));
+            Assert.AreEqual(3f, Max(PetSpecies.SpringSprite, M, ItemStat.HpRegenPct));
+            Assert.AreEqual(110f, Max(PetSpecies.SpringSprite, M, ItemStat.PotionHealFlat));
+            Assert.AreEqual(220f, Max(PetSpecies.EmberLizard, M, ItemStat.Attack));
+            Assert.AreEqual(10f, Max(PetSpecies.EmberLizard, M, ItemStat.BasicAttackDamagePct));
+
+            foreach (PetSpecies s in System.Enum.GetValues(typeof(PetSpecies)))
+            {
+                if (s == PetSpecies.None) continue;
+                Assert.AreEqual(2, CosmeticCatalog.PetOf(s, ItemGrade.Magic).Stats.Length, "노말 · 매직: 기본만");
+                Assert.AreEqual(4, CosmeticCatalog.PetOf(s, ItemGrade.Rare).Stats.Length, "고급: + 심화 2줄");
+                Assert.AreEqual(4, CosmeticCatalog.PetOf(s, ItemGrade.Heroic).Stats.Length);
+                Assert.AreEqual(5, CosmeticCatalog.PetOf(s, ItemGrade.Legendary).Stats.Length, "전설: + 특화 1줄");
+                var mythic = CosmeticCatalog.PetOf(s, M).Stats;
+                Assert.AreEqual(5, mythic.Length);
+                foreach (var deep in new[] { mythic[2], mythic[3] })
+                    Assert.Contains(deep.Stat, new[] { ItemStat.Accuracy, ItemStat.Evasion, ItemStat.HpRegenFlat, ItemStat.MpRegenFlat });
+                Assert.AreEqual(6f, mythic[4].Value, "신화 특화 6%");
+                Assert.AreEqual(3f, CosmeticCatalog.PetOf(s, ItemGrade.Legendary).Stats[4].Value, "전설 특화 3%");
+
+                // 심화 · 특화 don't grow with the pet's level.
+                var lv1 = CosmeticCollection.StatsOf(new CosmeticInstance { DefId = CosmeticCatalog.PetOf(s, M).Id, Level = 1 });
+                Assert.AreEqual(mythic[3].Value, lv1[3].Value);
+                Assert.AreEqual(mythic[4].Value, lv1[4].Value);
+                Assert.Less(lv1[0].Value, mythic[0].Value);
+            }
+            Assert.AreEqual(ItemStat.ArmorIgnorePct, CosmeticCatalog.PetOf(PetSpecies.ShardFox, M).Stats[4].Stat);
+
+            var bonus = new StatBonus();
+            bonus.Add(ItemStat.ArmorIgnorePct, 6f);
+            var applied = bonus.ApplyTo(new ProjectJ.Core.Combat.CombatStats());
+            Assert.AreEqual(0.06f, applied.BasicArmorIgnore, 1e-5f, "방어력 무시율: basic and skill hits");
+            Assert.AreEqual(0.06f, applied.SkillArmorIgnore, 1e-5f);
+        }
+
+        /// <summary>
+        /// 펫 경험치 던전: Lv.15 then every 15 levels (6 단계), 14 monsters + a boss, once a day; more 펫 경험치 결정 and a
+        /// growing 대 chance per 단계. Pets cap at Lv.30 (MAX), and crystals are never spent on a MAX pet.
+        /// </summary>
+        [Test]
+        public void PetDungeon_Tiers_Rewards_DailyLimit_AndExpItemsUpToLv30()
+        {
+            Assert.AreEqual(30, CosmeticRules.PetMaxLevel);
+            Assert.AreEqual(14, PetDungeonRules.Monsters);
+            Assert.AreEqual(1, PetDungeonRules.DailyEntries);
+            Assert.AreEqual(6, PetDungeonRules.Tiers.Length);
+            for (int i = 0; i < PetDungeonRules.Tiers.Length; i++)
+            {
+                var t = PetDungeonRules.Tiers[i];
+                Assert.AreEqual(15 + 15 * i, t.Level);
+                if (i == 0) continue;
+                var prev = PetDungeonRules.Tiers[i - 1];
+                Assert.Greater(t.LargeChance, prev.LargeChance, "대 more likely each 단계");
+                Assert.Greater(t.ExpectedExp, prev.ExpectedExp, "more pet EXP each 단계");
+            }
+            Assert.AreEqual(-1, PetDungeonRules.HighestFor(14));
+            Assert.AreEqual(0, PetDungeonRules.HighestFor(15));
+            Assert.AreEqual(5, PetDungeonRules.HighestFor(90));
+
+            var all = PetDungeonRules.RollRewards(PetDungeonRules.Tiers[5], new FixedRandom(0f));
+            Assert.AreEqual(PetDungeonRules.Tiers[5].ItemCount, all[(int)PetExpItem.Large], "roll below 대 chance → 대");
+            var small = PetDungeonRules.RollRewards(PetDungeonRules.Tiers[0], new FixedRandom(0.99f));
+            Assert.AreEqual(PetDungeonRules.Tiers[0].ItemCount, small[(int)PetExpItem.Small]);
+
+            var store = new ProjectJ.Core.Raid.MemoryLockoutStore();
+            var now = new System.DateTime(2026, 11, 23, 23, 0, 0);
+            var daily = new DailyLockout(store, () => now, PetDungeonRules.DailyEntries);
+            Assert.IsTrue(daily.TryConsume());
+            Assert.IsFalse(daily.TryConsume(), "once a day");
+            now = now.AddHours(2); // past midnight
+            Assert.AreEqual(1, daily.Remaining);
+
+            var c = new CosmeticCollection();
+            var pet = c.Add(CosmeticCatalog.PetOf(PetSpecies.ShardFox, ItemGrade.Normal).Id);
+            c.AddPetExpItems(PetExpItem.Large, 100);
+            Assert.AreEqual(0, c.UsePetExpItems(PetExpItem.Large, 1, out _), "no worn pet");
+            c.Equip(pet.Uid);
+            Assert.AreEqual(1, c.UsePetExpItems(PetExpItem.Large, 1, out int levels));
+            Assert.AreEqual(4, levels);
+            Assert.AreEqual(5, pet.Level, "3,000 EXP: Lv.1 → 5 (300+600+900+1,200)");
+            int used = c.UsePetExpItems(PetExpItem.Large, 100, out _);
+            Assert.IsTrue(pet.IsMaxLevel);
+            Assert.AreEqual(30, pet.Level);
+            Assert.AreEqual(100 - 1 - used, c.PetExpItemCount(PetExpItem.Large), "stops at MAX — the rest are kept");
+            Assert.Less(used, 99);
+            Assert.AreEqual(0, c.UsePetExpItems(PetExpItem.Large, 1, out _), "nothing spent on a MAX pet");
         }
 
         [Test]
@@ -332,7 +441,7 @@ namespace ProjectJ.Tests.EditMode
             string owlId = CosmeticCatalog.PetOf(PetSpecies.StarOwl, ItemGrade.Rare).Id;
             var main = c.Add(owlId);
             c.Equip(main.Uid);
-            StringAssert.Contains("Lv.10", c.TranscendBlocker(main.Uid));
+            StringAssert.Contains("Lv.30", c.TranscendBlocker(main.Uid));
             c.GainPetExp(1_000_000);
             StringAssert.Contains("하나 더", c.TranscendBlocker(main.Uid));
             c.Add(CosmeticCatalog.PetOf(PetSpecies.StarOwl, ItemGrade.Heroic).Id); // other grade: not a partner

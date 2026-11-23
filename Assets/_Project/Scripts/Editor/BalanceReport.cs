@@ -69,7 +69,7 @@ namespace ProjectJ.EditorTools
             sb.AppendLine("## 3. 강화 기대 비용 (아이템 Lv.5)");
             sb.AppendLine($"실패 보정: 실패마다 기본 확률 × {Enhancement.PityFactor:0.##} 증가");
             sb.AppendLine();
-            sb.AppendLine("| 목표 | 기본 확률 | 최대 실패 | 기대 시도 | 기대 골드 | 기대 파편 | 기대 균열 핵 | 누적 골드 |");
+            sb.AppendLine("| 목표 | 기본 확률 | 최대 실패 | 기대 시도 | 기대 골드 | 기대 주문서 | 기대 균열 핵 | 누적 골드 |");
             sb.AppendLine("|---|---|---|---|---|---|---|---|");
             double cumulativeGold = 0;
             for (int lv = 0; lv < Enhancement.MaxLevel; lv++)
@@ -78,7 +78,7 @@ namespace ProjectJ.EditorTools
                 double attempts = BalanceMath.ExpectedAttempts(step);
                 cumulativeGold += attempts * step.Gold;
                 sb.AppendLine($"| +{step.TargetLevel} | {step.BaseChance * 100f:0}% | {step.GuaranteedAfter} | {attempts:0.00} | {attempts * step.Gold:N0} | " +
-                              $"{attempts * step.Shards:0.#} | {attempts * step.Cores:0.#} | {cumulativeGold:N0} |");
+                              $"{attempts * step.Scrolls:0.#} | {attempts * step.Cores:0.#} | {cumulativeGold:N0} |");
             }
 
             var mossLoot = moss.LootTable != null ? moss.LootTable : DefaultContent.CreateMossLoot(DefaultContent.CreateItems());

@@ -19,7 +19,10 @@ namespace ProjectJ.Tests.EditMode
             MainStat = ItemStat.Attack, MainValue = 20f, Enhance = enhance,
         };
 
-        private static Inventory Rich() => new Inventory { Gold = 1_000_000, Shards = 10_000, RiftCores = 10_000 };
+        private static Inventory Rich() => new Inventory
+        {
+            Gold = 1_000_000, Shards = 10_000, RiftCores = 10_000, WeaponScrolls = 1_000, ArmorScrolls = 1_000, AccessoryScrolls = 1_000,
+        };
 
         [Test]
         public void Table_HasFifteenStages_WithFallingChance_AndCoresFromPlus11()
@@ -66,7 +69,9 @@ namespace ProjectJ.Tests.EditMode
             Assert.AreEqual(5, item.Enhance);
             Assert.AreEqual(0, item.EnhanceFailures);
             Assert.AreEqual(1_000_000 - step.Gold, bag.Gold);
-            Assert.AreEqual(10_000 - step.Shards, bag.Shards);
+            Assert.AreEqual(1_000 - step.Scrolls, bag.WeaponScrolls, "a sword uses 무기 강화 주문서");
+            Assert.AreEqual(1_000, bag.ArmorScrolls);
+            Assert.AreEqual(10_000, bag.Shards, "파편 조각 only make scrolls");
         }
 
         [Test]
@@ -116,13 +121,44 @@ namespace ProjectJ.Tests.EditMode
             Assert.AreEqual(10, poor.Gold);
             Assert.AreEqual(5, poor.Shards);
 
-            var noShards = new Inventory { Gold = 1000, Shards = 0 };
-            Assert.AreEqual(EnhanceOutcome.NotEnoughShards, Enhancement.Attempt(item, noShards, new FixedRandom(0f)));
+            var wrongScrolls = new Inventory { Gold = 1000, Shards = 1000, ArmorScrolls = 10, AccessoryScrolls = 10 };
+            Assert.AreEqual(EnhanceOutcome.NotEnoughScrolls, Enhancement.Attempt(item, wrongScrolls, new FixedRandom(0f)),
+                "armor/accessory scrolls don't enhance a weapon");
+            Assert.AreEqual(1000, wrongScrolls.Gold);
 
-            var noCores = new Inventory { Gold = 1_000_000, Shards = 1000, RiftCores = 0 };
+            var noCores = new Inventory { Gold = 1_000_000, WeaponScrolls = 1000, RiftCores = 0 };
             Assert.AreEqual(EnhanceOutcome.NotEnoughCores, Enhancement.Attempt(Sword(enhance: 10), noCores, new FixedRandom(0f)));
             Assert.AreEqual(1_000_000, noCores.Gold);
             Assert.AreEqual(0, item.Enhance);
+        }
+
+        /// <summary>
+        /// 강화 주문서: 무기 (weapon + offhand), 방어구 (helmet … boots), 장신구 (necklace, ring, bracelet); 1 per attempt for +1~5,
+        /// 2 for +6~10, 3 for +11~15; made from 4 파편 조각 each.
+        /// </summary>
+        [Test]
+        public void Scrolls_KindPerSlot_CountPerStage_CraftedFromShards()
+        {
+            Assert.AreEqual(EnhanceScroll.Weapon, EnhanceScrolls.For(ItemSlotType.Weapon));
+            Assert.AreEqual(EnhanceScroll.Weapon, EnhanceScrolls.For(ItemSlotType.Offhand));
+            foreach (var t in new[] { ItemSlotType.Helmet, ItemSlotType.Armor, ItemSlotType.Pants, ItemSlotType.Shoulder, ItemSlotType.Gloves, ItemSlotType.Boots })
+                Assert.AreEqual(EnhanceScroll.Armor, EnhanceScrolls.For(t), t.ToString());
+            foreach (var t in new[] { ItemSlotType.Necklace, ItemSlotType.Ring, ItemSlotType.Bracelet })
+                Assert.AreEqual(EnhanceScroll.Accessory, EnhanceScrolls.For(t), t.ToString());
+            for (int lv = 0; lv < Enhancement.MaxLevel; lv++)
+                Assert.AreEqual(lv < 5 ? 1 : lv < 10 ? 2 : 3, Enhancement.StepFor(lv, 1).Scrolls, $"+{lv + 1}");
+
+            var bag = new Inventory { Shards = 9 };
+            Assert.AreEqual(2, EnhanceScrolls.Craftable(bag));
+            Assert.IsFalse(EnhanceScrolls.Craft(bag, EnhanceScroll.Armor, 3), "needs 12 shards");
+            Assert.IsTrue(EnhanceScrolls.Craft(bag, EnhanceScroll.Armor, 2));
+            Assert.AreEqual(2, bag.ArmorScrolls);
+            Assert.AreEqual(1, bag.Shards);
+
+            var ring = new ItemInstance { Uid = ItemUid.Next(), Name = "반지", SlotType = ItemSlotType.Ring, ItemLevel = 1, MainStat = ItemStat.Attack, MainValue = 5f };
+            var scrolls = new Inventory { Gold = 1000, AccessoryScrolls = 1 };
+            Assert.AreEqual(EnhanceOutcome.Success, Enhancement.Attempt(ring, scrolls, new FixedRandom(0f)));
+            Assert.AreEqual(0, scrolls.AccessoryScrolls);
         }
 
         [Test]

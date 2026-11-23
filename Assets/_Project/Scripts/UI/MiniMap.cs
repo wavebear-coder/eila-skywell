@@ -406,7 +406,7 @@ namespace ProjectJ.UI
             if (Time.unscaledTime < _nextTick) return;
             _nextTick = Time.unscaledTime + 0.1f;
             var boot = PrototypeBootstrap.Instance;
-            bool raid = boot != null && boot.Raid != null && boot.Raid.IsActive;
+            bool raid = boot != null && boot.InInstance;
             bool show = boot != null && player != null && !raid;
             if (_miniRoot.activeSelf != show) _miniRoot.SetActive(show);
             if (!show)

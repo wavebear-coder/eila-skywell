@@ -46,39 +46,48 @@ namespace ProjectJ.Gameplay
             {
                 Index = 0, Level = 30, Place = "균열의 제단", Special = RaidSpecial.None,
                 AddText = "분열체 소환", Color = new Color(0.6f, 0.3f, 0.9f),
-                Gold = 1500, Shards = 25, Cores = 3, Exp = 3000, SetGradeWeights = new[] { 0f, 0f, 55f, 30f, 13f, 2f },
+                Gold = 1500, Shards = 25, Cores = 3, Exp = ClearExp(30), SetGradeWeights = new[] { 0f, 0f, 55f, 30f, 13f, 2f },
             },
             new RaidDef
             {
                 Index = 1, Level = 45, Place = "안개 저지대 · 마녀의 늪", Special = RaidSpecial.PoisonMist,
                 SpecialName = "독안개 확산", SpecialText = "아레나 곳곳에 독 장판 6개 (1페이즈부터, 16초마다)",
                 AddText = "늪 거머리 소환", Color = new Color(0.35f, 0.7f, 0.55f),
-                Gold = 3000, Shards = 35, Cores = 4, Exp = 5400, SetGradeWeights = new[] { 0f, 0f, 50f, 32f, 15f, 3f },
+                Gold = 3000, Shards = 35, Cores = 4, Exp = ClearExp(45), SetGradeWeights = new[] { 0f, 0f, 50f, 32f, 15f, 3f },
             },
             new RaidDef
             {
                 Index = 2, Level = 60, Place = "서리불 고원 · 거인의 화구", Special = RaidSpecial.IceFall,
                 SpecialName = "빙염 낙하", SpecialText = "모든 파티원 발밑에 동시에 얼음 기둥 — 흩어져서 피하기 (15초마다)",
                 AddText = "서리불 정령 소환", Color = new Color(0.6f, 0.85f, 1f),
-                Gold = 5000, Shards = 45, Cores = 5, Exp = 8400, SetGradeWeights = new[] { 0f, 0f, 45f, 33f, 18f, 4f },
+                Gold = 5000, Shards = 45, Cores = 5, Exp = ClearExp(60), SetGradeWeights = new[] { 0f, 0f, 45f, 33f, 18f, 4f },
             },
             new RaidDef
             {
                 Index = 3, Level = 75, Place = "균열 변경 · 잊힌 성소", Special = RaidSpecial.Charge,
                 SpecialName = "수호자의 돌진", SpecialText = "가장 먼 파티원에게 표시된 길을 따라 돌진 — 길에서 비키기 (14초마다)",
                 AddText = "유적 파수병 소환", Color = new Color(0.9f, 0.75f, 0.4f),
-                Gold = 8000, Shards = 60, Cores = 6, Exp = 11700, SetGradeWeights = new[] { 0f, 0f, 40f, 34f, 21f, 5f },
+                Gold = 8000, Shards = 60, Cores = 6, Exp = ClearExp(75), SetGradeWeights = new[] { 0f, 0f, 40f, 34f, 21f, 5f },
             },
             new RaidDef
             {
                 Index = 4, Level = 90, Place = "균열의 심연 · 군주의 옥좌", Special = RaidSpecial.VoidCollapse,
                 SpecialName = "심연 붕괴", SpecialText = "안전한 원 하나만 남기고 아레나 전체 붕괴 — 빛나는 원으로 (20초마다)",
                 AddText = "공허 분열체 소환", Color = new Color(0.55f, 0.25f, 0.85f),
-                Gold = 12000, Shards = 80, Cores = 8, Exp = 15400, SetGradeWeights = new[] { 0f, 0f, 35f, 35f, 24f, 6f },
+                Gold = 12000, Shards = 80, Cores = 8, Exp = ClearExp(90), SetGradeWeights = new[] { 0f, 0f, 35f, 35f, 24f, 6f },
             },
         };
 
         public static int Count => All.Length;
+
+        /// <summary>
+        /// A clear is worth <see cref="ClearExpHours"/> hours of same-level hunting (GDD §5: raids and quests give the
+        /// EXP hunting doesn't — 3 clears a week ≈ 6% of a week's hunting EXP).
+        /// </summary>
+        public const float ClearExpHours = 3f;
+
+        private static int ClearExp(int level) =>
+            (int)System.Math.Round(ProjectJ.Core.Growth.GrowthPace.HuntExpPerHour(level) * ClearExpHours);
 
         /// <summary>The highest raid a character of <paramref name="level"/> may enter (−1 = none yet).</summary>
         public static int HighestFor(int level)

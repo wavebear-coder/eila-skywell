@@ -61,7 +61,7 @@ namespace ProjectJ.Tests.PlayMode
             Assert.AreEqual(SaveLoadStatus.New, Boot0.LoadStatus);
 
             // Blade Dancer: level 5, an enhanced weapon worn, currencies, a spare item.
-            Progression.GainExp(800);
+            Progression.GainExp(ProjectJ.Core.Growth.LevelCurve.ExpToNext(1) + ProjectJ.Core.Growth.LevelCurve.ExpToNext(2) + ProjectJ.Core.Growth.LevelCurve.ExpToNext(3) + ProjectJ.Core.Growth.LevelCurve.ExpToNext(4));
             var weapon = ItemGenerator.Generate(ItemCatalog.FindTemplate("wpn_shard_blade"), ItemGrade.Heroic, 3, new SystemRandomSource(1));
             weapon.Enhance = 4;
             Boot0.Bag.TryAdd(weapon);
@@ -74,7 +74,7 @@ namespace ProjectJ.Tests.PlayMode
             // Tracker gets one level, and is the last class played.
             Boot0.SwitchClass(ClassId.Tracker);
             yield return null;
-            Progression.GainExp(60);
+            Progression.GainExp(ProjectJ.Core.Growth.LevelCurve.ExpToNext(1));
             Boot0.Raid.Lockout.TryConsume();
             Assert.IsTrue(Boot0.SaveNow());
             Assert.IsTrue(File.Exists(_path));

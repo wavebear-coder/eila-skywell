@@ -166,7 +166,8 @@ namespace ProjectJ.UI
             var equipment = _progression.Equipment;
 
             _header.text = $"가방 {_bag.Items.Count}/{_bag.Capacity}    <color=#FFD25A>골드 {_bag.Gold:N0}</color>    " +
-                           $"<color=#8CD8FF>파편 조각 {_bag.Shards:N0}</color>    <color=#E39CFF>균열 핵 {_bag.RiftCores:N0}</color>";
+                           $"<color=#8CD8FF>파편 조각 {_bag.Shards:N0}</color>    <color=#E39CFF>균열 핵 {_bag.RiftCores:N0}</color>    " +
+                           $"<color=#FFB066>주문서 {_bag.WeaponScrolls:N0}·{_bag.ArmorScrolls:N0}·{_bag.AccessoryScrolls:N0}</color>";
 
             for (int i = 0; i < EquipmentSet.SlotCount; i++)
             {

@@ -16,11 +16,17 @@ namespace ProjectJ.Core.Cosmetics
         /// <summary>…and come out one grade higher with this chance (index = input grade), else a random look of the same grade.</summary>
         public static readonly float[] MergeSuccess = { 0.5f, 0.35f, 0.2f, 0.08f, 0.02f };
 
-        public const int PetMaxLevel = 10;
-        /// <summary>Pet EXP from level <paramref name="level"/> to the next (the pet earns the EXP its owner earns).</summary>
+        public const int PetMaxLevel = 30;
+        /// <summary>Pet EXP from level <paramref name="level"/> to the next (from 펫 경험치 아이템 — kills give pets nothing).</summary>
         public static int PetExpToNext(int level) => 300 * Math.Max(1, level);
-        /// <summary>Pet abilities grow 10% of the level-1 value per level (×1.9 at Lv.10).</summary>
-        public static float PetStatScale(int level) => 1f + 0.1f * (Math.Max(1, Math.Min(PetMaxLevel, level)) - 1);
+        /// <summary>
+        /// Share of the Lv.30 (MAX) value a pet's 기본 options have at <paramref name="level"/>: +5% of the Lv.1 value per
+        /// level, Lv.1 = 1 / 2.45 ≈ 41%, Lv.30 = 100%.
+        /// </summary>
+        public static float PetStatScale(int level) =>
+            (1f + 0.05f * (Math.Max(1, Math.Min(PetMaxLevel, level)) - 1)) / (1f + 0.05f * (PetMaxLevel - 1));
+        /// <summary>A pet's level-scaled 기본 options (the first lines); 심화 · 특화 after them are fixed by grade.</summary>
+        public const int PetBaseLines = 2;
 
         /// <summary>유료 재화 (샘결정) per 뽑기권.</summary>
         public const int TicketPrice = 100;
@@ -159,7 +165,7 @@ namespace ProjectJ.Core.Cosmetics
             NotifyChanged();
         }
 
-        /// <summary>Stats of everything worn (pets scaled by level). The mount's speed is separate: <see cref="MountSpeed"/>.</summary>
+        /// <summary>Stats of everything worn (pets' 기본 options scaled by level). The mount's speed is separate: <see cref="MountSpeed"/>.</summary>
         public void AddBonusTo(ref StatBonus bonus)
         {
             foreach (CosmeticKind k in Enum.GetValues(typeof(CosmeticKind)))
@@ -167,8 +173,7 @@ namespace ProjectJ.Core.Cosmetics
                 var inst = Equipped(k);
                 var def = inst?.Def;
                 if (def == null) continue;
-                float scale = def.IsPet ? CosmeticRules.PetStatScale(inst.Level) : 1f;
-                foreach (var line in def.Stats) bonus.Add(line.Stat, line.Value * scale);
+                foreach (var line in StatsOf(inst)) bonus.Add(line.Stat, line.Value);
             }
         }
 
@@ -178,7 +183,12 @@ namespace ProjectJ.Core.Cosmetics
             var def = inst?.Def;
             if (def == null) return list;
             float scale = def.IsPet ? CosmeticRules.PetStatScale(inst.Level) : 1f;
-            foreach (var line in def.Stats) list.Add(new StatLine(line.Stat, line.Value * scale));
+            for (int i = 0; i < def.Stats.Length; i++)
+            {
+                var line = def.Stats[i];
+                bool scaled = def.IsPet && i < CosmeticRules.PetBaseLines;
+                list.Add(new StatLine(line.Stat, scaled ? line.Value * scale : line.Value));
+            }
             return list;
         }
 
@@ -188,6 +198,37 @@ namespace ProjectJ.Core.Cosmetics
         public bool HasMount => Equipped(CosmeticKind.Mount) != null;
 
         // ---------------- pets ----------------
+
+        /// <summary>펫 경험치 아이템 owned: 소, 중, 대 (펫 경험치 던전 rewards).</summary>
+        public int[] PetExpItems = new int[3];
+
+        public int PetExpItemCount(PetExpItem item) => PetExpItems != null && PetExpItems.Length > (int)item ? PetExpItems[(int)item] : 0;
+
+        public void AddPetExpItems(PetExpItem item, int count)
+        {
+            if (PetExpItems == null || PetExpItems.Length < 3) PetExpItems = new int[3];
+            PetExpItems[(int)item] = Math.Max(0, PetExpItems[(int)item] + count);
+            NotifyChanged();
+        }
+
+        /// <summary>
+        /// Feeds up to <paramref name="count"/> items to the worn pet, one by one, stopping when it reaches max level
+        /// (no item is wasted on a max pet). Returns how many were used; <paramref name="levels"/> = levels gained.
+        /// </summary>
+        public int UsePetExpItems(PetExpItem item, int count, out int levels)
+        {
+            levels = 0;
+            var pet = Equipped(CosmeticKind.Pet);
+            int used = 0;
+            while (used < count && pet != null && !pet.IsMaxLevel && PetExpItemCount(item) > 0)
+            {
+                PetExpItems[(int)item]--;
+                levels += GainPetExp(PetDungeonRules.ExpOf(item));
+                used++;
+            }
+            if (used > 0) NotifyChanged();
+            return used;
+        }
 
         /// <summary>Gives the worn pet EXP. Returns the levels it gained.</summary>
         public int GainPetExp(int amount)

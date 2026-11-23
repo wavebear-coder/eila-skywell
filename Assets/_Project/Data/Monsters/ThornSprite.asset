@@ -76,7 +76,7 @@ MonoBehaviour:
     GoldGain: 0
     DropRate: 0
   Level: 17
-  ExpReward: 217
+  ExpReward: 69
   LootTable: {fileID: 11400000, guid: 58941f543f5804eb1b213bf2c384f91b, type: 2}
   AggroRange: 4
   LeashRange: 12

@@ -54,6 +54,37 @@ namespace ProjectJ.Tests.PlayMode
             yield return null;
         }
 
+        /// <summary>
+        /// 구역별 잡화상: 1구역 towns sell buff potions up to 5등급, 2·3구역 up to 4등급, 4구역 up to 3등급 (lower grades always);
+        /// every town has its own four NPC names.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator ShopsSellPotionGradesByZone_AndEveryTownHasItsOwnNpcs()
+        {
+            yield return Boot();
+            _boot.Bag.AddCurrency(1_000_000, 0);
+            string str4 = ProjectJ.Core.Items.ConsumableCatalog.BuffId(ProjectJ.Core.Items.ConsumableKind.Strength, 4);
+            string str3 = ProjectJ.Core.Items.ConsumableCatalog.BuffId(ProjectJ.Core.Items.ConsumableKind.Strength, 3);
+            int[] expected = { 5, 5, 5, 4, 4, 4, 4, 4, 4, 3, 3, 3 };
+            var names = new HashSet<string>();
+            for (int i = 0; i < 12; i++)
+            {
+                var town = _boot.Towns[i];
+                Player.Teleport(_boot.TownArrivalPoint(town));
+                Assert.AreSame(town, _boot.Town);
+                int best = TownServices.ShopBestGrade(_boot);
+                Assert.AreEqual(expected[i], best, town.DisplayName);
+                Assert.AreEqual(best <= 4, TownServices.BuyConsumable(_boot, str4, 1, out _), $"{town.DisplayName} 4등급");
+                Assert.AreEqual(best <= 3, TownServices.BuyConsumable(_boot, str3, 1, out var msg3), $"{town.DisplayName} 3등급: {msg3}");
+                Assert.IsTrue(TownServices.BuyConsumable(_boot, ProjectJ.Core.Items.ConsumableCatalog.BuffId(ProjectJ.Core.Items.ConsumableKind.Strength, 5), 1, out _));
+                var stock = ProjectJ.Core.Items.ConsumableCatalog.ShopStockFor(best);
+                Assert.AreEqual(1 + 4 * (6 - best), stock.Count, town.DisplayName);
+                foreach (NpcRole role in new[] { NpcRole.Shop, NpcRole.SkillBooks, NpcRole.Storage, NpcRole.Teleporter })
+                    Assert.IsTrue(names.Add(_boot.NpcNameOf(town, role)), $"{town.DisplayName} {role} name is unique");
+            }
+            yield return null;
+        }
+
         [UnityTest]
         public IEnumerator TwelveTowns_EachWithFourNpcs_AndTheGameStartsInTheFirst()
         {

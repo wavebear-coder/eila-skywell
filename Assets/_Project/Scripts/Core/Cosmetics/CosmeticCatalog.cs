@@ -60,7 +60,8 @@ namespace ProjectJ.Core.Cosmetics
         public CosmeticKind Kind;
         public ItemGrade Grade;
         public PetSpecies Species = PetSpecies.None;
-        /// <summary>Stats at level 1 (pets scale them by level, see <see cref="CosmeticRules.PetStatScale"/>).</summary>
+        /// <summary>Stats. Pets: the first <see cref="CosmeticRules.PetBaseLines"/> lines are Lv.30 (MAX) values scaled by
+        /// <see cref="CosmeticRules.PetStatScale"/>; 심화 · 특화 lines are fixed.</summary>
         public StatLine[] Stats = Array.Empty<StatLine>();
         /// <summary>탈것: m/s added to the move speed while riding.</summary>
         public float MountSpeed;
@@ -460,41 +461,73 @@ namespace ProjectJ.Core.Cosmetics
             _byId[d.Id] = d;
         }
 
-        /// <summary>Each species' own abilities (level 1 values; grade index <paramref name="g"/>).</summary>
-        private static (StatLine[] stats, string lore, float[] rgb) PetStats(PetSpecies s, int g)
+        // ---- 펫 (GDD §13). 기본 2줄은 펫 레벨에 따라 성장 (아래 값 = 신화 Lv.30 MAX, 낮은 등급은 GradeCurve). ----
+        /// <summary>펫 심화 옵션 (고급부터 2줄, 종류마다 고정): 명중 · 회피 rating (10 = 1%).</summary>
+        private static readonly float[] PetDeepRating = { 0, 0, 40, 55, 70, 100 };
+        /// <summary>펫 특화 옵션 (전설부터 1줄, 종류마다 고정): 전설 3% / 신화 6%.</summary>
+        private static readonly float[] PetSpecialPct = { 0, 0, 0, 0, 3, 6 };
+
+        /// <summary>
+        /// One species' option table: 기본 2줄 (level-scaled), 심화 2줄 (명중 · 회피 · HP 자연 회복 · MP 자연 회복 중 2개),
+        /// 특화 1줄. Values per grade; 0 = not on that grade.
+        /// </summary>
+        public static CostumeOption[] PetOptions(PetSpecies s)
         {
+            CostumeOption Deep(ItemStat stat) =>
+                Opt(stat, stat == ItemStat.Accuracy || stat == ItemStat.Evasion ? PetDeepRating : DeepRegen);
             switch (s)
             {
                 case PetSpecies.ShardFox:
-                    return (new[]
+                    return new[]
                     {
-                        new StatLine(ItemStat.GoldGainPct, new float[] { 3, 5, 8, 12, 16, 22 }[g]),
-                        new StatLine(ItemStat.DropRatePct, new float[] { 1, 2, 3, 5, 7, 10 }[g]),
-                    }, "반짝이는 파편을 귀신같이 찾아내는 여우. 골드 · 아이템 획득.", new[] { 1f, 0.6f, 0.3f });
+                        Opt(ItemStat.Penetration, Curve(120f, 0)), Opt(ItemStat.HitRatePct, Curve(10f, 1)),
+                        Deep(ItemStat.Accuracy), Deep(ItemStat.Evasion), Opt(ItemStat.ArmorIgnorePct, PetSpecialPct),
+                    };
                 case PetSpecies.MossTurtle:
-                    return (new[]
+                    return new[]
                     {
-                        new StatLine(ItemStat.Defense, new float[] { 2, 4, 6, 9, 13, 18 }[g]),
-                        new StatLine(ItemStat.DamageReductionPct, new float[] { 0.5f, 1, 1.5f, 2, 3, 4 }[g]),
-                    }, "등에 이끼 정원을 지고 다니는 거북. 방어 · 받는 피해 감소.", new[] { 0.45f, 0.75f, 0.4f });
+                        Opt(ItemStat.Defense, CurveUp(220f, 5)), Opt(ItemStat.DamageReductionPct, Curve(10f, 1)),
+                        Deep(ItemStat.Evasion), Deep(ItemStat.HpRegenFlat), Opt(ItemStat.MaxHealthPct, PetSpecialPct),
+                    };
                 case PetSpecies.StarOwl:
-                    return (new[]
+                    return new[]
                     {
-                        new StatLine(ItemStat.Crit, new float[] { 10, 20, 30, 45, 60, 80 }[g]),
-                        new StatLine(ItemStat.SkillDamagePct, new float[] { 1, 2, 3, 4, 6, 8 }[g]),
-                    }, "밤하늘 별자리를 읽는 올빼미. 치명타 · 스킬 피해.", new[] { 0.55f, 0.6f, 1f });
+                        Opt(ItemStat.Crit, Curve(180f, 0)), Opt(ItemStat.SkillDamagePct, Curve(10f, 1)),
+                        Deep(ItemStat.Accuracy), Deep(ItemStat.MpRegenFlat), Opt(ItemStat.CritDamagePct, PetSpecialPct),
+                    };
                 case PetSpecies.SpringSprite:
-                    return (new[]
+                    return new[]
                     {
-                        new StatLine(ItemStat.HpRegenPct, new float[] { 0.2f, 0.3f, 0.5f, 0.7f, 1f, 1.4f }[g]),
-                        new StatLine(ItemStat.PotionHealPct, new float[] { 3, 5, 8, 12, 16, 22 }[g]),
-                    }, "샘물이 모여 태어난 작은 정령. HP 재생 · 물약 회복량.", new[] { 0.4f, 0.9f, 1f });
+                        Opt(ItemStat.HpRegenPct, Curve(3f, 2)), Opt(ItemStat.PotionHealFlat, CurveUp(110f, 5)),
+                        Deep(ItemStat.HpRegenFlat), Deep(ItemStat.MpRegenFlat), Opt(ItemStat.HealingReceivedPct, PetSpecialPct),
+                    };
                 default:
-                    return (new[]
+                    return new[]
                     {
-                        new StatLine(ItemStat.Attack, new float[] { 2, 4, 7, 11, 16, 22 }[g]),
-                        new StatLine(ItemStat.BasicAttackDamagePct, new float[] { 1, 2, 3, 4, 6, 8 }[g]),
-                    }, "꼬리에 꺼지지 않는 불씨를 단 도마뱀. 공격력 · 일반 공격 피해.", new[] { 1f, 0.4f, 0.3f });
+                        Opt(ItemStat.Attack, CurveUp(220f, 5)), Opt(ItemStat.BasicAttackDamagePct, Curve(10f, 1)),
+                        Deep(ItemStat.Accuracy), Deep(ItemStat.HpRegenFlat), Opt(ItemStat.BossDamagePct, PetSpecialPct),
+                    };
+            }
+        }
+
+        /// <summary>Each species' abilities at grade index <paramref name="g"/> (기본 lines = Lv.30 MAX values).</summary>
+        private static (StatLine[] stats, string lore, float[] rgb) PetStats(PetSpecies s, int g)
+        {
+            var stats = new List<StatLine>();
+            foreach (var o in PetOptions(s))
+                if (o.Values[g] > 0f) stats.Add(new StatLine(o.Stat, o.Values[g]));
+            switch (s)
+            {
+                case PetSpecies.ShardFox:
+                    return (stats.ToArray(), "단단한 결정도 꿰뚫는 이빨을 가진 여우. 관통 · 명중률 · 방어 무시.", new[] { 1f, 0.6f, 0.3f });
+                case PetSpecies.MossTurtle:
+                    return (stats.ToArray(), "등에 이끼 정원을 지고 다니는 거북. 방어 · 받는 피해 감소 · 최대 HP.", new[] { 0.45f, 0.75f, 0.4f });
+                case PetSpecies.StarOwl:
+                    return (stats.ToArray(), "밤하늘 별자리를 읽는 올빼미. 치명타 · 스킬 피해 · 치명타 피해.", new[] { 0.55f, 0.6f, 1f });
+                case PetSpecies.SpringSprite:
+                    return (stats.ToArray(), "샘물이 모여 태어난 작은 정령. HP 재생 · 물약 회복량 · 받는 회복량.", new[] { 0.4f, 0.9f, 1f });
+                default:
+                    return (stats.ToArray(), "꼬리에 꺼지지 않는 불씨를 단 도마뱀. 공격력 · 일반 공격 피해 · 보스 피해.", new[] { 1f, 0.4f, 0.3f });
             }
         }
     }

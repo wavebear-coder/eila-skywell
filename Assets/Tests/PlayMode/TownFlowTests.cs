@@ -282,7 +282,7 @@ namespace ProjectJ.Tests.PlayMode
         public IEnumerator SkillBooks_GateSkillsAboveLevelOne_AndCanBeBoughtForAnyClass()
         {
             yield return Boot(books: true);
-            Progression.GainExp(800); // Lv.5
+            Progression.GainExp(ProjectJ.Core.Growth.LevelCurve.ExpToNext(1) + ProjectJ.Core.Growth.LevelCurve.ExpToNext(2) + ProjectJ.Core.Growth.LevelCurve.ExpToNext(3) + ProjectJ.Core.Growth.LevelCurve.ExpToNext(4)); // Lv.5
             Assert.GreaterOrEqual(Progression.Level, 5);
             Assert.IsTrue(Caster.IsUnlocked(0), "Lv.1 skill is innate");
             Assert.IsFalse(Caster.IsUnlocked(1), "needs its book");

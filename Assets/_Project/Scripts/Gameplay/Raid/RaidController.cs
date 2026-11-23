@@ -71,6 +71,11 @@ namespace ProjectJ.Gameplay
         public float ArenaRadius = 16f;
         public float CountdownSeconds = 3f;
         public float TimeLimit = 300f;
+        /// <summary>Grade of the field gear the AI companions wear (region tier, item level = their level).</summary>
+        public const ProjectJ.Core.Items.ItemGrade CompanionGearGrade = ProjectJ.Core.Items.ItemGrade.Heroic;
+        public const int CompanionGearEnhance = 8;
+        /// <summary>Pattern damage multiplier the player got this raid (레이드 압도, <see cref="GearBalance.RaidHazardScale(PlayerProgression,int)"/>).</summary>
+        public float PlayerHazardScale { get; private set; } = 1f;
         /// <summary>Selected raid (index into <see cref="RaidCatalog.All"/>).</summary>
         public int Selected { get; private set; }
         public RaidDef Current => RaidCatalog.All[Selected];
@@ -158,6 +163,7 @@ namespace ProjectJ.Gameplay
             reason = null;
             if (IsActive) reason = "이미 레이드 중입니다";
             else if (_boot == null || PrototypeBootstrap.Player == null || BossOf(Selected) == null) reason = "레이드를 준비할 수 없습니다";
+            else if (_boot.PetDungeon != null && _boot.PetDungeon.IsActive) reason = "던전 안에서는 입장할 수 없습니다";
             else if (PlayerLevel < RequiredLevel) reason = $"Lv.{RequiredLevel}부터 입장할 수 있습니다";
             else if (Lockout.Remaining <= 0) reason = "이번 주 보상 횟수를 모두 사용했습니다";
             return reason == null;
@@ -181,6 +187,10 @@ namespace ProjectJ.Gameplay
             SnapCamera(player.transform);
 
             SpawnCompanions(player);
+            // 레이드 압도: the stronger than the raid-entry gear (up to full 신화 +8), the less patterns hurt.
+            PlayerHazardScale = GearBalance.RaidHazardScale(player.GetComponent<PlayerProgression>(), RecommendedLevel);
+            player.Self.HazardDamageScale = PlayerHazardScale;
+            foreach (var c in _companions) c.HazardDamageScale = GearBalance.RaidHazardScale(c.GetComponent<PlayerProgression>(), RecommendedLevel);
 
             var bossData = BossOf(Selected);
             Boss = CharacterFactory.Create(bossData, Team.Monster, ArenaCenter + new Vector3(0f, 0f, 4f), bossData.DisplayName);
@@ -192,6 +202,7 @@ namespace ProjectJ.Gameplay
             BossAI.Special = Current.Special;
             BossAI.ArenaCenter = ArenaCenter;
             BossAI.ArenaRadius = ArenaRadius;
+            RaidHazard.SetArena(ArenaCenter, ArenaRadius + 1f); // the wall stands at ArenaRadius + 1
             BossAI.Announce += Relay;
             foreach (var c in _companions)
                 if (c.GetComponent<CompanionController>().Role == CompanionRole.Tank) BossAI.SeedThreat(c, RaidBossController.TankOpeningThreat); // tank opens
@@ -202,7 +213,9 @@ namespace ProjectJ.Gameplay
             SetActors(false);
             LastRewards = null;
             SetState(RaidState.Countdown);
-            Announce?.Invoke($"{bossData.DisplayName} 토벌 시작!", new Color(1f, 0.85f, 0.4f));
+            Announce?.Invoke(PlayerHazardScale < 0.999f
+                    ? $"{bossData.DisplayName} 토벌 시작! (압도 — 패턴 피해 {Mathf.RoundToInt(PlayerHazardScale * 100f)}%)"
+                    : $"{bossData.DisplayName} 토벌 시작!", new Color(1f, 0.85f, 0.4f));
             return true;
         }
 
@@ -227,6 +240,7 @@ namespace ProjectJ.Gameplay
             var player = PrototypeBootstrap.Player;
             if (player != null)
             {
+                player.Self.HazardDamageScale = 1f;
                 player.RespawnEnabled = true;
                 player.AutoChaseRange = _playerChaseRangeBefore;
                 player.ReviveNow();
@@ -250,6 +264,7 @@ namespace ProjectJ.Gameplay
                     break;
                 case RaidState.Fighting:
                     if (Boss == null || Boss.IsDead) Win();
+                    else if (PlayerDown()) Lose("쓰러졌습니다 — 레이드 실패 (입장 횟수는 그대로)");
                     else if (PartyWiped()) Lose("파티가 전멸했습니다");
                     else if (Elapsed >= TimeLimit) Lose("제한 시간이 지났습니다");
                     break;
@@ -275,6 +290,16 @@ namespace ProjectJ.Gameplay
             if (body != null) body.enabled = false;
             c.transform.position = ArenaCenter + Vector3.up * 0.1f;
             if (body != null) body.enabled = !c.IsDead || c.Team == Team.Player;
+        }
+
+        /// <summary>
+        /// The player falling ends the raid: the AI companions support, they can't finish the boss alone — so pure 자동 전투
+        /// that stands in the patterns fails (GDD §9).
+        /// </summary>
+        private static bool PlayerDown()
+        {
+            var player = PrototypeBootstrap.Player;
+            return player != null && player.Self.IsDead;
         }
 
         private bool PartyWiped()
@@ -384,7 +409,8 @@ namespace ProjectJ.Gameplay
 
                 var progression = member.gameObject.AddComponent<PlayerProgression>();
                 progression.EarnsExp = false;
-                progression.Setup(data, new CharacterProgress { Level = level }, new EquipmentSet());
+                // 영웅 field gear of their level's region: the AI party keeps up with the curve at every raid level.
+                progression.Setup(data, new CharacterProgress { Level = level }, GearBalance.FieldLoadout(data.Id, level, _ => CompanionGearGrade, level, CompanionGearEnhance));
 
                 var ai = member.gameObject.AddComponent<CompanionController>();
                 ai.Role = CompanionController.RoleFor(data.Id);

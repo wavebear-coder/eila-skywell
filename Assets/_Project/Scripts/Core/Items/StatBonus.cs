@@ -38,8 +38,8 @@ namespace ProjectJ.Core.Items
             s.StatusTargetDamage += P(ItemStat.StatusTargetDamagePct);
             s.BossDamage += P(ItemStat.BossDamagePct);
             s.Penetration += this[ItemStat.Penetration];
-            s.BasicArmorIgnore = Math.Min(ItemStats.MaxArmorIgnore, s.BasicArmorIgnore + P(ItemStat.BasicArmorIgnorePct));
-            s.SkillArmorIgnore = Math.Min(ItemStats.MaxArmorIgnore, s.SkillArmorIgnore + P(ItemStat.SkillArmorIgnorePct));
+            s.BasicArmorIgnore = Math.Min(ItemStats.MaxArmorIgnore, s.BasicArmorIgnore + P(ItemStat.BasicArmorIgnorePct) + P(ItemStat.ArmorIgnorePct));
+            s.SkillArmorIgnore = Math.Min(ItemStats.MaxArmorIgnore, s.SkillArmorIgnore + P(ItemStat.SkillArmorIgnorePct) + P(ItemStat.ArmorIgnorePct));
             s.Accuracy += StatRatings.Accuracy(this[ItemStat.Accuracy]) + P(ItemStat.HitRatePct);
             s.BasicAccuracy += R(ItemStat.BasicAccuracy) + P(ItemStat.BasicHitRatePct);
             s.SkillAccuracy += R(ItemStat.SkillAccuracy) + P(ItemStat.SkillHitRatePct);

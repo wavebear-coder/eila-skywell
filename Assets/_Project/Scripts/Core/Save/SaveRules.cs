@@ -113,6 +113,9 @@ namespace ProjectJ.Core.Save
             bag.Capacity = Math.Max(Inventory.DefaultCapacity, bag.Capacity);
             bag.Gold = Math.Max(0, bag.Gold);
             bag.Shards = Math.Max(0, bag.Shards);
+            bag.WeaponScrolls = Math.Max(0, bag.WeaponScrolls);
+            bag.ArmorScrolls = Math.Max(0, bag.ArmorScrolls);
+            bag.AccessoryScrolls = Math.Max(0, bag.AccessoryScrolls);
             bag.RiftCores = Math.Max(0, bag.RiftCores);
 
             var seen = new HashSet<long>();

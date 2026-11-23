@@ -109,6 +109,10 @@ namespace ProjectJ.Gameplay
         private float _dirtyAt;
         public LootDropper Loot { get; private set; }
         public RaidController Raid { get; private set; }
+        /// <summary>펫 경험치 던전 (daily, instance corridor).</summary>
+        public PetDungeonController PetDungeon { get; private set; }
+        /// <summary>In a raid or the pet dungeon: no travel, recall, class switch or town services.</summary>
+        public bool InInstance => (Raid != null && Raid.IsActive) || (PetDungeon != null && PetDungeon.IsActive);
 
         public MonsterSpawner Spawner { get; private set; }
         public MonsterSpawner OuterSpawner { get; private set; }
@@ -485,6 +489,7 @@ namespace ProjectJ.Gameplay
             _suppressSave = true;
             Saves?.Reset();
             if (Raid != null && Raid.IsActive) Raid.Leave();
+            if (PetDungeon != null && PetDungeon.IsActive) PetDungeon.Leave();
             SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
         }
 
@@ -582,6 +587,9 @@ namespace ProjectJ.Gameplay
             Raid.SetItems = RaidSetItems;
             Raid.ArenaMaterial = RaidArenaMaterial;
             Raid.Setup(this, new SaveLockoutStore(SaveState, MarkDirty));
+            PetDungeon = gameObject.AddComponent<PetDungeonController>();
+            PetDungeon.GroundMaterial = RaidArenaMaterial;
+            PetDungeon.Setup(this, new SavePetDungeonStore(SaveState, MarkDirty));
 
             if (UseWorldTowns)
                 foreach (var site in HuntingGrounds.Towns) AddTown(site.Name, site.Position, HuntingGrounds.TownRadius);
@@ -649,10 +657,35 @@ namespace ProjectJ.Gameplay
             var turn = Quaternion.LookRotation(-gate); // local south (−z) → gate
             void Npc(NpcRole role, string npcName, string title, Vector3 offset, Color color) =>
                 TownNpc.Spawn(role, npcName, title, c + turn * offset, color, root).FrontDirection = gate;
-            Npc(NpcRole.Shop, "모라", "잡화상", new Vector3(-r, 0f, 0.5f), new Color(0.95f, 0.7f, 0.3f));
-            Npc(NpcRole.SkillBooks, "에델", "스킬서 상인", new Vector3(r, 0f, 0.5f), new Color(0.55f, 0.45f, 0.95f));
-            Npc(NpcRole.Storage, "구스타", "창고지기", new Vector3(-r * 0.6f, 0f, r * 0.85f), new Color(0.55f, 0.4f, 0.3f));
-            Npc(NpcRole.Teleporter, "세린", "텔레포터", new Vector3(r * 0.6f, 0f, r * 0.85f), new Color(0.35f, 0.8f, 0.85f));
+            Npc(NpcRole.Shop, NpcNameOf(town, NpcRole.Shop), "잡화상", new Vector3(-r, 0f, 0.5f), new Color(0.95f, 0.7f, 0.3f));
+            Npc(NpcRole.SkillBooks, NpcNameOf(town, NpcRole.SkillBooks), "스킬서 상인", new Vector3(r, 0f, 0.5f), new Color(0.55f, 0.45f, 0.95f));
+            Npc(NpcRole.Storage, NpcNameOf(town, NpcRole.Storage), "창고지기", new Vector3(-r * 0.6f, 0f, r * 0.85f), new Color(0.55f, 0.4f, 0.3f));
+            Npc(NpcRole.Teleporter, NpcNameOf(town, NpcRole.Teleporter), "텔레포터", new Vector3(r * 0.6f, 0f, r * 0.85f), new Color(0.35f, 0.8f, 0.85f));
+        }
+
+        /// <summary>Each town's own NPCs (town order of <see cref="HuntingGrounds.Towns"/>): 잡화상, 스킬서 상인, 창고지기, 텔레포터.</summary>
+        private static readonly string[][] TownNpcNames =
+        {
+            new[] { "모라", "에델", "구스타", "세린" },     // 해오름 마을
+            new[] { "토비", "리안", "보름", "하늘" },       // 이끼골 마을
+            new[] { "가람", "솔비", "덕배", "미르" },       // 가시울 마을
+            new[] { "나래", "온유", "바우", "여울" },       // 물안개 나루
+            new[] { "다솜", "청명", "무쇠", "이슬" },       // 늪지기 마을
+            new[] { "잿빛", "한결", "돌쇠", "바람" },       // 잿바람 마을
+            new[] { "서리", "윤슬", "곰돌", "새벽" },       // 서리꽃 마을
+            new[] { "얼음", "도담", "산들", "별하" },       // 얼음샘 마을
+            new[] { "불꽃", "아라", "철수", "노을" },       // 불씨 마을
+            new[] { "옛솔", "누리", "단단", "가온" },       // 옛돌 마을
+            new[] { "기록", "슬기", "든든", "한울" },       // 유적지기 마을
+            new[] { "파수", "그림", "묵묵", "심연" },       // 심연 감시탑
+        };
+
+        /// <summary>The name of <paramref name="town"/>'s NPC in <paramref name="role"/> (the first town's set when unknown).</summary>
+        public string NpcNameOf(SafeZone town, NpcRole role)
+        {
+            int i = town != null ? _towns.IndexOf(town) : 0;
+            var names = TownNpcNames[i >= 0 && i < TownNpcNames.Length ? i : 0];
+            return names[Mathf.Clamp((int)role, 0, names.Length - 1)];
         }
 
         /// <summary>The town containing <paramref name="p"/>, or null.</summary>
@@ -702,7 +735,7 @@ namespace ProjectJ.Gameplay
         {
             message = null;
             if (Player == null || Player.Self.IsDead) message = "지금은 이동할 수 없습니다";
-            else if (Raid != null && Raid.IsActive) message = "레이드 중에는 이동할 수 없습니다";
+            else if (InInstance) message = "레이드 · 던전 중에는 이동할 수 없습니다";
             if (message != null) return false;
             int cost = InstantTravelCost(destination);
             if (!Bag.TrySpendGold(cost))
@@ -770,7 +803,7 @@ namespace ProjectJ.Gameplay
         {
             message = null;
             if (Player == null || Player.Self.IsDead) message = "지금은 이동할 수 없습니다";
-            else if (Raid != null && Raid.IsActive) message = "레이드 중에는 이동할 수 없습니다";
+            else if (InInstance) message = "레이드 · 던전 중에는 이동할 수 없습니다";
             if (message != null) return false;
 
             Vector3 from = Player.transform.position;
@@ -793,7 +826,7 @@ namespace ProjectJ.Gameplay
         /// </summary>
         public bool BeginRecall(bool breaksOnDamage = true)
         {
-            if (Player == null || !HasTown || (Raid != null && Raid.IsActive)) return false;
+            if (Player == null || !HasTown || InInstance) return false;
             if (TownAt(Player.transform.position) != null) return false;
             return Player.BeginRecall(TownArrivalPoint(Town), RecallTime, breaksOnDamage); // the nearest town
         }
@@ -848,6 +881,7 @@ namespace ProjectJ.Gameplay
             safe = zone != null;
             if (safe) return zone.DisplayName;
             if (Raid != null && Raid.IsActive) return "균열의 제단";
+            if (PetDungeon != null && PetDungeon.IsActive) return $"펫 경험치 던전 {PetDungeon.Selected + 1}단계";
             if (HasHuntingGrounds)
             {
                 if (HuntingGrounds.TryFindSpot(p, out var spot)) return HuntingGrounds.SpotName(spot.Level);
@@ -890,7 +924,7 @@ namespace ProjectJ.Gameplay
         {
             var data = FindClass(id);
             if (data == null || (CurrentClass != null && CurrentClass.Id == id && Player != null)) return;
-            if (Raid != null && Raid.IsActive) return; // the party is built around the current class
+            if (InInstance) return; // the party / dungeon run is built around the current class
             Vector3 position = Player != null ? Player.transform.position : RespawnPoint;
             if (Player != null)
             {

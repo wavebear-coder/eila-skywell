@@ -90,6 +90,10 @@ namespace ProjectJ.Core.Items
         /// <summary>What the 잡화상 sells, in shop order.</summary>
         public static IReadOnlyList<ConsumableDef> ShopStock => ShopDefs;
 
+        /// <summary>Stock of a 잡화상 whose best buff grade is <paramref name="bestGrade"/> (HP, then grades 5 … best).</summary>
+        public static List<ConsumableDef> ShopStockFor(int bestGrade) =>
+            ShopDefs.FindAll(d => !d.IsBuff || d.Grade >= Math.Max(ShopBestGrade, bestGrade));
+
         private static readonly ConsumableKind[] BuffKinds =
             { ConsumableKind.Strength, ConsumableKind.Accuracy, ConsumableKind.Evasion, ConsumableKind.Defense };
 

@@ -552,7 +552,8 @@ namespace ProjectJ.Gameplay
             float distance = CombatantRegistry.FlatDistance(transform.position, CurrentTarget.transform.position);
             if (distance > _self.Stats.AttackRange)
             {
-                if (_self.CanMove) MoveTowards(toTarget, 1f);
+                // 자동 전투 won't walk into a telegraphed circle — but it never steps out of one either (that's the player's job).
+                if (_self.CanMove && !RaidHazard.WouldEnter(transform.position, toTarget)) MoveTowards(toTarget, 1f);
                 else Idle();
                 return;
             }

@@ -32,31 +32,31 @@ namespace ProjectJ.Gameplay
                     return Class(id, "방벽수", "탱커 · 근접", ClassMechanic.Guard,
                         Body("Bulwark", "방벽수", hp: 420f, atk: 20f, def: 20f, crit: 0.08f, critMult: 1.5f,
                             move: 4.5f, range: 1.7f, interval: 0.9f, new Color(0.45f, 0.6f, 0.85f), 1.1f),
-                        atk: 5.5f, def: 0.55f, hp: 36f, mana: 70f, manaPer: 7f, acc: 2f, eva: 1f, heal: 1.08f, healPer: 0.005f,
+                        atk: 5.5f, def: 5.5f, hp: 36f, mana: 70f, manaPer: 7f, acc: 2.5f, eva: 2.5f, heal: 1.08f, healPer: 0.005f,
                         ranged: false, CreateBulwarkSkills());
                 case ClassId.BladeDancer:
                     return Class(id, "칼날무희", "근접 딜러", ClassMechanic.None,
                         Body("BladeDancer", "칼날무희", hp: 320f, atk: 28f, def: 10f, crit: 0.15f, critMult: 1.6f,
                             move: 4.75f, range: 1.6f, interval: 0.7f, new Color(0.86f, 0.32f, 0.38f), 1f),
-                        atk: 7.9f, def: 0.32f, hp: 23f, mana: 67f, manaPer: 7f, acc: 3f, eva: 3f, heal: 1.06f, healPer: 0.005f,
+                        atk: 7.9f, def: 3.2f, hp: 23f, mana: 67f, manaPer: 7f, acc: 2.8f, eva: 2.8f, heal: 1.06f, healPer: 0.005f,
                         ranged: false, CreateBladeDancerSkills());
                 case ClassId.Astromancer:
                     return Class(id, "별자리술사", "원거리 마법 딜러", ClassMechanic.Stars,
                         Body("Astromancer", "별자리술사", hp: 240f, atk: 30f, def: 6f, crit: 0.1f, critMult: 1.5f,
                             move: 4.5f, range: 6f, interval: 1f, new Color(0.62f, 0.45f, 0.9f), 1f),
-                        atk: 7.8f, def: 0.23f, hp: 18f, mana: 123f, manaPer: 20f, acc: 2f, eva: 2f, heal: 1.14f, healPer: 0.005f,
+                        atk: 7.8f, def: 2.3f, hp: 18f, mana: 123f, manaPer: 20f, acc: 2.5f, eva: 2.5f, heal: 1.14f, healPer: 0.005f,
                         ranged: true, CreateAstromancerSkills());
                 case ClassId.Tracker:
                     return Class(id, "추적자", "원거리 물리 딜러", ClassMechanic.Traps,
                         Body("Tracker", "추적자", hp: 270f, atk: 26f, def: 8f, crit: 0.2f, critMult: 1.7f,
                             move: 4.75f, range: 7f, interval: 0.8f, new Color(0.4f, 0.7f, 0.45f), 1f),
-                        atk: 8.5f, def: 0.23f, hp: 20f, mana: 71f, manaPer: 7f, acc: 3f, eva: 3f, heal: 1.06f, healPer: 0.005f,
+                        atk: 8.5f, def: 2.3f, hp: 20f, mana: 71f, manaPer: 7f, acc: 2.8f, eva: 2.8f, heal: 1.06f, healPer: 0.005f,
                         ranged: true, CreateTrackerSkills());
                 case ClassId.Wellkeeper:
                     return Class(id, "샘지기", "힐러 · 버퍼", ClassMechanic.Wells,
                         Body("Wellkeeper", "샘지기", hp: 280f, atk: 25f, def: 10f, crit: 0.08f, critMult: 1.5f,
                             move: 4.75f, range: 5.5f, interval: 1f, new Color(0.35f, 0.8f, 0.8f), 1f),
-                        atk: 5f, def: 0.32f, hp: 23f, mana: 122f, manaPer: 18f, acc: 2f, eva: 2f, heal: 1.24f, healPer: 0.06f,
+                        atk: 5f, def: 3.2f, hp: 23f, mana: 122f, manaPer: 18f, acc: 2.5f, eva: 2.5f, heal: 1.24f, healPer: 0.037f,
                         ranged: true, CreateWellkeeperSkills());
                 default:
                     throw new System.ArgumentOutOfRangeException(nameof(id), id, null);
@@ -290,11 +290,26 @@ namespace ProjectJ.Gameplay
         // ---------- raid (GDD §9) ----------
 
         /// <summary>균열군주 모르겐 — first raid, tuned for a Lv.30 party of five (companions wear no gear).</summary>
+        /// <summary>
+        /// 레이드 실전 밸런스 (RaidBalanceSimTests): the first tuning (HP 58,000 · 공격 96) assumed a party with no gear and
+        /// fell in ~30 s once the player wore field gear and companions wore 매직 gear. These scales lift Morgen — and with
+        /// it every higher boss, which follow Morgen along <see cref="MonsterCurve"/> — to a ~3 minute fight with real danger.
+        /// </summary>
+        public const float RaidBossHealthScale = 12f, RaidBossAttackScale = 10f;
+        public const float RaidAddHealthScale = 4f, RaidAddAttackScale = 8f;
+
+        /// <summary>
+        /// Raid boss 명중: cancels the evasion characters gain from levels (best class growth, 3 per level) so a boss doesn't
+        /// miss more the higher the raid — evasion from gear and buffs still works.
+        /// </summary>
+        public static float RaidBossAccuracy(int level) => StatRatings.Evasion(3f * (level - 1));
+
         public static CharacterData CreateMorgen()
         {
-            var d = Body("Morgen", "균열군주 모르겐", hp: 58000f, atk: 96f, def: 40f, crit: 0.05f, critMult: 1.5f,
+            var d = Body("Morgen", "균열군주 모르겐", hp: Mathf.Round(58000f * RaidBossHealthScale), atk: Mathf.Round(96f * RaidBossAttackScale), def: 40f, crit: 0.05f, critMult: 1.5f,
                 move: 3.2f, range: 2.4f, interval: 1.8f, new Color(0.42f, 0.2f, 0.55f), 1.8f);
             d.Level = 30;
+            d.Stats.Accuracy = RaidBossAccuracy(30);
             d.Stats.StatusResist = 0.3f; // 기절·속박·둔화 land 70% of the time unless 상태이상 적중률 offsets it
             d.ExpReward = 0; // raid clear grants EXP instead
             d.AggroRange = 60f;
@@ -305,7 +320,7 @@ namespace ProjectJ.Gameplay
         /// <summary>분열체 — phase 2 add.</summary>
         public static CharacterData CreateRiftling()
         {
-            var d = Body("Riftling", "분열체", hp: 1700f, atk: 34f, def: 12f, crit: 0.05f, critMult: 1.5f,
+            var d = Body("Riftling", "분열체", hp: Mathf.Round(1700f * RaidAddHealthScale), atk: Mathf.Round(34f * RaidAddAttackScale), def: 12f, crit: 0.05f, critMult: 1.5f,
                 move: 3.5f, range: 1.4f, interval: 1.2f, new Color(0.7f, 0.45f, 0.9f), 0.9f);
             d.Level = 30;
             d.ExpReward = 60;
@@ -440,10 +455,10 @@ namespace ProjectJ.Gameplay
             (string asset, string name, float hp, float atk, float def, float move, float range, float interval, Color color, float scale)[] bosses =
             {
                 default,
-                ("Iselda", "늪안개 마녀 이셀다", 0.95f, 1.05f, 0.95f, 3.4f, 5.5f, 1.6f, new Color(0.35f, 0.65f, 0.55f), 1.7f),
-                ("Hargrim", "서리불 거인 하르그림", 1.15f, 1f, 1.05f, 2.9f, 2.8f, 2f, new Color(0.65f, 0.85f, 1f), 2.1f),
-                ("Akraon", "고대 수호자 아크라온", 1.1f, 1.05f, 1.15f, 3.2f, 2.6f, 1.8f, new Color(0.85f, 0.75f, 0.45f), 2f),
-                ("Belzar", "심연 군주 벨자르", 1.2f, 1.1f, 1.1f, 3.3f, 2.6f, 1.7f, new Color(0.45f, 0.2f, 0.7f), 2.1f),
+                ("Iselda", "늪안개 마녀 이셀다", 1.1f, 1.45f, 0.95f, 3.4f, 5.5f, 1.6f, new Color(0.35f, 0.65f, 0.55f), 1.7f),
+                ("Hargrim", "서리불 거인 하르그림", 1.15f, 1.5f, 1.05f, 2.9f, 2.8f, 2f, new Color(0.65f, 0.85f, 1f), 2.1f),
+                ("Akraon", "고대 수호자 아크라온", 1.3f, 2.4f, 1.15f, 3.2f, 2.6f, 1.8f, new Color(0.85f, 0.75f, 0.45f), 2f),
+                ("Belzar", "심연 군주 벨자르", 1.4f, 2.6f, 1.1f, 3.3f, 2.6f, 1.7f, new Color(0.45f, 0.2f, 0.7f), 2.1f),
             };
             var b = bosses[index];
             int level = RaidLevel(index);
@@ -454,6 +469,7 @@ namespace ProjectJ.Gameplay
                 move: b.move, range: b.range, interval: b.interval, b.color, b.scale);
             Object.DestroyImmediate(m);
             d.Level = level;
+            d.Stats.Accuracy = RaidBossAccuracy(level);
             d.Stats.StatusResist = 0.3f + 0.05f * index;
             d.ExpReward = 0;
             d.AggroRange = 60f;

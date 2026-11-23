@@ -5,7 +5,7 @@ namespace ProjectJ.Core.Growth
 {
     /// <summary>
     /// GDD §6 몬스터 레벨 곡선: a standard monster's HP / 공격 / 방어 per level (piecewise linear between anchors) and
-    /// its EXP (= EXP to next level ÷ kills per level). Species keep their shape (e.g. tanky, hard-hitting) by scaling
+    /// its EXP per kill. Species keep their shape (e.g. tanky, hard-hitting) by scaling
     /// their stats with the curve ratio between their base level and the spawn level.
     /// </summary>
     public static class MonsterCurve
@@ -20,14 +20,26 @@ namespace ProjectJ.Core.Growth
         public static float Attack(int level) => Sample(AttackAt, level);
         public static float Defense(int level) => Sample(DefenseAt, level);
 
-        /// <summary>Same-level kills needed for one level: 5 at Lv.1, +0.5 per level (≈ 19 at Lv.29).</summary>
-        public static float KillsPerLevel(int level) => 5f + 0.5f * (Math.Max(1, level) - 1);
+        /// <summary>Per-kill EXP of a Lv.1 monster.</summary>
+        public const double FirstExp = 12;
+        /// <summary>Lv.80 monster EXP before bonuses: 70,000 → 105,000 with the 신화 costume's +50%.</summary>
+        public const int Lv80Exp = 70000;
+        /// <summary>Growth per level above Lv.80 (+3%).</summary>
+        public const double GrowthAbove80 = 1.03;
 
-        /// <summary>EXP for killing a standard same-level monster.</summary>
+        /// <summary>
+        /// EXP for killing a standard same-level monster: grows by the same ratio every level from 12 (Lv.1) to 70,000
+        /// (Lv.80, ≈ ×1.116 a level), then +3% a level. How many kills a level takes is <see cref="GrowthPace"/>'s job —
+        /// the EXP needed grows with this, so the pace targets don't move.
+        /// </summary>
         public static int Exp(int level)
         {
             level = Math.Max(1, Math.Min(LevelCurve.MaxLevel - 1, level));
-            return Math.Max(1, (int)Math.Round(LevelCurve.ExpToNext(level) / KillsPerLevel(level), MidpointRounding.AwayFromZero));
+            double ratio = Math.Pow(Lv80Exp / FirstExp, 1.0 / 79.0);
+            double exp = level <= 80
+                ? FirstExp * Math.Pow(ratio, level - 1)
+                : Lv80Exp * Math.Pow(GrowthAbove80, level - 80);
+            return Math.Max(1, (int)Math.Round(exp, MidpointRounding.AwayFromZero));
         }
 
         /// <summary>Stats of a species defined at <paramref name="fromLevel"/>, moved to <paramref name="toLevel"/>.</summary>

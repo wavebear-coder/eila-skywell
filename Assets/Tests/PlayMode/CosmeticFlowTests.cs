@@ -76,7 +76,7 @@ namespace ProjectJ.Tests.PlayMode
             Assert.Less(after.AttackInterval, before.AttackInterval, "공격 속도");
             Assert.AreEqual(before.Defense + 190f, after.Defense, 0.01f, "영웅 전신 코스튬 방어력 190");
             Assert.AreEqual(before.ExpGain + 0.375f, after.ExpGain, 1e-4f);
-            Assert.Greater(after.GoldGain, before.GoldGain, "파편여우: 골드 획득");
+            Assert.Greater(after.Penetration, before.Penetration, "파편여우: 관통");
             Assert.Greater(after.Evasion, before.Evasion, "전신 회피");
 
             var presenter = Player.GetComponent<CosmeticPresenter>();
@@ -150,8 +150,61 @@ namespace ProjectJ.Tests.PlayMode
             Assert.IsFalse(Player.IsMounted);
         }
 
+        /// <summary>
+        /// 펫 경험치 던전 end to end: Lv.15 gate, a corridor with 14 monsters + a boss, no travel inside; dying fails without
+        /// using the daily entry; the boss down pays the 단계's 펫 경험치 결정 once a day; leaving goes back to town.
+        /// </summary>
         [UnityTest]
-        public IEnumerator Kills_GiveTheWornPetExp_AndItLevelsUp()
+        public IEnumerator PetDungeon_FailKeepsTheEntry_ClearPaysCrystalsOnceADay()
+        {
+            yield return Boot();
+            var dungeon = _boot.PetDungeon;
+            var progression = Player.GetComponent<PlayerProgression>();
+            dungeon.Select(0);
+            Assert.IsFalse(dungeon.Begin(), "Lv.15 gate");
+            while (progression.Level < 15) progression.GainExp(ProjectJ.Core.Growth.LevelCurve.ExpToNext(progression.Level));
+
+            Assert.IsTrue(dungeon.Begin());
+            yield return null;
+            Assert.IsTrue(_boot.InInstance);
+            Assert.AreEqual(PetDungeonRules.Monsters + 1, dungeon.Monsters.Count, "14 monsters + the boss");
+            Assert.IsTrue(dungeon.Boss.IsBoss);
+            Assert.Less(Vector3.Distance(Player.transform.position, dungeon.StartPoint), 2f, "starts at the corridor's start");
+            foreach (var m in dungeon.Monsters)
+                Assert.Greater(m.transform.position.z, dungeon.StartPoint.z, "everything lies ahead along the corridor");
+            Assert.IsFalse(_boot.InstantTravel(_boot.Towns[0].Center, "마을", out _), "no travel inside");
+
+            Player.Self.ReceiveDamage(new DamageResult(9_999_999, false), dungeon.Boss);
+            yield return null;
+            Assert.AreEqual(PetDungeonState.Failed, dungeon.State);
+            Assert.AreEqual(1, dungeon.Lockout.Remaining, "a failure keeps today's entry");
+            dungeon.Leave();
+            yield return null;
+            Assert.IsFalse(_boot.InInstance);
+            Assert.IsFalse(Player.Self.IsDead);
+
+            Assert.IsTrue(dungeon.Begin());
+            yield return null;
+            dungeon.Boss.ReceiveDamage(new DamageResult(99_999_999, false), Player.Self);
+            yield return null;
+            Assert.AreEqual(PetDungeonState.Cleared, dungeon.State);
+            var got = dungeon.LastRewards;
+            Assert.AreEqual(PetDungeonRules.Tiers[0].ItemCount, got[0] + got[1] + got[2]);
+            for (int i = 0; i < 3; i++) Assert.AreEqual(got[i], Looks.PetExpItemCount((PetExpItem)i));
+            Assert.AreEqual(0, dungeon.Lockout.Remaining);
+            dungeon.Leave();
+            yield return null;
+            Assert.IsFalse(dungeon.Begin(), "once a day");
+
+            var pet = Wear(CosmeticCatalog.PetOf(PetSpecies.ShardFox, ItemGrade.Normal).Id);
+            int used = Looks.UsePetExpItems(PetExpItem.Small, 99, out _) + Looks.UsePetExpItems(PetExpItem.Medium, 99, out _) +
+                       Looks.UsePetExpItems(PetExpItem.Large, 99, out _);
+            Assert.AreEqual(PetDungeonRules.Tiers[0].ItemCount, used);
+            Assert.Greater(pet.Level, 1, "the crystals raised the worn pet");
+        }
+
+        [UnityTest]
+        public IEnumerator Kills_GiveThePetNothing_PetExpLevelsItUp()
         {
             yield return Boot();
             var pet = Wear(CosmeticCatalog.PetOf(PetSpecies.EmberLizard, ItemGrade.Normal).Id);
@@ -164,7 +217,8 @@ namespace ProjectJ.Tests.PlayMode
             var monster = _boot.SpotSpawners[0].Units[0].unit;
             monster.ReceiveDamage(new DamageResult(999999, false), Player.Self);
             yield return null;
-            Assert.IsTrue(pet.Exp > 0 || pet.Level > 1, "the pet earned EXP from the kill");
+            Assert.AreEqual(0, pet.Exp, "pets only follow: kills give them no EXP");
+            Assert.AreEqual(1, pet.Level);
 
             progression.GivePetExp(CosmeticRules.PetExpToNext(pet.Level));
             Assert.GreaterOrEqual(pet.Level, 2);

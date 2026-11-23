@@ -98,7 +98,7 @@ namespace ProjectJ.Gameplay
             _self.HealToFull();
         }
 
-        public void GainExp(int amount)
+        public void GainExp(long amount)
         {
             int before = Progress.Level;
             int gained = Progress.AddExp(amount);
@@ -261,12 +261,11 @@ namespace ProjectJ.Gameplay
         {
             if (!EarnsExp || killer != _self || victim == null || victim.Data == null) return;
             int exp = ExpReward.Scale(victim.Data.ExpReward, victim.Data.Level, Progress.Level);
-            int earned = Mathf.RoundToInt(exp * (1f + Mathf.Max(0f, _self.Stats.ExpGain)));
-            GainExp(earned);
-            GivePetExp(earned);
+            long earned = (long)System.Math.Round(exp * (1.0 + Mathf.Max(0f, _self.Stats.ExpGain)), System.MidpointRounding.AwayFromZero);
+            GainExp(earned); // pets don't learn from kills — they only follow; pet EXP comes from items (펫 경험치 던전)
         }
 
-        /// <summary>The worn pet earns the same EXP as its owner.</summary>
+        /// <summary>Gives the worn pet EXP (pet EXP items — kills give the pet nothing).</summary>
         public void GivePetExp(int amount)
         {
             var pet = Cosmetics?.Equipped(CosmeticKind.Pet);

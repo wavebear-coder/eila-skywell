@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using ProjectJ.Core.Combat;
 using UnityEngine;
 
 namespace ProjectJ.Gameplay
@@ -14,13 +15,30 @@ namespace ProjectJ.Gameplay
         private static readonly Color LingerColor = new Color(0.7f, 0.2f, 0.9f, 0.45f);
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetStatics() => ActiveList.Clear();
+        private static void ResetStatics()
+        {
+            ActiveList.Clear();
+            Hit = null;
+            _arenaRadius = -1f;
+        }
 
         public static IReadOnlyList<RaidHazard> Active => ActiveList;
 
+        /// <summary>(victim, damage, pattern label) for every hazard hit — the balance sim tallies these.</summary>
+        public static event System.Action<Combatant, int, string> Hit;
+
+        /// <summary>Pattern name (logs / balance sim).</summary>
+        public string Label { get; private set; } = "";
+
+        public RaidHazard Named(string label)
+        {
+            Label = label ?? "";
+            return this;
+        }
+
         private Combatant _owner;
         private float _radius, _multiplier, _warn, _armAt, _endAt, _tickInterval, _nextTick;
-        private bool _lingering, _fired, _unavoidable;
+        private bool _lingering, _fired, _unavoidable, _maxHealthDamage;
         private SpriteRenderer _ring, _fill;
 
         public float Radius => _radius;
@@ -30,6 +48,16 @@ namespace ProjectJ.Gameplay
         public RaidHazard MarkUnavoidable()
         {
             _unavoidable = true;
+            return this;
+        }
+
+        /// <summary>
+        /// 회피 패턴: the multiplier becomes a share of each victim's 최대 HP, ignoring 방어력 and 회피 (only 받는 피해 감소
+        /// applies) — gear can't tank it, only moving out of the circle avoids it.
+        /// </summary>
+        public RaidHazard DealsMaxHealth()
+        {
+            _maxHealthDamage = true;
             return this;
         }
 
@@ -79,6 +107,63 @@ namespace ProjectJ.Gameplay
             return false;
         }
 
+        public static bool IsDangerous(Vector3 point) => IsDangerous(point, out _);
+
+        private static Vector3 _arenaCenter;
+        private static float _arenaRadius = -1f;
+
+        /// <summary>The walled arena escapes must stay inside (raid start); radius &lt; 0 = no bounds.</summary>
+        public static void SetArena(Vector3 center, float radius)
+        {
+            _arenaCenter = center;
+            _arenaRadius = radius;
+        }
+
+        private static bool Reachable(Vector3 p) =>
+            _arenaRadius < 0f || CombatantRegistry.FlatDistance(p, _arenaCenter) <= _arenaRadius - 0.6f;
+
+        /// <summary>
+        /// Best way out of every avoidable hazard covering <paramref name="from"/>: the direction (of 16) whose nearest
+        /// safe point is closest — so a step never lands in the next pool, and 심연 붕괴 finds its safe circle.
+        /// False when <paramref name="from"/> is already safe.
+        /// </summary>
+        public static bool FindEscape(Vector3 from, out Vector3 direction)
+        {
+            direction = Vector3.zero;
+            if (!IsDangerous(from, out var radial)) return false;
+            const int Directions = 16;
+            const float Step = 0.75f, MaxDistance = 16f;
+            float best = float.MaxValue;
+            for (int i = 0; i < Directions; i++)
+            {
+                float a = i * Mathf.PI * 2f / Directions;
+                var dir = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
+                // A body (the boss, a party member) or the wall right in the way closes this direction.
+                float open = Physics.SphereCast(from + Vector3.up, 0.35f, dir, out var hit, MaxDistance, ~0, QueryTriggerInteraction.Ignore)
+                    ? hit.distance : MaxDistance;
+                for (float d = Step; d <= open && d <= MaxDistance && d < best; d += Step)
+                {
+                    var p = from + dir * d;
+                    if (!Reachable(p)) break; // the wall: this way is closed
+                    if (IsDangerous(p)) continue;
+                    // prefer the plain way out on ties
+                    float score = d - 0.1f * Vector3.Dot(dir, radial);
+                    if (score < best)
+                    {
+                        best = score;
+                        direction = dir;
+                    }
+                    break;
+                }
+            }
+            if (direction == Vector3.zero) direction = radial;
+            return true;
+        }
+
+        /// <summary>True if walking <paramref name="direction"/> from a safe spot would step into a hazard.</summary>
+        public static bool WouldEnter(Vector3 from, Vector3 direction, float lookAhead = 1f) =>
+            ActiveList.Count > 0 && !IsDangerous(from) && IsDangerous(from + direction * lookAhead);
+
         private void OnDestroy() => ActiveList.Remove(this);
 
         private void Update()
@@ -121,8 +206,17 @@ namespace ProjectJ.Gameplay
             {
                 var c = CombatantRegistry.Combatants[i];
                 if (c.IsDead || !_owner.IsEnemyOf(c)) continue;
-                if (CombatantRegistry.FlatSqrDistance(transform.position, c.transform.position) <= rSq)
-                    CombatService.Hit(_owner, c, _multiplier);
+                if (CombatantRegistry.FlatSqrDistance(transform.position, c.transform.position) > rSq) continue;
+                if (!_maxHealthDamage)
+                {
+                    var r = CombatService.Hit(_owner, c, _multiplier);
+                    Hit?.Invoke(c, r.Amount, Label);
+                    continue;
+                }
+                float reduction = Mathf.Min(ProjectJ.Core.Items.ItemStats.MaxDamageReduction, c.Stats.DamageReduction);
+                int amount = Mathf.Max(1, Mathf.RoundToInt(c.Stats.MaxHealth * _multiplier * (1f - reduction) * Mathf.Clamp01(c.HazardDamageScale)));
+                c.ReceiveDamage(new DamageResult(amount, false), _owner);
+                Hit?.Invoke(c, amount, Label);
             }
         }
     }

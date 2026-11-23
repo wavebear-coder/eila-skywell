@@ -2,16 +2,30 @@ using System;
 
 namespace ProjectJ.Core.Growth
 {
-    /// <summary>GDD §5 level 1–90. EXP needed for the next level: round(40 × level^1.5 + 20).</summary>
+    /// <summary>
+    /// GDD §5 level 1–90. EXP for the next level comes from <see cref="GrowthPace"/>: a level's hunting hours × the
+    /// same-level hunting EXP per hour (costume bonus included) ÷ the hunting share (raids and quests give the rest).
+    /// </summary>
     public static class LevelCurve
     {
         public const int MaxLevel = 90;
 
-        public static int ExpToNext(int level)
+        private static long[] _table;
+
+        /// <summary>EXP to the next level (long: late levels need tens of billions).</summary>
+        public static long ExpToNext(int level)
         {
             if (level >= MaxLevel) return 0;
             level = Math.Max(1, level);
-            return (int)Math.Round(40.0 * Math.Pow(level, 1.5) + 20.0, MidpointRounding.AwayFromZero);
+            if (_table == null)
+            {
+                var t = new long[MaxLevel];
+                for (int lv = 1; lv < MaxLevel; lv++)
+                    t[lv] = (long)Math.Round(GrowthPace.HuntExpPerHour(lv) * GrowthPace.HoursToNext(lv) / GrowthPace.HuntShare,
+                        MidpointRounding.AwayFromZero);
+                _table = t;
+            }
+            return _table[level];
         }
     }
 

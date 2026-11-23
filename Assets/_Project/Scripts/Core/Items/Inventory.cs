@@ -15,6 +15,8 @@ namespace ProjectJ.Core.Items
         public int Shards;
         /// <summary>균열 핵: raid material for +11 and above (source arrives with raids).</summary>
         public int RiftCores;
+        /// <summary>강화 주문서 (무기 · 방어구 · 장신구): one or more per enhancement attempt, see <see cref="EnhanceScrolls"/>.</summary>
+        public int WeaponScrolls, ArmorScrolls, AccessoryScrolls;
         /// <summary>Stackable consumables (potions). Do not use bag slots.</summary>
         public List<ConsumableStack> Consumables = new List<ConsumableStack>();
 
@@ -47,6 +49,20 @@ namespace ProjectJ.Core.Items
             Gold = Math.Max(0, Gold + gold);
             Shards = Math.Max(0, Shards + shards);
             RiftCores = Math.Max(0, RiftCores + cores);
+            Changed?.Invoke();
+        }
+
+        public int ScrollsOf(EnhanceScroll kind) =>
+            kind == EnhanceScroll.Weapon ? WeaponScrolls : kind == EnhanceScroll.Armor ? ArmorScrolls : AccessoryScrolls;
+
+        /// <summary>Adds (or, negative, removes) 강화 주문서 of one kind. Clamped at zero.</summary>
+        public void AddScrolls(EnhanceScroll kind, int count)
+        {
+            if (count == 0) return;
+            int next = Math.Max(0, ScrollsOf(kind) + count);
+            if (kind == EnhanceScroll.Weapon) WeaponScrolls = next;
+            else if (kind == EnhanceScroll.Armor) ArmorScrolls = next;
+            else AccessoryScrolls = next;
             Changed?.Invoke();
         }
 

@@ -536,5 +536,20 @@ namespace ProjectJ.Tests.EditMode
                 Assert.IsTrue(raid.ToTemplate().HasSub || raid.SlotType == ItemSlotType.Armor || raid.SlotType == ItemSlotType.Pants, raid.Id);
             }
         }
+
+        [Test]
+        public void RaidMastery_EntryGearTakesFullPatternDamage_FullMythicPlus8IsReduced([Values(30, 60, 90)] int level)
+        {
+            foreach (var cls in new[] { ClassId.Bulwark, ClassId.BladeDancer, ClassId.Astromancer, ClassId.Tracker, ClassId.Wellkeeper })
+            {
+                float entry = GearBalance.RaidReferencePower(cls, level, false), mastery = GearBalance.RaidReferencePower(cls, level, true);
+                Assert.Greater(mastery, entry * 1.1f, $"{cls} Lv.{level}: 신화 +8 clearly stronger than 입장 장비");
+                Assert.AreEqual(1f, GearBalance.RaidHazardScale(cls, level, entry), 1e-4f, $"{cls} entry");
+                Assert.AreEqual(GearBalance.MasteredHazardScale, GearBalance.RaidHazardScale(cls, level, mastery), 1e-4f, $"{cls} mastery");
+                Assert.AreEqual(GearBalance.MasteredHazardScale, GearBalance.RaidHazardScale(cls, level, mastery * 2f), 1e-4f, $"{cls} above mastery");
+                float mid = GearBalance.RaidHazardScale(cls, level, (entry + mastery) * 0.5f);
+                Assert.That(mid, Is.InRange(GearBalance.MasteredHazardScale + 0.01f, 0.99f), $"{cls} in between");
+            }
+        }
     }
 }
