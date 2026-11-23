@@ -15,7 +15,6 @@ MonoBehaviour:
   Id: tr_binding_snare
   DisplayName: "\uC18D\uBC15 \uC62C\uAC00\uBBF8"
   Shape: 8
-  Combo: 0
   UnlockLevel: 50
   Cooldown: 12
   ManaCost: -1

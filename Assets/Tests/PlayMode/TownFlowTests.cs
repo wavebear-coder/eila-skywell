@@ -134,6 +134,7 @@ namespace ProjectJ.Tests.PlayMode
         {
             yield return Boot();
             Player.Teleport(Vector3.zero); // out of town (no free regen)
+            Player.OutOfCombatRegenEnabled = false; // measure only the HP 재생 option
             var stats = Player.Self.Stats;
             stats.HpRegen = 0.1f; // 10% of max HP every 5 s
             Player.Self.SetStats(stats);

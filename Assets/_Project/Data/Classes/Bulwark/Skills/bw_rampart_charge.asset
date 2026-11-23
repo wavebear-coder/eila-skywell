@@ -15,7 +15,6 @@ MonoBehaviour:
   Id: bw_rampart_charge
   DisplayName: "\uC131\uCC44 \uB3CC\uC9C4"
   Shape: 0
-  Combo: 0
   UnlockLevel: 12
   Cooldown: 12
   ManaCost: -1

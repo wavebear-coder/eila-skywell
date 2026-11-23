@@ -9,7 +9,7 @@ namespace ProjectJ.Core.Items
         None,
         /// <summary>방벽수 — HP 50% 이하일 때 받는 피해 감소 +8%.</summary>
         LowHealthGuard,
-        /// <summary>칼날무희 — 콤보 완성 후 4초간 일반 공격 피해 +12%.</summary>
+        /// <summary>칼날무희 — 스킬 사용 후 4초간 일반 공격 피해 +12% (name kept from the removed combo system).</summary>
         ComboFury,
         /// <summary>별자리술사 — 별 3개 이상이 놓여 있으면 스킬 피해 +12%.</summary>
         StarAlignment,
@@ -54,8 +54,42 @@ namespace ProjectJ.Core.Items
         /// <summary>Common accessory set (목걸이·반지·팔찌).</summary>
         public const string RiftEye = "set_rift_eye";
 
-        /// <summary>Class set ids indexed by ClassId (방벽수, 칼날무희, 별자리술사, 추적자, 샘지기).</summary>
+        /// <summary>Class set ids indexed by ClassId (방벽수, 칼날무희, 별자리술사, 추적자, 샘지기) — the Lv.30 raid's sets.</summary>
         public static readonly string[] ClassSets = { Bulwark, BladeDancer, Astromancer, Tracker, Wellkeeper };
+
+        /// <summary>Raids (Lv.30, 45, 60, 75, 90). Raid 0 drops the original sets; later raids drop their own copies.</summary>
+        public const int RaidCount = 5;
+
+        /// <summary>Names of the later raids' sets: 5 class sets (ClassId order) + the accessory set.</summary>
+        private static readonly string[][] RaidSetNames =
+        {
+            null,
+            new[] { "늪지 방벽", "안개 칼춤", "흐린 별의 예언", "늪 사냥꾼", "정화의 샘", "마녀의 눈물" },
+            new[] { "빙염 성채", "서리불 검무", "빙하 성좌", "설원 추적자", "빙천의 샘", "거인의 심장" },
+            new[] { "고대 방패왕", "유적 검무", "고대 별의 기록", "유적 추적자", "고대 성수", "수호자의 인장" },
+            new[] { "심연의 불굴", "공허 칼날춤", "심연 별무리", "공허 사냥꾼", "심연의 심판", "군주의 왕관석" },
+        };
+
+        /// <summary>Set bonus scale per raid: flat values (공격력, 방어력, 치명타 …) / percent values.</summary>
+        private static readonly float[] RaidFlatScale = { 1f, 1.36f, 1.6f, 1.84f, 2.08f };
+        private static readonly float[] RaidPercentScale = { 1f, 1.15f, 1.3f, 1.45f, 1.6f };
+
+        /// <summary>Class set ids of raid <paramref name="raid"/> (ClassId order).</summary>
+        public static string[] ClassSetsOf(int raid) =>
+            raid <= 0 ? (string[])ClassSets.Clone() : Array.ConvertAll(ClassSets, id => $"{id}_r{raid + 1}");
+
+        /// <summary>Accessory set id of raid <paramref name="raid"/> (목걸이 · 반지 · 팔찌).</summary>
+        public static string AccessorySetOf(int raid) => raid <= 0 ? RiftEye : $"{RiftEye}_r{raid + 1}";
+
+        /// <summary>Display names of raid <paramref name="raid"/>'s sets: 5 class sets + the accessory set.</summary>
+        public static string[] SetNamesOf(int raid)
+        {
+            var ids = ClassSetsOf(raid);
+            var names = new string[ids.Length + 1];
+            for (int i = 0; i < ids.Length; i++) names[i] = Find(ids[i])?.Name ?? ids[i];
+            names[ids.Length] = Find(AccessorySetOf(raid))?.Name ?? AccessorySetOf(raid);
+            return names;
+        }
 
         private static ItemOption O(ItemStat s, float v) => new ItemOption(s, v);
 
@@ -139,6 +173,33 @@ namespace ProjectJ.Core.Items
             };
             var dict = new Dictionary<string, SetDefinition>();
             foreach (var s in list) dict[s.Id] = s;
+
+            // Later raids: same pieces and effects, new names, bigger numbers.
+            for (int raid = 1; raid < RaidCount; raid++)
+            {
+                var names = RaidSetNames[raid];
+                var sources = new string[ClassSets.Length + 1];
+                ClassSets.CopyTo(sources, 0);
+                sources[ClassSets.Length] = RiftEye;
+                for (int i = 0; i < sources.Length; i++)
+                {
+                    var src = dict[sources[i]];
+                    string id = i < ClassSets.Length ? $"{src.Id}_r{raid + 1}" : $"{RiftEye}_r{raid + 1}";
+                    var tiers = new Tier[src.Tiers.Length];
+                    for (int t = 0; t < tiers.Length; t++)
+                    {
+                        var bonuses = new ItemOption[src.Tiers[t].Bonuses.Length];
+                        for (int b = 0; b < bonuses.Length; b++)
+                        {
+                            var o = src.Tiers[t].Bonuses[b];
+                            float scale = ItemStats.IsPercent(o.Stat) ? RaidPercentScale[raid] : RaidFlatScale[raid];
+                            bonuses[b] = O(o.Stat, (float)Math.Round(o.Value * scale, 1));
+                        }
+                        tiers[t] = T(src.Tiers[t].Pieces, src.Tiers[t].Effect, bonuses);
+                    }
+                    dict[id] = new SetDefinition { Id = id, Name = names[i], PieceCount = src.PieceCount, Tiers = tiers };
+                }
+            }
             return dict;
         }
 

@@ -25,7 +25,11 @@ namespace ProjectJ.Core.Items
             float R(ItemStat stat) => StatRatings.Fraction(v[stat]);
 
             // 공격
-            s.Attack += this[ItemStat.Attack];
+            s.Attack = (s.Attack + this[ItemStat.Attack]) * (1f + P(ItemStat.AttackPct));
+            s.BasicPowerBonus += P(ItemStat.BasicAttackPowerPct);
+            s.SkillPowerBonus += P(ItemStat.SkillAttackPowerPct);
+            s.BasicPenetration += this[ItemStat.BasicPenetration];
+            s.SkillPenetration += this[ItemStat.SkillPenetration];
             s.BasicAttackPower += this[ItemStat.BasicAttackPower];
             s.SkillAttackPower += this[ItemStat.SkillAttackPower];
             s.DamageBonus += P(ItemStat.DamagePct);
@@ -49,7 +53,11 @@ namespace ProjectJ.Core.Items
             s.StatusHit += P(ItemStat.StatusHitPct);
 
             // 방어
-            s.Defense += this[ItemStat.Defense];
+            s.Defense = (s.Defense + this[ItemStat.Defense]) * (1f + P(ItemStat.DefensePct));
+            s.BasicDefenseBonus += P(ItemStat.BasicDefensePct);
+            s.SkillDefenseBonus += P(ItemStat.SkillDefensePct);
+            s.BasicAttackIgnore += this[ItemStat.BasicAttackIgnore];
+            s.SkillAttackIgnore += this[ItemStat.SkillAttackIgnore];
             s.BasicDefense += this[ItemStat.BasicDefense];
             s.SkillDefense += this[ItemStat.SkillDefense];
             s.DamageReduction = Math.Min(ItemStats.MaxDamageReduction, s.DamageReduction + P(ItemStat.DamageReductionPct));
@@ -71,6 +79,9 @@ namespace ProjectJ.Core.Items
             s.MpRegen += P(ItemStat.MpRegen);
             s.HealingReceived += P(ItemStat.HealingReceivedPct);
             s.PotionHeal += P(ItemStat.PotionHealPct);
+            s.PotionHealFlat += this[ItemStat.PotionHealFlat];
+            s.HpRegenFlat += this[ItemStat.HpRegenFlat];
+            s.MpRegenFlat += this[ItemStat.MpRegenFlat];
             s.ManaCostReduction = Math.Min(ItemStats.MaxManaCostReduction, s.ManaCostReduction + P(ItemStat.ManaCostReductionPct));
             s.CooldownReduction = Math.Min(ItemStats.MaxCooldownReduction, s.CooldownReduction + P(ItemStat.CooldownReductionPct));
             s.MoveSpeed = (s.MoveSpeed + Math.Max(0f, StatRatings.MoveSpeed(this[ItemStat.MoveSpeed]))) * (1f + P(ItemStat.MoveSpeedPct));

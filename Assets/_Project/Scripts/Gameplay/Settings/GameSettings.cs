@@ -156,6 +156,148 @@ namespace ProjectJ.Gameplay
         private static int Clamp(int percent) =>
             Math.Max(AutoPotionHpMin, Math.Min(AutoPotionHpMax, (int)Math.Round(percent / (double)AutoPotionHpStep) * AutoPotionHpStep));
 
+        // ---------- 자동 분해 ----------
+        private const string AutoDismantleKey = "settings.autoDismantle";
+        /// <summary>Highest grade 자동 분해 can be set to (고급 = Rare).</summary>
+        public const int AutoDismantleMaxGrade = 2;
+
+        /// <summary>
+        /// 자동 분해: picked-up equipment of this grade (as int: 0 노말, 1 매직, 2 고급) or lower is dismantled at once,
+        /// unless it would make the current class stronger. −1 = off (default).
+        /// </summary>
+        public static int AutoDismantleGrade
+        {
+            get => _autoDismantle ??= Math.Max(-1, Math.Min(AutoDismantleMaxGrade, PlayerPrefs.GetInt(AutoDismantleKey, -1)));
+            set
+            {
+                _autoDismantle = Math.Max(-1, Math.Min(AutoDismantleMaxGrade, value));
+                PlayerPrefs.SetInt(AutoDismantleKey, _autoDismantle.Value);
+                PlayerPrefs.Save();
+            }
+        }
+
+        private static int? _autoDismantle;
+
+        // ---------- 물약 소진 시 자동 귀환 ----------
+        private const string AutoRecallKey = "settings.autoRecallNoPotion";
+
+        /// <summary>When HP 물약 run out in the field, start the return to town by itself (default on).</summary>
+        public static bool AutoRecallWhenOutOfPotions
+        {
+            get => _autoRecall ??= PlayerPrefs.GetInt(AutoRecallKey, 1) != 0;
+            set
+            {
+                _autoRecall = value;
+                PlayerPrefs.SetInt(AutoRecallKey, value ? 1 : 0);
+                PlayerPrefs.Save();
+            }
+        }
+
+        private static bool? _autoRecall;
+
+        // ---------- 자동 전투 추적 범위 ----------
+        private const string ChaseRangeKey = "settings.autoChaseRange";
+        /// <summary>Selectable 추적 범위 (m).</summary>
+        public static readonly int[] AutoChaseRanges = { 5, 7, 10, 15, 20 };
+        public const int AutoChaseRangeDefault = 7;
+
+        /// <summary>자동 전투 추적 범위 in metres: how far an idle player looks for and chases enemies (5/7/10/15/20, default 7).</summary>
+        public static int AutoChaseRange
+        {
+            get => _chaseRange ??= SnapChase(PlayerPrefs.GetInt(ChaseRangeKey, AutoChaseRangeDefault));
+            set
+            {
+                _chaseRange = SnapChase(value);
+                PlayerPrefs.SetInt(ChaseRangeKey, _chaseRange.Value);
+                PlayerPrefs.Save();
+            }
+        }
+
+        private static int? _chaseRange;
+
+        /// <summary>One step up/down the <see cref="AutoChaseRanges"/> list (clamped at the ends).</summary>
+        public static int StepChaseRange(int current, int direction)
+        {
+            int i = Array.IndexOf(AutoChaseRanges, SnapChase(current));
+            return AutoChaseRanges[Math.Max(0, Math.Min(AutoChaseRanges.Length - 1, i + Math.Sign(direction)))];
+        }
+
+        private static int SnapChase(int metres)
+        {
+            int best = AutoChaseRanges[0];
+            foreach (int r in AutoChaseRanges)
+                if (Math.Abs(r - metres) < Math.Abs(best - metres)) best = r;
+            return best;
+        }
+
+        // ---------- 자동 보급 루프 · 버프 자동 유지 ----------
+        private static readonly System.Collections.Generic.Dictionary<string, int> IntCache = new System.Collections.Generic.Dictionary<string, int>();
+
+        private static int GetInt(string key, int fallback)
+        {
+            if (!IntCache.TryGetValue(key, out int v)) IntCache[key] = v = PlayerPrefs.GetInt(key, fallback);
+            return v;
+        }
+
+        private static void SetInt(string key, int value)
+        {
+            IntCache[key] = value;
+            PlayerPrefs.SetInt(key, value);
+            PlayerPrefs.Save();
+        }
+
+        /// <summary>자동 보급: after returning to town, walk to the 잡화상, sell (see <see cref="AutoSellGrade"/>) and buy HP 물약 (default on).</summary>
+        public static bool AutoSupply
+        {
+            get => GetInt("settings.autoSupply", 1) != 0;
+            set => SetInt("settings.autoSupply", value ? 1 : 0);
+        }
+
+        public const int SupplyPotionsMin = 10, SupplyPotionsMax = 200, SupplyPotionsStep = 10, SupplyPotionsDefault = 30;
+
+        /// <summary>자동 보급 buys HP 물약 up to this many (10–200, steps of 10, default 30).</summary>
+        public static int AutoSupplyPotions
+        {
+            get => SnapSupply(GetInt("settings.autoSupplyPotions", SupplyPotionsDefault));
+            set => SetInt("settings.autoSupplyPotions", SnapSupply(value));
+        }
+
+        private static int SnapSupply(int n) =>
+            Math.Max(SupplyPotionsMin, Math.Min(SupplyPotionsMax, (int)Math.Round(n / (double)SupplyPotionsStep) * SupplyPotionsStep));
+
+        /// <summary>자동 보급 sells equipment of this grade or lower (0 노말, 1 매직, 2 고급) — never locked/worn/▲ items. −1 = off (default).</summary>
+        public static int AutoSellGrade
+        {
+            get => Math.Max(-1, Math.Min(AutoDismantleMaxGrade, GetInt("settings.autoSellGrade", -1)));
+            set => SetInt("settings.autoSellGrade", Math.Max(-1, Math.Min(AutoDismantleMaxGrade, value)));
+        }
+
+        /// <summary>가방이 가득 차면 자동 귀환 (default on).</summary>
+        public static bool AutoRecallWhenBagFull
+        {
+            get => GetInt("settings.autoRecallBagFull", 1) != 0;
+            set => SetInt("settings.autoRecallBagFull", value ? 1 : 0);
+        }
+
+        /// <summary>자동 보관: when the bag is still full after 자동 판매, walk to the 창고지기 and store items (default on).</summary>
+        public static bool AutoStore
+        {
+            get => GetInt("settings.autoStore", 1) != 0;
+            set => SetInt("settings.autoStore", value ? 1 : 0);
+        }
+
+        /// <summary>After an automatic return (물약 소진 / 가방 가득) and 자동 보급, walk back to the last hunting spot (default on).</summary>
+        public static bool ReturnAfterSupply
+        {
+            get => GetInt("settings.returnAfterSupply", 1) != 0;
+            set => SetInt("settings.returnAfterSupply", value ? 1 : 0);
+        }
+
+        /// <summary>버프 자동 유지 for one family (힘·명중·회피·방어): re-drink the best owned grade when it runs out in a fight.</summary>
+        public static bool BuffAutoKeep(Core.Items.ConsumableKind kind) => GetInt($"settings.buffKeep.{kind}", 0) != 0;
+
+        public static void SetBuffAutoKeep(Core.Items.ConsumableKind kind, bool on) => SetInt($"settings.buffKeep.{kind}", on ? 1 : 0);
+
         private const string LastClassKey = "player.lastClass";
 
         public static ClassId LastClass(ClassId fallback)
@@ -187,6 +329,11 @@ namespace ProjectJ.Gameplay
             AutoCombatModeChanged = null;
             FrameRateChanged = null;
             _autoPotion = null;
+            _autoPotionHp = null;
+            _autoDismantle = null;
+            _autoRecall = null;
+            _chaseRange = null;
+            IntCache.Clear();
         }
     }
 }

@@ -31,6 +31,9 @@ namespace ProjectJ.Gameplay
     {
         private float _mpRegenTimer, _naturalRegenTimer;
 
+        /// <summary>Seconds until the next 자연 MP 재생 pulse.</summary>
+        public float NaturalRegenRemaining => Mathf.Max(0f, StatFormula.ManaRegenInterval - _naturalRegenTimer);
+
         /// <summary>WellEmpowered skills: damage ×1.3 (and ground circles radius ×1.5) when cast in/on an own well.</summary>
         public const float WellDamageBonus = 1.3f, WellRadiusBonus = 1.5f;
 
@@ -38,8 +41,8 @@ namespace ProjectJ.Gameplay
         public const int MaxTraps = 2;
 
         public event Action<int, CastResult> CastAttempted;
-        /// <summary>A finisher consumed a combo of at least 2 stages (콤보 완성). Argument: the stage.</summary>
-        public event Action<int> ComboFinished;
+        /// <summary>A skill was cast successfully (argument: skill slot). 칼날무희 세트 효과 hooks this.</summary>
+        public event Action<int> SkillCast;
 
         private readonly List<Combatant> _hits = new List<Combatant>();
         private readonly List<Vector3> _points = new List<Vector3>();
@@ -87,9 +90,8 @@ namespace ProjectJ.Gameplay
             Mana = Mathf.Clamp(value, 0f, MaxMana);
         }
 
-        public ComboTracker Combo { get; } = new ComboTracker();
         public GuardGauge Guard { get; } = new GuardGauge();
-        public ClassMechanic Mechanic { get; set; } = ClassMechanic.Combo;
+        public ClassMechanic Mechanic { get; set; } = ClassMechanic.None;
         public IReadOnlyList<SkillData> Skills => _skills;
         public StarField Stars => _stars;
         public int ActiveTraps
@@ -118,7 +120,6 @@ namespace ProjectJ.Gameplay
 
         public float CooldownFraction(int slot) => Valid(slot) ? _cooldowns[slot].RemainingFraction(Time.time) : 0f;
         public float CooldownRemaining(int slot) => Valid(slot) ? _cooldowns[slot].Remaining(Time.time) : 0f;
-        public int ComboStage => Combo.GetStage(Time.time);
         public bool IsUnlocked(int slot)
         {
             if (!Valid(slot)) return false;
@@ -195,12 +196,20 @@ namespace ProjectJ.Gameplay
             if (!ReadKeyboard) return;
             var kb = Keyboard.current;
             if (kb == null) return;
-            if (kb.digit1Key.wasPressedThisFrame || kb.jKey.wasPressedThisFrame) TryCast(0);
-            if (kb.digit2Key.wasPressedThisFrame || kb.kKey.wasPressedThisFrame) TryCast(1);
-            if (kb.digit3Key.wasPressedThisFrame || kb.lKey.wasPressedThisFrame) TryCast(2);
-            if (kb.digit4Key.wasPressedThisFrame || kb.uKey.wasPressedThisFrame) TryCast(3);
-            if (kb.digit5Key.wasPressedThisFrame || kb.iKey.wasPressedThisFrame) TryCast(4);
-            if (kb.digit6Key.wasPressedThisFrame || kb.oKey.wasPressedThisFrame) TryCast(5);
+            // Keys 1–5 (J K L U I) = the five HUD skill slots (스킬 창 layout).
+            if (kb.digit1Key.wasPressedThisFrame || kb.jKey.wasPressedThisFrame) CastHotbar(0);
+            if (kb.digit2Key.wasPressedThisFrame || kb.kKey.wasPressedThisFrame) CastHotbar(1);
+            if (kb.digit3Key.wasPressedThisFrame || kb.lKey.wasPressedThisFrame) CastHotbar(2);
+            if (kb.digit4Key.wasPressedThisFrame || kb.uKey.wasPressedThisFrame) CastHotbar(3);
+            if (kb.digit5Key.wasPressedThisFrame || kb.iKey.wasPressedThisFrame) CastHotbar(4);
+        }
+
+        /// <summary>Casts the skill on HUD slot <paramref name="hotbarSlot"/> (without a progression: skill index = slot).</summary>
+        public CastResult CastHotbar(int hotbarSlot)
+        {
+            if (_progression == null) _progression = GetComponent<PlayerProgression>();
+            int index = _progression != null ? _progression.HotbarSkill(hotbarSlot) : hotbarSlot;
+            return index >= 0 ? TryCast(index) : CastResult.Unavailable;
         }
 
         public CastResult TryCast(int slot)
@@ -236,6 +245,7 @@ namespace ProjectJ.Gameplay
                 _cooldowns[slot].Duration = skill.Cooldown * (1f - Mathf.Min(ItemStats.MaxCooldownReduction, _self.Stats.CooldownReduction));
                 _cooldowns[slot].TryTrigger(now);
                 _globalReadyAt = now + EffectiveGlobalCooldown;
+                SkillCast?.Invoke(slot);
             }
             return result;
         }
@@ -248,21 +258,19 @@ namespace ProjectJ.Gameplay
                 {
                     var target = CombatantRegistry.FindNearestEnemy(_self, skill.Range);
                     if (target == null) return CastResult.NoTarget;
-                    float mult = ComboMultiplier(skill, now);
+                    float mult = skill.DamageMultiplier;
                     _self.Facing = CombatService.FlatDirection(transform.position, target.transform.position);
                     _self.NotifyAttacked();
                     CombatService.ApplyStatus(skill, target, _self); // mark before the hit so it benefits
                     CombatService.Hit(_self, target, mult);
-                    GroundEffect.Spawn(target.transform.position, 1.6f + (mult - skill.DamageMultiplier), skill.EffectColor, 0.45f);
-                    RegisterCombo(skill, 1, now);
+                    GroundEffect.Spawn(target.transform.position, 1.6f, skill.EffectColor, 0.45f);
                     return CastResult.Success;
                 }
                 case SkillShape.Circle:
                 {
                     _self.NotifyAttacked();
-                    int hits = HitArea(transform.position, skill.Radius, ComboMultiplier(skill, now), skill);
+                    HitArea(transform.position, skill.Radius, skill.DamageMultiplier, skill);
                     GroundEffect.Spawn(transform.position, skill.Radius * 2f, skill.EffectColor);
-                    RegisterCombo(skill, hits, now);
                     return CastResult.Success;
                 }
                 case SkillShape.Dash:
@@ -407,14 +415,13 @@ namespace ProjectJ.Gameplay
 
             Vector3 end = transform.position;
             CollectAlongSegment(start, end, skill.Radius);
-            float mult = ComboMultiplier(skill, castTime);
+            float mult = skill.DamageMultiplier;
             foreach (var h in _hits)
             {
                 CombatService.Hit(_self, h, mult);
                 CombatService.ApplyStatus(skill, h, _self);
             }
             GroundEffect.SpawnLine(start, end, skill.Radius * 2f, skill.EffectColor);
-            RegisterCombo(skill, _hits.Count, castTime);
         }
 
         // ---------- helpers ----------
@@ -459,7 +466,6 @@ namespace ProjectJ.Gameplay
                 case SkillShape.Constellation:
                     return Stars.Count >= 3 || (Stars.Count >= 2 && !AnyStarSkillReady());
                 case SkillShape.SingleTarget:
-                    if (skill.Combo == ComboRole.Finisher && ComboStage < 2) return false;
                     if (skill.Status == StatusKind.Mark && target != null &&
                         ReferenceEquals(target.Status.Source(StatusKind.Mark, Time.time), _self)) return false;
                     return d <= skill.Range;
@@ -522,15 +528,6 @@ namespace ProjectJ.Gameplay
             }
         }
 
-        private float ComboMultiplier(SkillData skill, float now)
-        {
-            if (skill.Combo != ComboRole.Finisher) return skill.DamageMultiplier;
-            int stage = Combo.GetStage(now);
-            float mult = skill.DamageMultiplier * Combo.ConsumeFinisher(now);
-            if (stage >= 2) ComboFinished?.Invoke(stage);
-            return mult;
-        }
-
         /// <summary>True if <paramref name="position"/> lies inside one of this caster's active healing wells.</summary>
         public bool IsInsideOwnWell(Vector3 position)
         {
@@ -542,11 +539,6 @@ namespace ProjectJ.Gameplay
                 if (d.sqrMagnitude <= w.Radius * w.Radius) return true;
             }
             return false;
-        }
-
-        private void RegisterCombo(SkillData skill, int hitCount, float now)
-        {
-            if (skill.Combo == ComboRole.Builder && hitCount > 0) Combo.RegisterBuilder(skill.Id, now);
         }
     }
 }

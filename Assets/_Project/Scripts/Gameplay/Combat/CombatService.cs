@@ -45,13 +45,15 @@ namespace ProjectJ.Gameplay
             }
 
             var atk = attacker != null ? EffectiveAttack(attacker, defender) : CombatStats.Default;
-            atk.Attack += basic ? atk.BasicAttackPower : atk.SkillAttackPower;
+            atk.Attack = Mathf.Max(0f, (atk.Attack + (basic ? atk.BasicAttackPower : atk.SkillAttackPower)) * (1f + (basic ? atk.BasicPowerBonus : atk.SkillPowerBonus))
+                                       - (basic ? def.BasicAttackIgnore : def.SkillAttackIgnore));
             float resist = def.CritResist + (basic ? def.BasicCritResist : def.SkillCritResist);
             atk.CritChance = Mathf.Clamp(atk.CritChance + (basic ? atk.BasicCritChance : atk.SkillCritChance) - resist, 0f, Core.Growth.StatFormula.MaxCritChance);
             atk.CritMultiplier = Mathf.Max(1f, atk.CritMultiplier - def.CritDamageReduction);
 
             float ignore = Mathf.Min(ItemStats.MaxArmorIgnore, basic ? atk.BasicArmorIgnore : atk.SkillArmorIgnore);
-            def.Defense = Mathf.Max(0f, (def.Defense + (basic ? def.BasicDefense : def.SkillDefense)) * (1f - ignore) - atk.Penetration);
+            def.Defense = Mathf.Max(0f, (def.Defense + (basic ? def.BasicDefense : def.SkillDefense)) * (1f + (basic ? def.BasicDefenseBonus : def.SkillDefenseBonus)) * (1f - ignore)
+                                        - atk.Penetration - (basic ? atk.BasicPenetration : atk.SkillPenetration));
 
             if (attacker != null)
             {

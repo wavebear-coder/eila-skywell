@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0f7238e7913344c6db1f44cffdfcf0d5, type: 3}
+  m_Name: off_t8_star_chart
+  m_EditorClassIdentifier: ProjectJ.Gameplay::ProjectJ.Gameplay.ItemData
+  Id: off_t8_star_chart
+  DisplayName: "\uACE0\uB300 \uC131\uB3C4"
+  ShortName: "\uC131\uB3C4"
+  SlotType: 1
+  MainStat: 3
+  MainBase: 20
+  MainPerLevel: 0.6
+  SubStat: 1
+  SubBase: 0
+  SubPerLevel: 0
+  Tier: 8
+  TierMultiplier: 2.05
+  ClassExclusive: 1
+  RequiredClass: 2
+  IconKey: star_chart
+  OptionPool: 17000000240000003d0000002900000003000000i
+  SetId: 

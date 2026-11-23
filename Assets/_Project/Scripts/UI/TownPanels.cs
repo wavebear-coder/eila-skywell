@@ -174,22 +174,56 @@ namespace ProjectJ.UI
         protected static string Hex(Color c) => ColorUtility.ToHtmlStringRGB(c);
     }
 
-    /// <summary>잡화상: HP potions and the four buff families in grades 5 … 3 (icons; hold for details).</summary>
+    /// <summary>
+    /// 잡화상 모라 — the only place to sell equipment. 구매 tab: HP potions and the four buff families in grades 5 … 3.
+    /// 판매 tab: every bag item with its price (locked ones can't be sold) plus 일괄 판매 by grade.
+    /// </summary>
     internal sealed class ShopPanel : TownWindow
     {
         private readonly ScrollList _list;
+        private readonly Image _buyTab, _sellTab;
+        private readonly GameObject _bulkButton;
+        private readonly BulkActionPopup _bulk;
+        private bool _selling;
 
-        public ShopPanel(RectTransform canvas) : base(canvas, "ShopPanel", "잡화상 모라 <size=26><color=#AAAAAA>소모품</color></size>",
-            new Vector2(1200f, 820f))
+        public bool IsSelling => IsOpen && _selling;
+
+        public ShopPanel(RectTransform canvas) : base(canvas, "ShopPanel", "잡화상 모라", new Vector2(1200f, 820f))
         {
-            _list = new ScrollList(Frame, new Vector2(0f, -40f), new Vector2(1140f, 680f));
+            _list = new ScrollList(Frame, new Vector2(0f, -90f), new Vector2(1140f, 580f));
+            var buy = NewButton(Frame, "BuyTab", "구매", 28, Color.white, () => SetSelling(false));
+            Anchor(buy.background.rectTransform, new Vector2(0f, 1f), new Vector2(130f, -130f), new Vector2(200f, 60f));
+            _buyTab = buy.background;
+            var sell = NewButton(Frame, "SellTab", "판매", 28, Color.white, () => SetSelling(true));
+            Anchor(sell.background.rectTransform, new Vector2(0f, 1f), new Vector2(345f, -130f), new Vector2(200f, 60f));
+            _sellTab = sell.background;
+            var bulk = NewButton(Frame, "BulkSell", "일괄 판매", 28, new Color(0.85f, 0.55f, 0.2f), OpenBulkSell);
+            Anchor(bulk.background.rectTransform, new Vector2(1f, 1f), new Vector2(-150f, -130f), new Vector2(220f, 60f));
+            _bulkButton = bulk.background.gameObject;
+            _bulk = new BulkActionPopup(Frame);
+            _bulk.Message += (m, c) => Say(true, m);
+        }
+
+        public void SetSelling(bool selling)
+        {
+            _selling = selling;
+            _bulk.Close();
+            Refresh();
         }
 
         protected override void Rebuild()
         {
             _list.Clear();
             var bag = Boot.Bag;
+            _buyTab.color = !_selling ? new Color(0.25f, 0.55f, 0.95f) : new Color(0.22f, 0.24f, 0.3f);
+            _sellTab.color = _selling ? new Color(0.85f, 0.55f, 0.2f) : new Color(0.22f, 0.24f, 0.3f);
+            _bulkButton.SetActive(_selling);
             _list.HoldHint();
+            if (_selling)
+            {
+                RebuildSell(bag);
+                return;
+            }
             foreach (var def in ConsumableCatalog.ShopStock)
             {
                 var row = _list.AddRow(100f);
@@ -208,6 +242,59 @@ namespace ProjectJ.UI
         {
             bool ok = TownServices.BuyConsumable(Boot, id, count, out var msg);
             Say(ok, msg);
+        }
+
+        private void RebuildSell(Inventory bag)
+        {
+            if (bag.Items.Count == 0)
+            {
+                var empty = _list.AddRow(80f);
+                ScrollList.Label(empty, "<color=#AAAAAA>가방에 팔 장비가 없습니다.</color>", 20f, 800f, 26);
+                return;
+            }
+            var progression = PrototypeBootstrap.Player != null ? PrototypeBootstrap.Player.GetComponent<PlayerProgression>() : null;
+            foreach (var item in bag.Items)
+            {
+                var row = _list.AddRow(100f);
+                var it = item;
+                ScrollList.Icon(row, 14f, 88f, ItemIcons.For(item), ItemSlot.EquipmentFrame(item),
+                    () => ItemTooltips.EquipmentWithComparison(it, progression),
+                    item.Enhance > 0 ? $"<color=#FFD25A>+{item.Enhance}</color>" : null, $"<size=17>Lv.{item.ItemLevel}</size>");
+                string grade = $"<color=#{Hex(ItemCatalog.GradeColor(item.Grade))}>{item.DisplayName}</color>";
+                ScrollList.Label(row, item.Locked ? $"{grade}  <color=#FFD25A><size=22>잠금</size></color>" : grade, 120f, 520f, 26);
+                ScrollList.Label(row, $"<color=#FFD25A>{item.SellPrice:N0}</color> 골드", 660f, 200f, 26);
+                long uid = item.Uid;
+                ScrollList.Button(row, item.Locked ? "잠김" : "판매", 14f, 140f, new Color(0.85f, 0.55f, 0.2f), () => Sell(uid), !item.Locked);
+            }
+        }
+
+        private void Sell(long uid)
+        {
+            var bag = Boot.Bag;
+            var item = bag.Find(uid);
+            if (item == null) return;
+            int price = item.SellPrice;
+            bool ok = bag.Sell(uid);
+            Say(ok, ok ? $"판매: {item.DisplayName} · 골드 +{price:N0}" : "잠긴 아이템은 팔 수 없습니다");
+        }
+
+        private void OpenBulkSell()
+        {
+            var bag = Boot.Bag;
+            var progression = PrototypeBootstrap.Player != null ? PrototypeBootstrap.Player.GetComponent<PlayerProgression>() : null;
+            var keep = InventoryPanel.KeepUpgradesFor(progression);
+            _bulk.Open("일괄 판매", "판매", grades =>
+            {
+                var list = bag.BulkCandidates(grades, keep);
+                int gold = 0;
+                foreach (var i in list) gold += i.SellPrice;
+                return (list.Count, $"<color=#FFD25A>골드 +{gold:N0}</color>");
+            }, grades =>
+            {
+                var (count, gold) = bag.SellAll(grades, keep);
+                Refresh();
+                return count > 0 ? $"{count}개 판매: 골드 +{gold:N0}" : null;
+            });
         }
 
     }
@@ -401,13 +488,43 @@ namespace ProjectJ.UI
     {
         private readonly ScrollList _list;
 
-        public PotionPanel(RectTransform canvas) : base(canvas, "PotionPanel", "물약", new Vector2(1000f, 700f))
+        private static readonly (ConsumableKind kind, string name)[] Families =
         {
-            _list = new ScrollList(Frame, new Vector2(0f, -40f), new Vector2(940f, 560f));
+            (ConsumableKind.Strength, "힘"), (ConsumableKind.Accuracy, "명중"), (ConsumableKind.Evasion, "회피"), (ConsumableKind.Defense, "방어"),
+        };
+        private readonly Image[] _keepBg = new Image[4];
+        private readonly Text[] _keepText = new Text[4];
+
+        public PotionPanel(RectTransform canvas) : base(canvas, "PotionPanel", "물약", new Vector2(1000f, 760f))
+        {
+            var caption = NewText("KeepCaption", Frame, 22, TextAnchor.MiddleLeft);
+            Anchor(caption.rectTransform, new Vector2(0f, 1f), new Vector2(150f, -125f), new Vector2(240f, 50f));
+            caption.text = "버프 자동 유지\n<size=18>전투 중 끝나면 다시 마심</size>";
+            caption.supportRichText = true;
+            caption.color = new Color(1f, 1f, 1f, 0.7f);
+            for (int i = 0; i < Families.Length; i++)
+            {
+                var kind = Families[i].kind;
+                var b = NewButton(Frame, $"Keep{kind}", "", 24, Color.white, () =>
+                {
+                    GameSettings.SetBuffAutoKeep(kind, !GameSettings.BuffAutoKeep(kind));
+                    Refresh();
+                });
+                Anchor(b.background.rectTransform, new Vector2(0f, 1f), new Vector2(380f + i * 150f, -125f), new Vector2(140f, 54f));
+                _keepBg[i] = b.background;
+                _keepText[i] = b.label;
+            }
+            _list = new ScrollList(Frame, new Vector2(0f, -75f), new Vector2(940f, 540f));
         }
 
         protected override void Rebuild()
         {
+            for (int i = 0; i < Families.Length; i++)
+            {
+                bool on = GameSettings.BuffAutoKeep(Families[i].kind);
+                _keepBg[i].color = on ? new Color(1f, 0.7f, 0.3f, 0.95f) : new Color(0.25f, 0.26f, 0.3f, 0.95f);
+                _keepText[i].text = $"{Families[i].name} {(on ? "ON" : "OFF")}";
+            }
             _list.Clear();
             var bag = Boot.Bag;
             int shown = 0;

@@ -15,7 +15,6 @@ MonoBehaviour:
   Id: bd_gale_slash
   DisplayName: "\uC9C8\uD48D\uBCA0\uAE30"
   Shape: 0
-  Combo: 1
   UnlockLevel: 1
   Cooldown: 4
   ManaCost: -1

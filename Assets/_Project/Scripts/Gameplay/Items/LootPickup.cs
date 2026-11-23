@@ -93,7 +93,7 @@ namespace ProjectJ.Gameplay
 
             Vector3 target = player.transform.position + Vector3.up * 0.5f;
             if (CombatantRegistry.FlatDistance(transform.position, target) > MagnetRadius) return;
-            if (Item != null && _bag.IsFull)
+            if (Item != null && _bag.IsFull && !ShouldAutoDismantle(Item, player.GetComponent<PlayerProgression>()))
             {
                 if (Time.time - _fullWarnedAt > 3f)
                 {
@@ -108,10 +108,27 @@ namespace ProjectJ.Gameplay
             if (CombatantRegistry.FlatDistance(transform.position, target) <= CollectRadius) Collect();
         }
 
-        /// <summary>Moves the loot into the bag (no-op for an item while the bag is full).</summary>
+        /// <summary>
+        /// 자동 분해 (설정): equipment at or below <see cref="GameSettings.AutoDismantleGrade"/> turns into shards on pickup —
+        /// except an item that would make the current class stronger.
+        /// </summary>
+        public static bool ShouldAutoDismantle(ItemInstance item, PlayerProgression progression)
+        {
+            int max = GameSettings.AutoDismantleGrade;
+            if (item == null || max < 0 || (int)item.Grade > max) return false;
+            return GearBalance.UpgradeGain(progression, item, out _) <= 0f;
+        }
+
+        /// <summary>Moves the loot into the bag (no-op for an item while the bag is full); 자동 분해 items become shards.</summary>
         public void Collect()
         {
-            if (Item != null)
+            if (Item != null && ShouldAutoDismantle(Item, PrototypeBootstrap.Player != null ? PrototypeBootstrap.Player.GetComponent<PlayerProgression>() : null))
+            {
+                int shards = Item.DismantleShards;
+                _bag.AddCurrency(0, shards);
+                Collected?.Invoke($"자동 분해: {Item.DisplayName} · 파편 조각 +{shards}", new Color(0.6f, 0.75f, 0.85f));
+            }
+            else if (Item != null)
             {
                 if (!_bag.TryAdd(Item)) return;
                 Collected?.Invoke($"획득: {Item.DisplayName}", ItemCatalog.GradeColor(Item.Grade));

@@ -15,7 +15,6 @@ MonoBehaviour:
   Id: bd_whirl_dance
   DisplayName: "\uD68C\uC624\uB9AC\uCDA4"
   Shape: 1
-  Combo: 1
   UnlockLevel: 3
   Cooldown: 6
   ManaCost: -1

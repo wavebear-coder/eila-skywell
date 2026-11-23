@@ -68,6 +68,8 @@ namespace ProjectJ.Core.Items
         public int RequiredClass = -1;
         public string SetId;
         public List<ItemOption> Options = new List<ItemOption>();
+        /// <summary>잠금: locked items can't be sold or dismantled (single, bulk or auto).</summary>
+        public bool Locked;
 
         public bool HasSub => SubValue > 0f;
 

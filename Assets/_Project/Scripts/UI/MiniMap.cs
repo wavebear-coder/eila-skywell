@@ -27,6 +27,8 @@ namespace ProjectJ.UI
         private bool _built;
 
         public RectTransform Root { get; }
+        /// <summary>North stays up instead of turning with the camera (the world map: the whole continent fits better).</summary>
+        public bool NorthUp;
         /// <summary>UI units per metre.</summary>
         public float Scale => _scale;
 
@@ -64,15 +66,18 @@ namespace ProjectJ.UI
 
         private Image _highlight;
         private RectTransform _popup;
-        private Text _popupText;
-        private System.Action _popupAction;
-        private const float PopupWidth = 420f, PopupHeight = 150f;
+        private Text _popupText, _instantLabel;
+        private System.Action _popupAction, _instantAction;
+        private GameObject _instantButton;
+        private RectTransform _moveRect;
+        private const float PopupWidth = 520f, PopupHeight = 160f;
 
         /// <summary>
         /// Small panel standing just above <paramref name="area"/> on screen (kept upright like the labels) with
-        /// <paramref name="text"/> and an "이동" button that runs <paramref name="onMove"/>.
+        /// <paramref name="text"/>, a "걸어서 이동" button (<paramref name="onMove"/>) and — when <paramref name="onInstant"/>
+        /// is given — a "즉시 이동" button labelled <paramref name="instantLabel"/>.
         /// </summary>
-        public void ShowPopup(MapArea area, string text, System.Action onMove)
+        public void ShowPopup(MapArea area, string text, System.Action onMove, System.Action onInstant = null, string instantLabel = null)
         {
             if (_popup == null)
             {
@@ -86,16 +91,29 @@ namespace ProjectJ.UI
                 _popupText.rectTransform.offsetMin = new Vector2(12f, 0f);
                 _popupText.rectTransform.offsetMax = new Vector2(-12f, -6f);
                 AddOutline(_popupText);
-                var move = NewButton(_popup, "Move", "이동", 30, new Color(0.25f, 0.55f, 0.95f, 0.95f), () => _popupAction?.Invoke());
-                var rt = move.background.rectTransform;
-                rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0f);
-                rt.pivot = new Vector2(0.5f, 0f);
-                rt.anchoredPosition = new Vector2(0f, 12f);
-                rt.sizeDelta = new Vector2(180f, 56f);
+                var move = NewButton(_popup, "Move", "걸어서 이동", 26, new Color(0.25f, 0.55f, 0.95f, 0.95f), () => _popupAction?.Invoke());
+                _moveRect = move.background.rectTransform;
+                _moveRect.anchorMin = _moveRect.anchorMax = new Vector2(0.5f, 0f);
+                _moveRect.pivot = new Vector2(0.5f, 0f);
+                _moveRect.sizeDelta = new Vector2(210f, 60f);
+                var instant = NewButton(_popup, "Instant", "", 24, new Color(0.85f, 0.6f, 0.2f, 0.95f), () => _instantAction?.Invoke());
+                var irt = instant.background.rectTransform;
+                irt.anchorMin = irt.anchorMax = new Vector2(0.5f, 0f);
+                irt.pivot = new Vector2(0.5f, 0f);
+                irt.anchoredPosition = new Vector2(115f, 12f);
+                irt.sizeDelta = new Vector2(230f, 60f);
+                instant.label.supportRichText = true;
+                _instantLabel = instant.label;
+                _instantButton = instant.background.gameObject;
                 _labels.Add(_popup);
             }
             _popupAction = onMove;
+            _instantAction = onInstant;
             _popupText.text = text;
+            bool instantOn = onInstant != null;
+            _instantButton.SetActive(instantOn);
+            if (instantOn) _instantLabel.text = instantLabel ?? "즉시 이동";
+            _moveRect.anchoredPosition = new Vector2(instantOn ? -115f : 0f, 12f);
             // Pivot below the panel so it floats over the area's top edge whatever the map rotation.
             _popup.pivot = new Vector2(0.5f, -(area.Radius * _scale * 0.6f + 6f) / PopupHeight);
             _popup.anchoredPosition = new Vector2(area.Center.x, area.Center.z) * _scale;
@@ -108,6 +126,7 @@ namespace ProjectJ.UI
         {
             if (_popup != null) _popup.gameObject.SetActive(false);
             _popupAction = null;
+            _instantAction = null;
         }
 
         /// <summary>Draws the static layer once the bootstrap (and its areas) exist. With <paramref name="onAreaTap"/>, areas
@@ -148,7 +167,11 @@ namespace ProjectJ.UI
             {
                 // Ring labels sit on the band (east side); disc labels in the middle.
                 Vector3 at = a.InnerRadius > 0f ? a.Center + new Vector3((a.Radius + a.InnerRadius) * 0.5f, 0f, 0f) : a.Center;
-                var label = NewText("Label", _static, Mathf.RoundToInt(_dotSize * (a.Safe ? 2.1f : 1.7f)), TextAnchor.MiddleCenter);
+                // Spot labels shrink with the map so 90 of them stay readable; towns and region names stay larger.
+                int size = a.Safe ? Mathf.RoundToInt(_dotSize * 1.6f)
+                    : a.Radius > 0f ? Mathf.Clamp(Mathf.RoundToInt(a.Radius * _scale * 0.95f), 12, Mathf.RoundToInt(_dotSize * 1.7f))
+                    : Mathf.RoundToInt(_dotSize * 1.5f);
+                var label = NewText("Label", _static, size, TextAnchor.MiddleCenter);
                 label.text = a.Name;
                 label.color = a.Safe ? new Color(1f, 0.92f, 0.65f) : Color.Lerp(a.Color, Color.white, 0.45f);
                 AddOutline(label);
@@ -194,7 +217,7 @@ namespace ProjectJ.UI
         public void Tick(Vector3 focus, PlayerController player, Combatant boss)
         {
             var cam = CameraFacing.Main;
-            float yaw = cam != null ? cam.transform.eulerAngles.y : 0f;
+            float yaw = cam != null && !NorthUp ? cam.transform.eulerAngles.y : 0f;
             _rotor.localRotation = Quaternion.Euler(0f, 0f, yaw);
             _content.anchoredPosition = -new Vector2(focus.x, focus.z) * _scale;
             var upright = Quaternion.Euler(0f, 0f, -yaw);
@@ -288,7 +311,7 @@ namespace ProjectJ.UI
             closeAll.targetGraphic = dim;
             closeAll.onClick.AddListener(() => SetWorldMapOpen(false));
 
-            _world = new MapView(dim.transform, "Map", WorldMapSize, 4f, 14f);
+            _world = new MapView(dim.transform, "Map", WorldMapSize, 4f, 14f) { NorthUp = true };
             _world.Root.anchorMin = _world.Root.anchorMax = new Vector2(0.5f, 0.5f);
             _world.Root.anchoredPosition = new Vector2(0f, -10f);
 
@@ -327,7 +350,26 @@ namespace ProjectJ.UI
         {
             _spotInfo.text = area.Detail;
             _world.Highlight(area);
-            _world.ShowPopup(area, area.Detail.Replace(" — ", "\n"), () => TravelTo(area));
+            var boot = PrototypeBootstrap.Instance;
+            Vector3 destination = boot != null ? Destination(boot, area) : area.Center;
+            int cost = boot != null ? boot.InstantTravelCost(destination) : 0;
+            _world.ShowPopup(area, area.Detail.Replace(" — ", "\n"), () => TravelTo(area), () => InstantTo(area),
+                $"즉시 이동\n<size=20><color=#FFE9A8>{cost:N0} 골드</color></size>");
+        }
+
+        /// <summary>Town → its arrival point (not the well); a hunting spot → half-way between its centre and north edge.</summary>
+        private static Vector3 Destination(PrototypeBootstrap boot, MapArea area) =>
+            area.Safe ? boot.TownArrivalPoint(boot.TownAt(area.Center) ?? boot.Town) : area.Center + new Vector3(0f, 0f, area.Radius * 0.5f);
+
+        /// <summary>The popup's "즉시 이동": pay distance × gold and appear there now.</summary>
+        private void InstantTo(MapArea area)
+        {
+            var boot = PrototypeBootstrap.Instance;
+            if (boot == null) return;
+            string label = area.Detail.Split('—')[0].Trim();
+            bool ok = boot.InstantTravel(Destination(boot, area), label, out var message);
+            if (ok) SetWorldMapOpen(false);
+            _toast?.Invoke(message, ok ? new Color(0.6f, 0.9f, 1f) : new Color(1f, 0.5f, 0.4f));
         }
 
         /// <summary>
@@ -338,7 +380,7 @@ namespace ProjectJ.UI
         {
             var boot = PrototypeBootstrap.Instance;
             if (boot == null) return;
-            Vector3 destination = area.Safe ? boot.PlayerSpawn : area.Center + new Vector3(0f, 0f, area.Radius * 0.5f);
+            Vector3 destination = Destination(boot, area);
             string label = area.Detail.Split('—')[0].Trim();
             bool ok = boot.BeginTravel(destination, label, out var message);
             if (ok) SetWorldMapOpen(false);
@@ -350,7 +392,7 @@ namespace ProjectJ.UI
         {
             _nextTick = 0f; // draw immediately
             _worldRoot.SetActive(open);
-            _spotInfo.text = "구역을 누르면 몬스터 정보와 이동 버튼이 나옵니다";
+            _spotInfo.text = "사냥터나 마을을 누르면 정보와 이동 · 즉시 이동 버튼이 나옵니다";
             _world.Highlight(null);
             _world.HidePopup();
             if (open) _worldRoot.transform.SetAsLastSibling();
@@ -384,14 +426,7 @@ namespace ProjectJ.UI
             _coords.text = $"현재 위치  {boot.DescribeLocation(p, out _)}";
         }
 
-        /// <summary>Scale at which the whole (camera-rotated) world rectangle fits the map panel.</summary>
-        private static float FitScale(Rect world)
-        {
-            var cam = CameraFacing.Main;
-            float yaw = (cam != null ? cam.transform.eulerAngles.y : 0f) * Mathf.Deg2Rad;
-            float c = Mathf.Abs(Mathf.Cos(yaw)), s = Mathf.Abs(Mathf.Sin(yaw));
-            float bw = world.width * c + world.height * s, bh = world.width * s + world.height * c;
-            return Mathf.Min(WorldMapSize.x / bw, WorldMapSize.y / bh) * 0.95f;
-        }
+        /// <summary>Scale at which the whole (north-up) world rectangle fits the map panel.</summary>
+        private static float FitScale(Rect world) => Mathf.Min(WorldMapSize.x / world.width, (WorldMapSize.y - 90f) / world.height) * 0.97f;
     }
 }

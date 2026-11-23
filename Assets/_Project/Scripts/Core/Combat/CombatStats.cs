@@ -77,6 +77,25 @@ namespace ProjectJ.Core.Combat
         public float StatusResist;
         public float StatusDurationReduction;
 
+        // ---- 코스튬 옵션 ----
+        /// <summary>Flat defense ignored by basic attacks / skills (on top of 관통).</summary>
+        public float BasicPenetration;
+        public float SkillPenetration;
+        /// <summary>일반 / 스킬 공격력 증가율: multiplies (공격력 + kind power) on that kind of hit.</summary>
+        public float BasicPowerBonus;
+        public float SkillPowerBonus;
+        /// <summary>일반 / 스킬 방어력 증가율: multiplies (방어력 + kind defense) against that kind of hit.</summary>
+        public float BasicDefenseBonus;
+        public float SkillDefenseBonus;
+        /// <summary>일반 / 스킬 공격력 무시: lowers the attacker's attack power against you (before defense).</summary>
+        public float BasicAttackIgnore;
+        public float SkillAttackIgnore;
+        /// <summary>Flat HP added to every HP potion.</summary>
+        public float PotionHealFlat;
+        /// <summary>Flat HP / MP restored every natural-regen pulse (15 s).</summary>
+        public float HpRegenFlat;
+        public float MpRegenFlat;
+
         public float HealingReceived;
         public float PotionHeal;
         public float ManaCostReduction;

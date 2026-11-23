@@ -13,7 +13,9 @@ namespace ProjectJ.UI
         private readonly GameObject _root;
         private readonly Text _body;
         private readonly Button _enter;
-        private readonly Text _enterLabel;
+        private readonly Text _enterLabel, _title;
+        private readonly Image[] _tabBg = new Image[RaidCatalog.Count];
+        private readonly Text[] _tabText = new Text[RaidCatalog.Count];
 
         public bool IsOpen => _root.activeSelf;
 
@@ -24,21 +26,32 @@ namespace ProjectJ.UI
             _root = dim.gameObject;
 
             var frame = NewImage("Frame", dim.transform, new Color(0.08f, 0.06f, 0.11f, 0.97f)).rectTransform;
-            Anchor(frame, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1100f, 700f));
+            Anchor(frame, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1200f, 800f));
 
-            var title = NewText("Title", frame, 44, TextAnchor.MiddleLeft);
-            Anchor(title.rectTransform, new Vector2(0f, 1f), new Vector2(330f, -55f), new Vector2(600f, 70f));
-            title.text = "레이드 · 균열군주 모르겐";
+            _title = NewText("Title", frame, 40, TextAnchor.MiddleLeft);
+            Anchor(_title.rectTransform, new Vector2(0f, 1f), new Vector2(400f, -55f), new Vector2(740f, 70f));
+            _title.supportRichText = true;
+
+            // One tab per raid (Lv.30 · 45 · 60 · 75 · 90).
+            for (int i = 0; i < RaidCatalog.Count; i++)
+            {
+                int index = i;
+                var tab = NewButton(frame, $"RaidTab{i}", "", 22, Color.white, () => Select(index));
+                Anchor(tab.background.rectTransform, new Vector2(0f, 1f), new Vector2(130f + i * 235f, -130f), new Vector2(220f, 64f));
+                tab.label.supportRichText = true;
+                _tabBg[i] = tab.background;
+                _tabText[i] = tab.label;
+            }
 
             var close = NewButton(frame, "RaidEntryClose", "닫기", 30, new Color(0.5f, 0.3f, 0.3f), () => SetOpen(false));
             Anchor(close.background.rectTransform, new Vector2(1f, 1f), new Vector2(-100f, -55f), new Vector2(140f, 60f));
 
-            _body = NewText("Body", frame, 28, TextAnchor.UpperLeft);
+            _body = NewText("Body", frame, 24, TextAnchor.UpperLeft);
             var rt = _body.rectTransform;
             rt.anchorMin = rt.anchorMax = new Vector2(0f, 1f);
             rt.pivot = new Vector2(0f, 1f);
-            rt.anchoredPosition = new Vector2(60f, -120f);
-            rt.sizeDelta = new Vector2(980f, 440f);
+            rt.anchoredPosition = new Vector2(60f, -180f);
+            rt.sizeDelta = new Vector2(1080f, 460f);
             _body.horizontalOverflow = HorizontalWrapMode.Wrap;
             _body.supportRichText = true;
 
@@ -52,7 +65,21 @@ namespace ProjectJ.UI
         public void SetOpen(bool open)
         {
             _root.SetActive(open);
-            if (open) Refresh();
+            if (!open) return;
+            // Open on the highest raid the character can enter.
+            var boot = PrototypeBootstrap.Instance;
+            var progression = PrototypeBootstrap.Player != null ? PrototypeBootstrap.Player.GetComponent<PlayerProgression>() : null;
+            if (boot != null && boot.Raid != null && progression != null)
+                boot.Raid.Select(Mathf.Max(0, RaidCatalog.HighestFor(progression.Level)));
+            Refresh();
+        }
+
+        private void Select(int index)
+        {
+            var boot = PrototypeBootstrap.Instance;
+            if (boot == null || boot.Raid == null) return;
+            boot.Raid.Select(index);
+            Refresh();
         }
 
         private void Refresh()
@@ -61,20 +88,38 @@ namespace ProjectJ.UI
             var raid = boot != null ? boot.Raid : null;
             if (raid == null) return;
 
+            var def = raid.Current;
+            var boss = raid.BossOf(raid.Selected);
+            var add = raid.AddOf(raid.Selected);
+            string bossName = boss != null ? boss.DisplayName : "?";
+            _title.text = $"레이드 · {bossName} <size=24><color=#AAAAAA>{def.Place}</color></size>";
+            for (int i = 0; i < _tabBg.Length; i++)
+            {
+                var b = raid.BossOf(i);
+                _tabBg[i].color = i == raid.Selected ? new Color(0.55f, 0.3f, 0.8f) : new Color(0.2f, 0.18f, 0.26f);
+                _tabText[i].text = $"Lv.{RaidCatalog.All[i].Level}\n<size=18>{(b != null ? b.DisplayName.Split(' ')[b.DisplayName.Split(' ').Length - 1] : "?")}</size>";
+            }
+
             var sb = new StringBuilder();
             sb.Append($"입장 레벨 Lv.{raid.RequiredLevel}+  ·  파티: 나 + AI 동료 4명 (나머지 직업, 같은 레벨)\n");
             sb.Append($"<color=#AAAAAA>쓰러지면 레이드가 끝날 때까지 부활하지 않습니다 · 제한 시간 {Mathf.RoundToInt(raid.TimeLimit / 60f)}분</color>\n\n");
             sb.Append("<b>패턴</b>\n");
-            sb.Append("1페이즈 — 위협 수치가 가장 높은 대상을 공격 (방벽수 위협 ×4) · <color=#FF7766>붉은 원</color> 균열 강타\n");
-            sb.Append("2페이즈 (HP 70%) — <color=#C78CFF>보라 장판</color>이 파티원 발밑에 · 분열체 소환\n");
+            sb.Append("1페이즈 — 위협 수치가 가장 높은 대상을 공격 (방벽수 위협 ×6 · 30% 넘게 앞서야 대상 교체 · 방벽수 도발) · <color=#FF7766>붉은 원</color> 균열 강타\n");
+            sb.Append($"2페이즈 (HP 70%) — <color=#C78CFF>보라 장판</color>이 파티원 발밑에 · {def.AddText}\n");
             sb.Append("3페이즈 (HP 35%) — 피할 수 없는 파멸 파동 · 60초 후 광폭화 (피해 ×1.5)\n\n");
 
             int remaining = raid.Lockout.Remaining;
-            sb.Append($"<b>이번 주 보상</b>  <color=#FFD25A>{remaining}/{raid.Lockout.ClearsPerWeek}회 남음</color>");
+            if (def.Special != RaidSpecial.None)
+                sb.Append($"<color=#FFD25A>특수 패턴 · {def.SpecialName}</color> — {def.SpecialText}\n");
+            sb.Append("\n");
+            var sets = Core.Items.ItemSets.SetNamesOf(raid.Selected);
+            sb.Append($"<b>이번 주 보상</b> <size=22><color=#AAAAAA>(모든 레이드 합산)</color></size>  <color=#FFD25A>{remaining}/{raid.Lockout.ClearsPerWeek}회 남음</color>");
             sb.Append($"  <color=#AAAAAA>(초기화 {raid.Lockout.NextReset:M월 d일} 월요일 00:00)</color>\n");
             sb.Append($"골드 {raid.RewardGold} · 파편 조각 {raid.RewardShards} · <color=#E39CFF>균열 핵 {raid.RewardCores}</color> · ");
-            sb.Append($"EXP {raid.RewardExp} · 세트 장비 1개 — 직업 세트 70% · 균열의 눈 30% ({GradeOdds(raid.SetGradeWeights)})\n");
+            sb.Append($"EXP {raid.RewardExp:N0} · 세트 장비 1개 — 직업 세트 70% · {sets[sets.Length - 1]} 30% ({GradeOdds(raid.SetGradeWeights)})\n");
+            sb.Append($"<color=#AAAAAA>직업 세트: {string.Join(" · ", sets, 0, sets.Length - 1)}</color>\n");
             sb.Append($"<color=#AAAAAA>버프 물약 2등급 ×{raid.RewardGrade2Potions} · 1등급 {raid.RewardGrade1Chance * 100f:0}% 확률</color>");
+            sb.Append($"\n<color=#8FD3FF>코스튬 · 탈것 · 펫 뽑기권 각 {Core.Cosmetics.CosmeticRules.RaidTicketReward}장</color>");
             _body.text = sb.ToString();
 
             bool can = raid.CanStart(out var why);
@@ -261,6 +306,7 @@ namespace ProjectJ.UI
                 if (def != null) potions.Add($"<color=#{ColorUtility.ToHtmlStringRGB(ItemTooltips.GradeTint(def.Grade))}>{def.Name}</color> ×{p.Count}");
             }
             string potionLine = potions.Count > 0 ? $"\n획득 물약: {string.Join(", ", potions)}" : "";
+            if (r.Tickets > 0) potionLine += $"\n<color=#8FD3FF>코스튬 · 탈것 · 펫 뽑기권 각 +{r.Tickets}</color>";
             _resultBody.text = $"골드 +{r.Gold}   파편 조각 +{r.Shards}   <color=#E39CFF>균열 핵 +{r.Cores}</color>   EXP +{r.Exp}\n\n" +
                                $"획득 장비: {item}{potionLine}\n<color=#AAAAAA>남은 주간 보상 {raid.Lockout.Remaining}/{raid.Lockout.ClearsPerWeek}회</color>";
         }

@@ -49,12 +49,12 @@ namespace ProjectJ.Gameplay
         private void Start()
         {
             if (_caster == null) _caster = GetComponent<SkillCaster>();
-            if (_caster != null) _caster.ComboFinished += OnComboFinished;
+            if (_caster != null) _caster.SkillCast += OnSkillCast;
         }
 
         private void OnDestroy()
         {
-            if (_caster != null) _caster.ComboFinished -= OnComboFinished;
+            if (_caster != null) _caster.SkillCast -= OnSkillCast;
         }
 
         public void Apply(List<(SetEffect effect, float scale)> effects)
@@ -89,7 +89,8 @@ namespace ProjectJ.Gameplay
             if (_caster.IsInsideOwnWell(defender.transform.position)) _judgementUntil = Time.time + JudgementDuration;
         }
 
-        private void OnComboFinished(int stage)
+        /// <summary>칼바람 춤사위 6세트: any skill cast opens 4 s of stronger basic attacks.</summary>
+        private void OnSkillCast(int slot)
         {
             if (Has(SetEffect.ComboFury)) _furyUntil = Time.time + ComboFuryDuration;
         }

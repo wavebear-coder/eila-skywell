@@ -58,6 +58,17 @@ MonoBehaviour:
     CritDamageReduction: 0
     StatusResist: 0
     StatusDurationReduction: 0
+    BasicPenetration: 0
+    SkillPenetration: 0
+    BasicPowerBonus: 0
+    SkillPowerBonus: 0
+    BasicDefenseBonus: 0
+    SkillDefenseBonus: 0
+    BasicAttackIgnore: 0
+    SkillAttackIgnore: 0
+    PotionHealFlat: 0
+    HpRegenFlat: 0
+    MpRegenFlat: 0
     HealingReceived: 0
     PotionHeal: 0
     ManaCostReduction: 0

@@ -15,7 +15,6 @@ MonoBehaviour:
   Id: wk_abyss_whirl
   DisplayName: "\uC2EC\uC5F0\uC758 \uC18C\uC6A9\uB3CC\uC774"
   Shape: 3
-  Combo: 0
   UnlockLevel: 12
   Cooldown: 14
   ManaCost: -1

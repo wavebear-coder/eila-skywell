@@ -26,9 +26,12 @@ namespace ProjectJ.UI
         private static readonly Vector2[] SkillPositions =
         {
             new Vector2(-430f, 130f), new Vector2(-400f, 330f), new Vector2(-200f, 400f), new Vector2(-610f, 150f), new Vector2(-600f, 330f),
-            new Vector2(-780f, 380f),
         };
-        private static readonly float[] SkillSizes = { 160f, 160f, 180f, 145f, 145f, 145f };
+        private static readonly float[] SkillSizes = { 160f, 160f, 180f, 145f, 145f };
+
+        /// <summary>Top menu row: button centre x by position (능력치 · 직업 · 스킬 · 가방 · 레이드 · 설정 · 귀환 · 절전 · 사냥터 복귀).</summary>
+        private static float MenuX(int index) => 40f + 75f + 150f * index;
+        private static readonly Vector2 MenuSize = new Vector2(140f, 58f);
         private static readonly Vector2 AutoTogglePos = new Vector2(-200f, 550f);
         private static readonly Vector2 MechanicPos = new Vector2(-440f, 450f);
         private static readonly Color AttackIdleColor = new Color(0.55f, 0.45f, 0.38f, 0.85f);
@@ -43,6 +46,8 @@ namespace ProjectJ.UI
             public Text LockText;
             public Text Label;
             public float FlashUntil;
+            /// <summary>Class skill index shown on this HUD slot (−1 = empty slot).</summary>
+            public int SkillIndex = -1;
             public int TimerKey = int.MinValue, LockState = -1;
         }
 
@@ -62,17 +67,34 @@ namespace ProjectJ.UI
         private TeleportPanel _teleportPanel;
         private PotionPanel _potionPanel;
         private UpgradePrompt _upgradePrompt;
+        private LevelUpPrompt _levelUpPrompt;
+        private DeathScreen _deathScreen;
+        private PowerSaveOverlay _powerSave;
+        private GachaShopPanel _gachaPanel;
+        private CollectionPanel _collectionPanel;
+        private CostumePreviewPanel _previewPanel;
+        private GameObject _mountButton;
+        private Image _mountBg;
+        private Text _mountText;
+        private int _shownMount = -1;
+        private GameObject _returnButton;
+        private Image _bagDot;
+        private Text _travelText;
+        private bool _bagDirty = true;
+        private string _shownTravel;
         private Image _mpFill;
         private Text _mpText, _buffText, _hpPotionText, _talkText;
         private GameObject _talkButton;
         private TownNpc _talkNpc;
         private float _nextSlowTick, _nextLocationTick, _lastWarnAt = -10f;
         // Last values written to texts: strings are only rebuilt when these change (GC + canvas rebuild cost).
-        private int _shownHp = int.MinValue, _shownMax, _shownShield, _shownMp = int.MinValue, _shownMaxMp;
-        private int _shownLevel = -1, _shownExp = -1, _shownMechanic = int.MinValue;
+        private int _shownHp = int.MinValue, _shownMax, _shownShield, _shownMp = int.MinValue, _shownMaxMp, _shownMpRegen = int.MinValue;
+        private int _shownLevel = -1, _shownMechanic = int.MinValue;
+        private long _shownExp = -1;
         private string _shownClass;
         private bool? _wasSafe;
         private StatPanel _statPanel;
+        private SkillPanel _skillPanel;
         private ClassPanel _classPanel;
         private InventoryPanel _inventoryPanel;
         private EnhancePanel _enhancePanel;
@@ -105,6 +127,8 @@ namespace ProjectJ.UI
             // Left of the 자동 전투 switch (same row).
             _upgradePrompt = new UpgradePrompt(_canvas, AutoTogglePos + new Vector2(-85f - 12f - 215f, 0f));
             _upgradePrompt.Message += Toast;
+            _levelUpPrompt = new LevelUpPrompt(_canvas);
+            _levelUpPrompt.Message += Toast;
             BuildAttackButton();
             _mechanicText = NewText("Mechanic", _canvas, 36, TextAnchor.MiddleCenter);
             Anchor(_mechanicText.rectTransform, new Vector2(1f, 0f), MechanicPos, new Vector2(320f, 60f));
@@ -118,6 +142,7 @@ namespace ProjectJ.UI
             BuildTalkButton();
             _raidOverlay = new RaidOverlay(_canvas); // below the modal panels
             _statPanel = new StatPanel(_canvas);
+            _skillPanel = new SkillPanel(_canvas);
             _classPanel = new ClassPanel(_canvas);
             _inventoryPanel = new InventoryPanel(_canvas);
             _inventoryPanel.Message += Toast;
@@ -143,6 +168,16 @@ namespace ProjectJ.UI
                 var boot = PrototypeBootstrap.Instance;
                 if (boot != null) _enhancePanel.Open(item, boot.Bag, wearer);
             };
+            _deathScreen = new DeathScreen(_canvas);
+            _deathScreen.Message += Toast;
+            _gachaPanel = new GachaShopPanel(_canvas);
+            _gachaPanel.Message += Toast;
+            _collectionPanel = new CollectionPanel(_canvas);
+            _collectionPanel.Message += Toast;
+            _previewPanel = new CostumePreviewPanel(_canvas);
+            _gachaPanel.PreviewRequested += () => _previewPanel.SetOpen(true);
+            _collectionPanel.PreviewRequested += () => _previewPanel.SetOpen(true);
+            _powerSave = new PowerSaveOverlay(_canvas); // topmost
         }
 
         /// <summary>Short message in the left-side feed (loot, failed actions).</summary>
@@ -221,6 +256,13 @@ namespace ProjectJ.UI
         private void OnDestroy()
         {
             Unbind();
+            var boot = PrototypeBootstrap.Instance;
+            if (boot != null)
+            {
+                boot.Bag.Changed -= MarkBagDirty;
+                boot.Notice -= Toast;
+            }
+            if (_powerSave != null) _powerSave.SetOn(false);
             if (_raid != null) _raid.Announce -= Toast;
         }
 
@@ -252,7 +294,27 @@ namespace ProjectJ.UI
             _inventoryPanel.Bind(boot != null ? boot.Bag : null, _progression);
             if (_progression != null) _progression.Changed += _inventoryPanel.Refresh;
             if (_progression != null) _progression.Changed += _statPanel.Refresh;
+            if (_progression != null) _progression.Changed += MarkBagDirty;
+            if (_progression != null) _progression.LevelUp += OnLevelUp;
+            if (_progression != null) _progression.SkillLayoutChanged += BuildSkillButtons;
+            if (_progression != null) _progression.PetLevelUp += OnPetLevelUp;
+            _skillPanel.Bind(_progression);
+            if (boot != null)
+            {
+                boot.Bag.Changed -= MarkBagDirty;
+                boot.Bag.Changed += MarkBagDirty;
+                boot.Notice -= Toast;
+                boot.Notice += Toast;
+            }
+            _bagDirty = true;
             BuildSkillButtons();
+        }
+
+        private void MarkBagDirty() => _bagDirty = true;
+
+        private void OnLevelUp(int level)
+        {
+            if (_levelUpPrompt != null && _progression != null) _levelUpPrompt.Offer(_progression, level);
         }
 
         private void Unbind()
@@ -264,11 +326,41 @@ namespace ProjectJ.UI
             {
                 _progression.Changed -= _statPanel.Refresh;
                 _progression.Changed -= _inventoryPanel.Refresh;
+                _progression.Changed -= MarkBagDirty;
+                _progression.LevelUp -= OnLevelUp;
+                _progression.SkillLayoutChanged -= BuildSkillButtons;
+                _progression.PetLevelUp -= OnPetLevelUp;
             }
             _caster = null;
             _progression = null;
             _player = null;
             _controller = null;
+        }
+
+        private void OnPetLevelUp(string pet, int level) =>
+            Toast($"펫 {pet} Lv.{level}!", new Color(1f, 0.85f, 0.4f));
+
+        /// <summary>탑승 / 하차 button: shown only while a mount is worn.</summary>
+        private void UpdateMountButton()
+        {
+            if (_mountButton == null) return;
+            int state = _controller == null || !_controller.CanMount && !_controller.IsMounted ? 0 : _controller.IsMounted ? 2 : 1;
+            if (state == _shownMount) return;
+            _shownMount = state;
+            _mountButton.SetActive(state != 0);
+            _mountText.text = state == 2 ? "하차" : "탑승";
+            _mountBg.color = state == 2 ? new Color(0.85f, 0.6f, 0.2f, 0.9f) : new Color(0.15f, 0.17f, 0.22f, 0.85f);
+        }
+
+        private void OnMountPressed()
+        {
+            if (_controller == null) return;
+            if (!_controller.IsMounted && !_controller.CanMount)
+            {
+                Toast("착용한 탈것이 없습니다 (외형 창)", new Color(1f, 0.6f, 0.5f));
+                return;
+            }
+            _controller.ToggleMount();
         }
 
         private void OnTravelEnded(bool arrived)
@@ -291,9 +383,9 @@ namespace ProjectJ.UI
                 _controller.CancelRecall();
                 return;
             }
-            if (boot.Town == null) return;
+            if (!boot.HasTown) return;
             if (boot.Raid != null && boot.Raid.IsActive) Toast("레이드 중에는 귀환할 수 없습니다", new Color(1f, 0.6f, 0.5f));
-            else if (boot.Town.Contains(_controller.transform.position)) Toast("이미 마을 안입니다", new Color(0.8f, 0.9f, 1f));
+            else if (boot.TownAt(_controller.transform.position) != null) Toast("이미 마을 안입니다", new Color(0.8f, 0.9f, 1f));
             else if (!boot.BeginRecall()) Toast("지금은 귀환할 수 없습니다", new Color(1f, 0.6f, 0.5f));
         }
 
@@ -310,7 +402,7 @@ namespace ProjectJ.UI
             bool changedSafety = _wasSafe.HasValue && _wasSafe.Value != safe;
             if (_wasSafe == null || changedSafety)
             {
-                if (boot.Town != null)
+                if (boot.HasTown)
                 {
                     _bannerText.text = safe
                         ? $"{area}\n<size=30><color=#8CFFA0>안전 지대 — 전투가 불가능하고 체력이 빠르게 회복됩니다</color></size>"
@@ -336,8 +428,8 @@ namespace ProjectJ.UI
         private void UpdateRecall(PrototypeBootstrap boot)
         {
             bool safe = _wasSafe ?? false;
-            bool canRecall = boot.Town != null && !(boot.Raid != null && boot.Raid.IsActive);
-            _recallBg.gameObject.SetActive(boot.Town != null);
+            bool canRecall = boot.HasTown && !(boot.Raid != null && boot.Raid.IsActive);
+            _recallBg.gameObject.SetActive(boot.HasTown);
             _recallBg.color = _controller.IsRecalling ? new Color(0.85f, 0.65f, 0.25f, 0.95f)
                 : canRecall && !safe ? new Color(0.22f, 0.42f, 0.32f, 0.9f) : new Color(0.15f, 0.17f, 0.22f, 0.6f);
 
@@ -366,9 +458,11 @@ namespace ProjectJ.UI
 
         private void OnCastAttempted(int slot, CastResult result)
         {
-            if (slot < 0 || slot >= _buttons.Length) return;
-            if (result == CastResult.NoTarget || result == CastResult.OnCooldown || result == CastResult.Locked || result == CastResult.NoMana)
-                _buttons[slot].FlashUntil = Time.time + 0.2f;
+            if (slot < 0 || slot >= _caster.Skills.Count) return;
+            bool failed = result == CastResult.NoTarget || result == CastResult.OnCooldown || result == CastResult.Locked || result == CastResult.NoMana;
+            if (failed)
+                foreach (var b in _buttons)
+                    if (b.SkillIndex == slot) b.FlashUntil = Time.time + 0.2f;
             if (Time.unscaledTime - _lastWarnAt < 1f) return;
             if (result == CastResult.NoMana)
             {
@@ -412,6 +506,12 @@ namespace ProjectJ.UI
             UpdateToasts();
             _enhancePanel.Tick();
             _upgradePrompt.Tick();
+            _levelUpPrompt.Tick();
+            _gachaPanel.Tick();
+            _collectionPanel.Tick();
+            UpdateMountButton();
+            _powerSave.Tick();
+            _deathScreen.Tick(_controller);
             BindRaid();
             _raidOverlay.Tick();
             UpdateHurtVignette();
@@ -431,7 +531,7 @@ namespace ProjectJ.UI
                 _shownHp = hp;
                 _shownMax = maxI;
                 _shownShield = shield;
-                _hpText.text = hp < 0 ? "쓰러짐 — 곧 부활" : $"{hp} / {maxI}{(shield > 0 ? $"  (+{shield})" : "")}";
+                _hpText.text = hp < 0 ? "쓰러짐" : $"{hp} / {maxI}{(shield > 0 ? $"  (+{shield})" : "")}";
             }
 
             if (_caster.UsesMana)
@@ -439,11 +539,15 @@ namespace ProjectJ.UI
                 float maxMp = Mathf.Max(1f, _caster.MaxMana);
                 _mpFill.fillAmount = _caster.Mana / maxMp;
                 int mp = Mathf.FloorToInt(_caster.Mana), maxMpI = Mathf.RoundToInt(maxMp);
-                if (mp != _shownMp || maxMpI != _shownMaxMp)
+                // 자연 재생 timer: "+75 (12초)" — only while MP isn't full.
+                int regenIn = mp >= maxMpI ? -1 : Mathf.CeilToInt(_caster.NaturalRegenRemaining);
+                if (mp != _shownMp || maxMpI != _shownMaxMp || regenIn != _shownMpRegen)
                 {
                     _shownMp = mp;
                     _shownMaxMp = maxMpI;
-                    _mpText.text = $"MP {mp} / {maxMpI}";
+                    _shownMpRegen = regenIn;
+                    _mpText.text = regenIn < 0 ? $"MP {mp} / {maxMpI}"
+                        : $"MP {mp} / {maxMpI}   <color=#BFD4FF>+{(_progression != null ? _progression.ManaRegen : 0f):0} ({regenIn}초)</color>";
                 }
             }
             else if (_shownMp != -2)
@@ -460,20 +564,26 @@ namespace ProjectJ.UI
                 {
                     _shownLevel = progress.Level;
                     _shownClass = _progression.Class.DisplayName;
-                    _nameText.text = $"Lv.{progress.Level} {_shownClass}";
+                    _nameText.text = _shownClass; // the level is shown with the EXP bar at the bottom
                 }
                 _expFill.fillAmount = progress.ExpFraction;
-                int exp = progress.IsMaxLevel ? -1 : Mathf.FloorToInt(progress.ExpFraction * 1000f);
-                if (exp != _shownExp)
+                // Fixed 3 decimals (55.412%): floor so the bar never shows 100.000% before the level-up.
+                int exp = progress.IsMaxLevel ? -1 : Mathf.FloorToInt(progress.ExpFraction * 100000f);
+                long expKey = progress.Level * 1000000L + exp;
+                if (expKey != _shownExp)
                 {
-                    _shownExp = exp;
-                    _expText.text = exp < 0 ? "MAX" : $"EXP {exp / 10f:0.0}%";
+                    _shownExp = expKey;
+                    _expText.text = exp < 0
+                        ? $"Lv.{progress.Level}  <color=#FFD25A>MAX</color>"
+                        : $"Lv.{progress.Level}  <color=#FFD25A>{exp / 1000.0:0.000}%</color>";
                 }
             }
 
-            for (int i = 0; i < _buttons.Length; i++)
+            for (int h = 0; h < _buttons.Length; h++)
             {
-                var b = _buttons[i];
+                var b = _buttons[h];
+                int i = b.SkillIndex;
+                if (i < 0 || i >= _caster.Skills.Count) continue; // empty HUD slot
                 bool unlocked = _caster.IsUnlocked(i);
                 // 0 = usable, 1 = level too low, 2 = level ok but the skill book is missing
                 int lockState = unlocked ? 0 : _progression != null && _progression.Level >= _caster.Skills[i].UnlockLevel ? 2 : 1;
@@ -510,7 +620,65 @@ namespace ProjectJ.UI
                 UpdateBuffs();
                 UpdatePotionCounts();
                 UpdateTalk();
+                UpdateBagDot();
+                UpdateReturnButton();
             }
+            UpdateTravelText();
+        }
+
+        /// <summary>Red dot on 가방 while the bag holds an item stronger than what the current character wears.</summary>
+        private void UpdateBagDot()
+        {
+            if (!_bagDirty || _bagDot == null) return;
+            _bagDirty = false;
+            var boot = PrototypeBootstrap.Instance;
+            bool any = false;
+            if (boot != null && _progression != null)
+                foreach (var item in boot.Bag.Items)
+                    if (InventoryPanel.IsUpgrade(item, _progression))
+                    {
+                        any = true;
+                        break;
+                    }
+            _bagDot.enabled = any;
+        }
+
+        /// <summary>사냥터 복귀: shown in town once a hunting spot is remembered.</summary>
+        private void UpdateReturnButton()
+        {
+            var boot = PrototypeBootstrap.Instance;
+            bool show = boot != null && boot.HasHuntingGrounds && boot.LastHuntingSpot > 0 && boot.HasTown &&
+                        boot.TownAt(_controller.transform.position) != null && !_player.IsDead && !_controller.IsTraveling &&
+                        !(boot.Raid != null && boot.Raid.IsActive);
+            if (_returnButton.activeSelf != show) _returnButton.SetActive(show);
+        }
+
+        private void OnReturnPressed()
+        {
+            var boot = PrototypeBootstrap.Instance;
+            if (boot == null) return;
+            bool ok = boot.TravelToLastSpot(out string message);
+            if (!string.IsNullOrEmpty(message)) Toast(message, ok ? new Color(0.6f, 0.9f, 1f) : new Color(1f, 0.6f, 0.5f));
+        }
+
+        /// <summary>Map / quest auto-move: "이끼 들판 Lv.5까지 123m" in the middle of the screen (1 unit = 1 m).</summary>
+        private void UpdateTravelText()
+        {
+            string text = null;
+            if (_controller != null && _controller.IsTraveling)
+            {
+                int metres = Mathf.CeilToInt(_controller.TravelRemainingDistance);
+                string label = _controller.TravelLabel;
+                text = string.IsNullOrEmpty(label) ? $"목적지까지 <color=#FFD25A>{metres}m</color>" : $"{label}까지 <color=#FFD25A>{metres}m</color>";
+            }
+            else if (_controller != null && _controller.IsResting)
+                text = _controller.IsMovingToRest
+                    ? "<color=#8CFFA0>HP 회복</color> — 몬스터가 없는 곳으로 이동 중"
+                    : $"<color=#8CFFA0>HP 회복 중</color>  {_player.HealthFraction * 100f:0}% → {PlayerController.RestUntil * 100f:0}%";
+            if (text == _shownTravel) return;
+            _shownTravel = text;
+            _travelText.text = text ?? "";
+            _travelText.enabled = text != null;
         }
 
         /// <summary>Cheap fingerprint of the class mechanic state, so the readout string is only rebuilt on change.</summary>
@@ -518,7 +686,6 @@ namespace ProjectJ.UI
         {
             switch (_caster.Mechanic)
             {
-                case ClassMechanic.Combo: return 100 + _caster.ComboStage;
                 case ClassMechanic.Guard: return 200 + Mathf.FloorToInt(_caster.Guard.Value * 5f + 1e-4f) + (_caster.Guard.IsFull ? 10 : 0);
                 case ClassMechanic.Stars: return 300 + _caster.Stars.Count;
                 case ClassMechanic.Traps: return 400 + _caster.ActiveTraps;
@@ -650,14 +817,6 @@ namespace ProjectJ.UI
         {
             switch (_caster.Mechanic)
             {
-                case ClassMechanic.Combo:
-                {
-                    int stage = _caster.ComboStage, max = _caster.Combo.MaxStage;
-                    var sb = new StringBuilder(stage >= max ? "<color=#FF8CB4>콤보 " : "콤보 ");
-                    for (int i = 0; i < max; i++) sb.Append(i < stage ? '●' : '○');
-                    if (stage >= max) sb.Append("</color>");
-                    return sb.ToString();
-                }
                 case ClassMechanic.Guard:
                 {
                     float v = _caster.Guard.Value;
@@ -777,15 +936,26 @@ namespace ProjectJ.UI
             _mpText = NewText("Text", mp, 16, TextAnchor.MiddleCenter);
             Stretch(_mpText.rectTransform);
 
-            // EXP bar
+            // EXP bar: the whole width along the bottom edge; "Lv.21  55.4%" just above its left end.
             var exp = NewRect("PlayerEXP", group);
-            Anchor(exp, new Vector2(0f, 1f), new Vector2(40f + 260f, -109f), new Vector2(520f, 14f));
+            exp.anchorMin = new Vector2(0f, 0f);
+            exp.anchorMax = new Vector2(1f, 0f);
+            exp.pivot = new Vector2(0.5f, 0f);
+            exp.anchoredPosition = Vector2.zero;
+            exp.sizeDelta = new Vector2(0f, 12f);
             var expBg = exp.gameObject.AddComponent<Image>();
             expBg.sprite = PlaceholderSprites.White;
             expBg.color = new Color(0f, 0f, 0f, 0.6f);
+            expBg.raycastTarget = false;
             _expFill = FillBar("Fill", exp, new Color(0.95f, 0.8f, 0.3f), 2f);
-            _expText = NewText("Text", exp, 14, TextAnchor.MiddleCenter);
-            Stretch(_expText.rectTransform);
+            _expText = NewText("ExpLabel", group, 24, TextAnchor.LowerLeft);
+            var lrt = _expText.rectTransform;
+            lrt.anchorMin = lrt.anchorMax = new Vector2(0f, 0f);
+            lrt.pivot = new Vector2(0f, 0f);
+            lrt.anchoredPosition = new Vector2(12f, 14f);
+            lrt.sizeDelta = new Vector2(400f, 32f);
+            _expText.supportRichText = true;
+            AddOutline(_expText);
         }
 
         private static Image FillBar(string name, RectTransform parent, Color color, float inset)
@@ -802,26 +972,49 @@ namespace ProjectJ.UI
         {
             var stat = NewButton(_canvas, "StatButton", "능력치", 28, new Color(0.15f, 0.17f, 0.22f, 0.85f),
                 () => _statPanel.SetOpen(!_statPanel.IsOpen));
-            Anchor(stat.background.rectTransform, new Vector2(0f, 1f), new Vector2(40f + 75f, -150f), new Vector2(150f, 58f));
+            Anchor(stat.background.rectTransform, new Vector2(0f, 1f), new Vector2(MenuX(0), -150f), MenuSize);
             stat.label.supportRichText = true;
             _statButtonText = stat.label;
 
             var cls = NewButton(_canvas, "ClassButton", "직업", 28, new Color(0.15f, 0.17f, 0.22f, 0.85f),
                 () => _classPanel.SetOpen(!_classPanel.IsOpen));
-            Anchor(cls.background.rectTransform, new Vector2(0f, 1f), new Vector2(40f + 75f + 165f, -150f), new Vector2(150f, 58f));
+            Anchor(cls.background.rectTransform, new Vector2(0f, 1f), new Vector2(MenuX(1), -150f), MenuSize);
+
+            var skillsButton = NewButton(_canvas, "SkillButton", "스킬", 28, new Color(0.15f, 0.17f, 0.22f, 0.85f),
+                () => _skillPanel.SetOpen(!_skillPanel.IsOpen));
+            Anchor(skillsButton.background.rectTransform, new Vector2(0f, 1f), new Vector2(MenuX(2), -150f), MenuSize);
 
             var raid = NewButton(_canvas, "RaidButton", "레이드", 28, new Color(0.32f, 0.18f, 0.42f, 0.9f),
                 () => _raidPanel.SetOpen(!_raidPanel.IsOpen));
-            Anchor(raid.background.rectTransform, new Vector2(0f, 1f), new Vector2(40f + 75f + 495f, -150f), new Vector2(150f, 58f));
+            Anchor(raid.background.rectTransform, new Vector2(0f, 1f), new Vector2(MenuX(4), -150f), MenuSize);
 
             var settings = NewButton(_canvas, "SettingsButton", "설정", 28, new Color(0.15f, 0.17f, 0.22f, 0.85f),
                 () => _settingsPanel.SetOpen(!_settingsPanel.IsOpen));
-            Anchor(settings.background.rectTransform, new Vector2(0f, 1f), new Vector2(40f + 75f + 660f, -150f), new Vector2(150f, 58f));
+            Anchor(settings.background.rectTransform, new Vector2(0f, 1f), new Vector2(MenuX(5), -150f), MenuSize);
 
 
             var bag = NewButton(_canvas, "BagButton", "가방", 28, new Color(0.15f, 0.17f, 0.22f, 0.85f),
                 () => _inventoryPanel.SetOpen(!_inventoryPanel.IsOpen));
-            Anchor(bag.background.rectTransform, new Vector2(0f, 1f), new Vector2(40f + 75f + 330f, -150f), new Vector2(150f, 58f));
+            Anchor(bag.background.rectTransform, new Vector2(0f, 1f), new Vector2(MenuX(3), -150f), MenuSize);
+            _bagDot = NewImage("UpgradeDot", bag.background.transform, new Color(1f, 0.25f, 0.2f), PlaceholderSprites.SoftCircle);
+            Anchor(_bagDot.rectTransform, new Vector2(1f, 1f), new Vector2(-6f, -6f), new Vector2(26f, 26f));
+            _bagDot.raycastTarget = false;
+            _bagDot.enabled = false;
+
+            var save = NewButton(_canvas, "PowerSaveButton", "절전", 28, new Color(0.15f, 0.17f, 0.22f, 0.85f), () => _powerSave.SetOn(true));
+            Anchor(save.background.rectTransform, new Vector2(0f, 1f), new Vector2(MenuX(7), -150f), MenuSize);
+
+            var looks = NewButton(_canvas, "CollectionButton", "외형", 28, new Color(0.15f, 0.17f, 0.22f, 0.85f),
+                () => _collectionPanel.SetOpen(!_collectionPanel.IsOpen));
+            Anchor(looks.background.rectTransform, new Vector2(0f, 1f), new Vector2(MenuX(8), -150f), MenuSize);
+            var gacha = NewButton(_canvas, "GachaButton", "뽑기", 28, new Color(0.55f, 0.35f, 0.15f, 0.95f),
+                () => _gachaPanel.SetOpen(!_gachaPanel.IsOpen));
+            Anchor(gacha.background.rectTransform, new Vector2(0f, 1f), new Vector2(MenuX(9), -150f), MenuSize);
+
+            var back = NewButton(_canvas, "ReturnToSpotButton", "사냥터 복귀", 28, new Color(0.25f, 0.5f, 0.85f, 0.95f), OnReturnPressed);
+            Anchor(back.background.rectTransform, new Vector2(0f, 1f), new Vector2(MenuX(10) + 30f, -150f), new Vector2(200f, 58f));
+            _returnButton = back.background.gameObject;
+            _returnButton.SetActive(false);
         }
 
         private void BuildLocation()
@@ -830,6 +1023,12 @@ namespace ProjectJ.UI
             Anchor(_locationText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -45f), new Vector2(700f, 50f));
             _locationText.supportRichText = true;
             AddOutline(_locationText);
+
+            _travelText = NewText("TravelDistance", _canvas, 32, TextAnchor.MiddleCenter);
+            Anchor(_travelText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 150f), new Vector2(900f, 50f));
+            _travelText.supportRichText = true;
+            AddOutline(_travelText);
+            _travelText.enabled = false;
 
             _bannerText = NewText("ZoneBanner", _canvas, 56, TextAnchor.MiddleCenter);
             Anchor(_bannerText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -230f), new Vector2(1400f, 160f));
@@ -845,7 +1044,7 @@ namespace ProjectJ.UI
         private void BuildRecall()
         {
             var b = NewButton(_canvas, "RecallButton", "귀환", 28, new Color(0.22f, 0.42f, 0.32f, 0.9f), OnRecallPressed);
-            Anchor(b.background.rectTransform, new Vector2(0f, 1f), new Vector2(40f + 75f + 825f, -150f), new Vector2(150f, 58f));
+            Anchor(b.background.rectTransform, new Vector2(0f, 1f), new Vector2(MenuX(6), -150f), MenuSize);
             _recallBg = b.background;
 
             var bar = NewImage("RecallBar", _canvas, new Color(0f, 0f, 0f, 0.6f));
@@ -897,22 +1096,51 @@ namespace ProjectJ.UI
             _autoBg = b.background;
             _autoText = b.label;
             RefreshAutoCombatToggle(GameSettings.AutoCombatMode);
+
+            // 탑승 / 하차 (above the 자동 전투 switch; hidden without a worn mount).
+            var m = NewButton(_canvas, "MountButton", "탑승", 30, Color.white, OnMountPressed);
+            Anchor(m.background.rectTransform, new Vector2(1f, 0f), AutoTogglePos + new Vector2(0f, 82f), new Vector2(170f, 64f));
+            _mountButton = m.background.gameObject;
+            _mountBg = m.background;
+            _mountText = m.label;
+            _mountButton.SetActive(false);
         }
 
+        /// <summary>The five HUD skill buttons, laid out by the 스킬 창 (<see cref="PlayerProgression.HotbarSkill"/>).</summary>
         private void BuildSkillButtons()
         {
             for (int i = _skillRoot.childCount - 1; i >= 0; i--) Destroy(_skillRoot.GetChild(i).gameObject);
+            if (_caster == null) return;
 
             var skills = _caster.Skills;
-            _buttons = new SkillButtonView[skills.Count];
-            for (int i = 0; i < skills.Count; i++)
+            _buttons = new SkillButtonView[PlayerProgression.HotbarSize];
+            for (int h = 0; h < _buttons.Length; h++)
             {
+                int i = _progression != null ? _progression.HotbarSkill(h) : h;
+                if (i >= skills.Count) i = -1;
+                var rt = NewRect($"Skill{h + 1}", _skillRoot);
+                Vector2 pos = SkillPositions[h];
+                float size = SkillSizes[h];
+                Anchor(rt, new Vector2(1f, 0f), pos, new Vector2(size, size));
+                if (i < 0)
+                {
+                    // Empty slot: opens the 스킬 창 to put a skill here.
+                    var empty = rt.gameObject.AddComponent<Image>();
+                    empty.sprite = PlaceholderSprites.Ring;
+                    empty.color = new Color(1f, 1f, 1f, 0.35f);
+                    var open = rt.gameObject.AddComponent<Button>();
+                    open.targetGraphic = empty;
+                    open.onClick.AddListener(() => _skillPanel.SetOpen(true));
+                    var plus = NewText("Empty", rt, 26, TextAnchor.MiddleCenter);
+                    Stretch(plus.rectTransform);
+                    plus.text = "+\n<size=18>스킬</size>";
+                    plus.supportRichText = true;
+                    plus.color = new Color(1f, 1f, 1f, 0.6f);
+                    _buttons[h] = new SkillButtonView { SkillIndex = -1 };
+                    continue;
+                }
                 int slot = i;
                 var skill = skills[i];
-                var rt = NewRect($"Skill{i + 1}", _skillRoot);
-                Vector2 pos = i < SkillPositions.Length ? SkillPositions[i] : new Vector2(-200f - 180f * i, 150f);
-                float size = i < SkillSizes.Length ? SkillSizes[i] : 160f;
-                Anchor(rt, new Vector2(1f, 0f), pos, new Vector2(size, size));
 
                 var bg = rt.gameObject.AddComponent<Image>();
                 bg.sprite = PlaceholderSprites.SoftCircle;
@@ -955,12 +1183,12 @@ namespace ProjectJ.UI
                 var key = NewText("Key", rt, 22, TextAnchor.LowerCenter);
                 Stretch(key.rectTransform);
                 key.rectTransform.anchoredPosition = new Vector2(0f, -30f);
-                key.text = (i + 1).ToString();
+                key.text = (h + 1).ToString();
                 key.color = new Color(1f, 1f, 1f, 0.6f);
 
-                _buttons[i] = new SkillButtonView
+                _buttons[h] = new SkillButtonView
                 {
-                    Cooldown = cdImg, Timer = timer, Flash = flashImg, Lock = lockImg, LockText = lockText, Label = label,
+                    Cooldown = cdImg, Timer = timer, Flash = flashImg, Lock = lockImg, LockText = lockText, Label = label, SkillIndex = i,
                 };
             }
         }

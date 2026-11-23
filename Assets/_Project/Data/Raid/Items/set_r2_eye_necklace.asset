@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0f7238e7913344c6db1f44cffdfcf0d5, type: 3}
+  m_Name: set_r2_eye_necklace
+  m_EditorClassIdentifier: ProjectJ.Gameplay::ProjectJ.Gameplay.ItemData
+  Id: set_r2_eye_necklace
+  DisplayName: "\uB9C8\uB140\uC758 \uB208\uBB3C \uBAA9\uAC78\uC774"
+  ShortName: "\uAC78\uC774"
+  SlotType: 6
+  MainStat: 2
+  MainBase: 20
+  MainPerLevel: 6
+  SubStat: 12
+  SubBase: 20
+  SubPerLevel: 1
+  Tier: 0
+  TierMultiplier: 1.7
+  ClassExclusive: 0
+  RequiredClass: 0
+  IconKey: 
+  OptionPool: 03000000240000000c0000001f0000003d000000400000003b000000i
+  SetId: set_rift_eye_r2

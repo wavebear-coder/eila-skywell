@@ -26,6 +26,12 @@ namespace ProjectJ.Gameplay
     /// </summary>
     public static class TownServices
     {
+        /// <summary>즉시 이동: gold per metre of straight-line distance.</summary>
+        public const int GoldPerMeter = 1;
+
+        /// <summary>즉시 이동 price for <paramref name="distance"/> metres (at least 1 gold).</summary>
+        public static int InstantTravelCost(float distance) => Mathf.Max(1, Mathf.CeilToInt(distance * GoldPerMeter));
+
         /// <summary>Skill book price by the skill's unlock level (Lv.3 → 150, Lv.5 → 500).</summary>
         public static int SkillBookPrice(SkillData skill) =>
             skill == null || skill.UnlockLevel <= 1 ? 0 : skill.UnlockLevel <= 3 ? 150 : skill.UnlockLevel <= 5 ? 500 : 200 * skill.UnlockLevel;
@@ -59,6 +65,36 @@ namespace ProjectJ.Gameplay
             bag.AddConsumable(id, count);
             message = $"{def.Name} ×{count} 구매 (-{total:N0} 골드)";
             return true;
+        }
+
+        /// <summary>
+        /// 자동 보급 at the 잡화상: sells bag equipment of <see cref="GameSettings.AutoSellGrade"/> or lower (never locked, worn or
+        /// better-than-worn ▲ items), then buys HP 물약 up to <see cref="GameSettings.AutoSupplyPotions"/> as far as gold allows.
+        /// Returns the summary line ("" when nothing happened).
+        /// </summary>
+        public static string Supply(PrototypeBootstrap boot, PlayerProgression progression)
+        {
+            if (boot == null) return "";
+            var bag = boot.Bag;
+            var parts = new System.Collections.Generic.List<string>();
+            int sellGrade = GameSettings.AutoSellGrade;
+            if (sellGrade >= 0)
+            {
+                var grades = new bool[System.Enum.GetValues(typeof(ItemGrade)).Length];
+                for (int g = 0; g <= sellGrade; g++) grades[g] = true;
+                var (count, gold) = bag.SellAll(grades, item => GearBalance.UpgradeGain(progression, item, out _) >= GearBalance.MinUpgradeGain);
+                if (count > 0) parts.Add($"{count}개 판매 +{gold:N0}골드");
+            }
+            var hp = ConsumableCatalog.Find(ConsumableCatalog.HpPotion);
+            int need = GameSettings.AutoSupplyPotions - bag.CountOf(ConsumableCatalog.HpPotion);
+            if (hp != null && need > 0)
+            {
+                int afford = hp.Price > 0 ? bag.Gold / hp.Price : need;
+                int buy = Mathf.Min(need, afford);
+                if (buy > 0 && BuyConsumable(boot, hp.Id, buy, out _)) parts.Add($"HP 물약 {buy}개 구매 -{buy * hp.Price:N0}골드");
+                if (buy < need) parts.Add("<color=#FF8C78>골드 부족</color>");
+            }
+            return parts.Count > 0 ? "보급: " + string.Join(" · ", parts) : "";
         }
 
         /// <summary>Teaches <paramref name="skill"/> to <paramref name="classId"/> (any class, learned per class).</summary>
@@ -99,6 +135,24 @@ namespace ProjectJ.Gameplay
             if (ok) boot.MarkDirty();
             message = ok ? "창고에 맡겼습니다" : boot != null && boot.Storage.IsFull ? "창고가 가득 찼습니다" : "맡길 수 없습니다";
             return ok;
+        }
+
+        /// <summary>
+        /// 자동 보관 at the 창고지기: moves every bag item to storage except locked ones (kept on purpose) and those better than
+        /// what the character wears (▲ — to equip). Stops when storage is full. Returns how many moved.
+        /// </summary>
+        public static int StoreAll(PrototypeBootstrap boot, PlayerProgression progression)
+        {
+            if (boot == null) return 0;
+            int moved = 0;
+            foreach (var item in boot.Bag.Items.ToArray())
+            {
+                if (boot.Storage.IsFull) break;
+                if (item.Locked || GearBalance.UpgradeGain(progression, item, out _) >= GearBalance.MinUpgradeGain) continue;
+                if (boot.Storage.Deposit(boot.Bag, item.Uid)) moved++;
+            }
+            if (moved > 0) boot.MarkDirty();
+            return moved;
         }
 
         public static bool Withdraw(PrototypeBootstrap boot, long uid, out string message)

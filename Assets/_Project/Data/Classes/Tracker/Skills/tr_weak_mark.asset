@@ -15,7 +15,6 @@ MonoBehaviour:
   Id: tr_weak_mark
   DisplayName: "\uC57D\uC810 \uD45C\uC2DD"
   Shape: 2
-  Combo: 0
   UnlockLevel: 1
   Cooldown: 6
   ManaCost: -1

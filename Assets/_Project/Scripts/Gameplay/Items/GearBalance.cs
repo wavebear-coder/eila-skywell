@@ -123,12 +123,14 @@ namespace ProjectJ.Gameplay
         /// </summary>
         public static float ExpectedHit(CombatStats a, CombatStats d, bool basic)
         {
-            float atk = a.Attack + (basic ? a.BasicAttackPower : a.SkillAttackPower);
+            float atk = Math.Max(0f, (a.Attack + (basic ? a.BasicAttackPower : a.SkillAttackPower)) * (1f + (basic ? a.BasicPowerBonus : a.SkillPowerBonus))
+                                     - (basic ? d.BasicAttackIgnore : d.SkillAttackIgnore));
             float crit = Math.Max(0f, Math.Min(StatFormula.MaxCritChance, a.CritChance + (basic ? a.BasicCritChance : a.SkillCritChance)
                                                                          - d.CritResist - (basic ? d.BasicCritResist : d.SkillCritResist)));
             float critMult = Math.Max(1f, a.CritMultiplier - d.CritDamageReduction);
             float ignore = Math.Min(ItemStats.MaxArmorIgnore, basic ? a.BasicArmorIgnore : a.SkillArmorIgnore);
-            float def = Math.Max(0f, (d.Defense + (basic ? d.BasicDefense : d.SkillDefense)) * (1f - ignore) - a.Penetration);
+            float def = Math.Max(0f, (d.Defense + (basic ? d.BasicDefense : d.SkillDefense)) * (1f + (basic ? d.BasicDefenseBonus : d.SkillDefenseBonus)) * (1f - ignore)
+                                     - a.Penetration - (basic ? a.BasicPenetration : a.SkillPenetration));
             float bonus = 1f + (basic ? a.BasicAttackDamage : a.SkillDamage) + a.DamageBonus;
             float maximize = 1f + a.Maximize * (DamageCalculator.VarianceMax * DamageCalculator.MaximizeBonus - 1f);
             float reduction = Math.Min(ItemStats.MaxDamageReduction, d.DamageReduction + (basic ? d.BasicDamageReduction : d.SkillDamageReduction));
@@ -161,17 +163,20 @@ namespace ProjectJ.Gameplay
         /// A typical hunter at <paramref name="level"/>: automatic growth (GDD §5) and 고급 field gear of the
         /// level's region (item level = level, mid rolls) in all 12 slots.
         /// </summary>
-        public static CombatStats FieldHunter(ClassId cls, int level)
+        public static CombatStats FieldHunter(ClassId cls, int level) => FieldHunter(cls, level, ItemGrade.Rare, level);
+
+        /// <summary>Hunter wearing <paramref name="grade"/> field gear of item level <paramref name="itemLevel"/> in every slot.</summary>
+        public static CombatStats FieldHunter(ClassId cls, int level, ItemGrade grade, int itemLevel)
         {
             var field = DefaultContent.CreateItems();
-            int tier = HuntingGrounds.RegionOf(level) + 1;
+            int tier = Math.Min(DefaultContent.FieldItemTiers, HuntingGrounds.RegionOf(level) + 1); // the region's own item tier
             var rng = new MidRandom();
             var worn = new EquipmentSet();
             var bag = new Inventory { Capacity = 64 };
             void Wear(ItemData d)
             {
                 if (d == null) return;
-                var item = ItemGenerator.Generate(d.ToTemplate(), ItemGrade.Rare, level, rng);
+                var item = ItemGenerator.Generate(d.ToTemplate(), grade, Math.Max(1, itemLevel), rng);
                 bag.Items.Add(item);
                 worn.Equip(bag, item.Uid, 99);
             }
@@ -204,6 +209,51 @@ namespace ProjectJ.Gameplay
             var attacker = m.Stats;
             attacker.CritChance = 0f;
             return h.MaxHealth / Math.Max(1f, ExpectedHit(attacker, h, true));
+        }
+
+        /// <summary>
+        /// 무리 사냥 (basic attacks only, no potions, no skills): <paramref name="pack"/> monsters of <paramref name="monsterLevel"/>
+        /// engage at once; the hunter kills them one after another while every living one keeps hitting.
+        /// Returns the time to clear and the share of max HP lost.
+        /// </summary>
+        public static (float seconds, float hpLost) PackFight(ClassId cls, int playerLevel, int monsterLevel, int pack, ItemGrade grade, int gearLag)
+        {
+            var m = SpotMonster(monsterLevel);
+            var h = FieldHunter(cls, playerLevel, grade, playerLevel - gearLag);
+            var target = m.Stats;
+            target.Evasion += m.EffectiveEvasion;
+            float kill = m.Stats.MaxHealth / Math.Max(0.01f, ExpectedHit(h, target, true) / Math.Max(0.05f, h.AttackInterval));
+            var attacker = m.Stats;
+            float dps = ExpectedHit(attacker, h, true) / Math.Max(0.05f, attacker.AttackInterval);
+            float lost = dps * kill * pack * (pack + 1) * 0.5f; // pack alive, then pack−1 …
+            return (kill * pack, lost / Math.Max(1f, h.MaxHealth));
+        }
+
+        /// <summary>Markdown: realistic 무리 사냥 at each region's levels (매직 field gear 2 levels behind, basic attacks only).</summary>
+        public static string PackReport()
+        {
+            var sb = new StringBuilder();
+            sb.AppendLine();
+            sb.AppendLine($"## 무리 사냥 (평타만 · 물약 없음 · 매직 필드 장비 Lv−2 · 전투 밖 회복 {PlayerController.OutOfCombatRegen * 100f:0}%/초, {PlayerController.OutOfCombatRegenDelay:0}초 뒤)");
+            sb.AppendLine();
+            sb.AppendLine("HP 손실 = 한 무리를 다 잡을 때까지 잃는 최대 HP 비율. 회복 = 그만큼 전투 밖 회복에 걸리는 시간(대기 포함).");
+            sb.AppendLine();
+            sb.AppendLine("| Lv | 칼날무희 2마리 | 칼날무희 4마리 | 방벽수 2마리 | 별자리술사 2마리 | 별자리술사 4마리 | 추적자 2마리 | 샘지기 2마리 | 샘지기 4마리 | 칼날무희 2마리 회복(s) |");
+            sb.AppendLine("|---|---|---|---|---|---|---|---|---|---|");
+            foreach (int lv in new[] { 2, 5, 8, 11, 14, 17, 20, 23, 26, 29 })
+            {
+                string Cell(ClassId c, int pack)
+                {
+                    var (s, lost) = PackFight(c, lv, lv, pack, ItemGrade.Magic, 2);
+                    return $"{lost * 100f:0}% · {s:0}s";
+                }
+                var (_, bdLost) = PackFight(ClassId.BladeDancer, lv, lv, 2, ItemGrade.Magic, 2);
+                float recover = PlayerController.OutOfCombatRegenDelay + bdLost / PlayerController.OutOfCombatRegen;
+                sb.AppendLine($"| {lv} | {Cell(ClassId.BladeDancer, 2)} | {Cell(ClassId.BladeDancer, 4)} | {Cell(ClassId.Bulwark, 2)} | " +
+                              $"{Cell(ClassId.Astromancer, 2)} | {Cell(ClassId.Astromancer, 4)} | {Cell(ClassId.Tracker, 2)} | " +
+                              $"{Cell(ClassId.Wellkeeper, 2)} | {Cell(ClassId.Wellkeeper, 4)} | {recover:0} |");
+            }
+            return sb.ToString();
         }
 
         /// <summary>Markdown: one row per level spot.</summary>
@@ -254,30 +304,85 @@ namespace ProjectJ.Gameplay
         /// How much stronger (fraction, 0.05 = +5%) the character gets by wearing <paramref name="item"/> in its best slot
         /// (rings: whichever ring it replaces better). ≤ 0 when it is not an upgrade or can't be worn (class / level).
         /// </summary>
-        public static float UpgradeGain(PlayerProgression progression, ItemInstance item, out EquipSlot slot)
+        /// <summary>Smallest gain (+0.5% 전투력) that counts as "better than what is worn" (▲, 장착 알림, 자동 판매 보호).</summary>
+        public const float MinUpgradeGain = 0.005f;
+
+        /// <summary>
+        /// 최적 장비 장착: keeps wearing the bag item that raises 전투력 most (≥ <see cref="MinUpgradeGain"/>) until none does.
+        /// Returns how many were equipped; <paramref name="before"/>/<paramref name="after"/> are 전투력 (<see cref="PowerScore"/>).
+        /// </summary>
+        public static int EquipBest(PlayerProgression progression, Inventory bag, out int before, out int after)
+        {
+            before = after = PowerScore(progression);
+            if (progression == null || bag == null || progression.Class == null) return 0;
+            int classId = (int)progression.Class.Id, equipped = 0;
+            var skip = new System.Collections.Generic.HashSet<long>();
+            for (int guard = 0; guard < 40; guard++)
+            {
+                ItemInstance best = null;
+                EquipSlot bestSlot = default;
+                float bestGain = MinUpgradeGain;
+                foreach (var item in bag.Items)
+                {
+                    if (skip.Contains(item.Uid)) continue;
+                    float gain = UpgradeGain(progression, item, out var slot);
+                    if (gain < bestGain) continue;
+                    bestGain = gain;
+                    best = item;
+                    bestSlot = slot;
+                }
+                if (best == null) break;
+                if (progression.Equipment.Equip(bag, best.Uid, progression.Level, bestSlot, classId) == EquipResult.Success) equipped++;
+                else skip.Add(best.Uid);
+            }
+            after = PowerScore(progression);
+            return equipped;
+        }
+
+        public static float UpgradeGain(PlayerProgression progression, ItemInstance item, out EquipSlot slot) =>
+            Compare(progression, item, out slot, out _, out _);
+
+        /// <summary>전투력 shown to players: <see cref="CombatPower"/> × 10, rounded.</summary>
+        public static int PowerScore(float combatPower) => (int)Math.Round(combatPower * 10f, MidpointRounding.AwayFromZero);
+
+        /// <summary>The character's current 전투력 (<see cref="PowerScore"/>).</summary>
+        public static int PowerScore(PlayerProgression progression) =>
+            progression == null || progression.Class == null ? 0
+                : PowerScore(CombatPower(progression.Profile, progression.Level, progression.Equipment.Slots));
+
+        /// <summary>
+        /// Like <see cref="UpgradeGain"/> but also returns 전투력 before / after wearing <paramref name="item"/> in its best slot
+        /// (<see cref="PowerScore"/> units). For items that can't be worn, after = before and the gain is 0. Rings compare
+        /// against the ring slot they improve most (or, when neither improves, the one they hurt least).
+        /// </summary>
+        public static float Compare(PlayerProgression progression, ItemInstance item, out EquipSlot slot, out int before, out int after)
         {
             slot = default;
+            before = after = PowerScore(progression);
             if (progression == null || item == null || progression.Class == null) return 0f;
+            if (item.SlotType == ItemSlotType.Ring) slot = EquipSlot.Ring1;
+            else slot = ItemStats.DefaultSlot(item.SlotType);
             if (!item.CanBeWornBy((int)progression.Class.Id) || item.RequiredLevel > progression.Level) return 0f;
             var current = progression.Equipment.Slots;
             foreach (var worn in current) if (worn != null && worn.Uid == item.Uid) return 0f; // already worn
             var profile = progression.Profile;
-            float before = CombatPower(profile, progression.Level, current);
-            if (before <= 0f) return 0f;
-            float best = 0f;
+            float basePower = CombatPower(profile, progression.Level, current);
+            if (basePower <= 0f) return 0f;
+            float bestPower = float.MinValue;
             var candidates = item.SlotType == ItemSlotType.Ring ? new[] { EquipSlot.Ring1, EquipSlot.Ring2 } : new[] { ItemStats.DefaultSlot(item.SlotType) };
             foreach (var candidate in candidates)
             {
                 var trial = (ItemInstance[])current.Clone();
                 trial[(int)candidate] = item;
-                float gain = CombatPower(profile, progression.Level, trial) / before - 1f;
-                if (gain > best)
+                float p = CombatPower(profile, progression.Level, trial);
+                if (p > bestPower)
                 {
-                    best = gain;
+                    bestPower = p;
                     slot = candidate;
                 }
             }
-            return best;
+            after = PowerScore(bestPower);
+            return Math.Max(0f, bestPower / basePower - 1f);
         }
 
         /// <summary>Markdown section for docs/BALANCE.md.</summary>

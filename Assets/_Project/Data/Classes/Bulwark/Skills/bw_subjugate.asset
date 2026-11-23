@@ -15,7 +15,6 @@ MonoBehaviour:
   Id: bw_subjugate
   DisplayName: "\uC131\uCC44 \uC9C4\uC555"
   Shape: 1
-  Combo: 0
   UnlockLevel: 50
   Cooldown: 15
   ManaCost: -1

@@ -143,6 +143,34 @@ namespace ProjectJ.Core.Items
         ExpGainPct,
         GoldGainPct,
         DropRatePct,
+
+        // ---- 코스튬 옵션 (flat unless "…Pct") ----
+        /// <summary>일반공격 방어력 무시: flat defense ignored by basic attacks (관통 for basic attacks only).</summary>
+        BasicPenetration,
+        /// <summary>스킬 방어력 무시: flat defense ignored by skills.</summary>
+        SkillPenetration,
+        /// <summary>공격력 증가율 % (multiplies 공격력).</summary>
+        AttackPct,
+        /// <summary>일반공격력 증가율 %: basic hits use (공격력 + 일반공격력) × (1 + this).</summary>
+        BasicAttackPowerPct,
+        /// <summary>스킬공격력 증가율 %: skill hits use (공격력 + 스킬공격력) × (1 + this).</summary>
+        SkillAttackPowerPct,
+        /// <summary>방어력 증가율 % (multiplies 방어력).</summary>
+        DefensePct,
+        /// <summary>일반공격 방어력 증가율 %: vs basic hits, (방어력 + 일반공격 방어력) × (1 + this).</summary>
+        BasicDefensePct,
+        /// <summary>스킬 방어력 증가율 %: vs skills, (방어력 + 스킬 방어력) × (1 + this).</summary>
+        SkillDefensePct,
+        /// <summary>HP 물약 회복량: flat HP added to every HP potion (before 물약 회복량 %).</summary>
+        PotionHealFlat,
+        /// <summary>HP 자연 회복량: flat HP every <see cref="StatFormula"/> natural-regen pulse (15 s).</summary>
+        HpRegenFlat,
+        /// <summary>MP 자연 회복량: flat MP added to the natural MP pulse (15 s).</summary>
+        MpRegenFlat,
+        /// <summary>일반공격력 무시: the attacker's attack power on basic hits against you is lowered by this (before defense).</summary>
+        BasicAttackIgnore,
+        /// <summary>스킬공격력 무시: the attacker's attack power on skill hits against you is lowered by this.</summary>
+        SkillAttackIgnore,
     }
 
     /// <summary>Stat window tabs (GDD §5.2): 공격 / 방어 / 보조. Legacy = removed 1차 스탯.</summary>
@@ -229,7 +257,7 @@ namespace ProjectJ.Core.Items
 
     public static class ItemStats
     {
-        public const int Count = (int)ItemStat.DropRatePct + 1;
+        public const int Count = (int)ItemStat.SkillAttackIgnore + 1;
 
         /// <summary>HP/MP 재생 values are "% per this many seconds".</summary>
         public const float RegenPeriodSeconds = 5f;
@@ -318,6 +346,11 @@ namespace ProjectJ.Core.Items
                 case ItemStat.CritDamageReductionPct:
                 case ItemStat.StatusResistPct:
                 case ItemStat.StatusDurationReductionPct:
+                case ItemStat.DefensePct:
+                case ItemStat.BasicDefensePct:
+                case ItemStat.SkillDefensePct:
+                case ItemStat.BasicAttackIgnore:
+                case ItemStat.SkillAttackIgnore:
                     return StatCategory.Defense;
                 case ItemStat.MaxHealth:
                 case ItemStat.MaxHealthPct:
@@ -335,6 +368,9 @@ namespace ProjectJ.Core.Items
                 case ItemStat.ExpGainPct:
                 case ItemStat.GoldGainPct:
                 case ItemStat.DropRatePct:
+                case ItemStat.PotionHealFlat:
+                case ItemStat.HpRegenFlat:
+                case ItemStat.MpRegenFlat:
                     return StatCategory.Utility;
                 default:
                     return StatCategory.Attack;
@@ -367,8 +403,8 @@ namespace ProjectJ.Core.Items
                 case ItemStat.StatusTargetDamagePct: return "상태이상 대상 피해 증가";
                 case ItemStat.BossDamagePct: return "보스 피해 증가";
                 case ItemStat.Penetration: return "관통";
-                case ItemStat.BasicArmorIgnorePct: return "일반공격 방어력 무시";
-                case ItemStat.SkillArmorIgnorePct: return "스킬 방어력 무시";
+                case ItemStat.BasicArmorIgnorePct: return "일반공격 방어력 무시율";
+                case ItemStat.SkillArmorIgnorePct: return "스킬 방어력 무시율";
                 case ItemStat.BasicAccuracy: return "일반공격 명중";
                 case ItemStat.SkillAccuracy: return "스킬 명중";
                 case ItemStat.HitRatePct: return "명중률";
@@ -407,6 +443,19 @@ namespace ProjectJ.Core.Items
                 case ItemStat.ExpGainPct: return "경험치 획득";
                 case ItemStat.GoldGainPct: return "골드 획득";
                 case ItemStat.DropRatePct: return "아이템 드롭률";
+                case ItemStat.BasicPenetration: return "일반공격 방어력 무시";
+                case ItemStat.SkillPenetration: return "스킬 방어력 무시";
+                case ItemStat.AttackPct: return "공격력 증가율";
+                case ItemStat.BasicAttackPowerPct: return "일반공격력 증가율";
+                case ItemStat.SkillAttackPowerPct: return "스킬공격력 증가율";
+                case ItemStat.DefensePct: return "방어력 증가율";
+                case ItemStat.BasicDefensePct: return "일반공격 방어력 증가율";
+                case ItemStat.SkillDefensePct: return "스킬 방어력 증가율";
+                case ItemStat.PotionHealFlat: return "HP 물약 회복량";
+                case ItemStat.HpRegenFlat: return "HP 자연 회복량";
+                case ItemStat.MpRegenFlat: return "MP 자연 회복량";
+                case ItemStat.BasicAttackIgnore: return "일반공격력 무시";
+                case ItemStat.SkillAttackIgnore: return "스킬공격력 무시";
                 case ItemStat.Strength: return "힘";
                 case ItemStat.Agility: return "민첩";
                 case ItemStat.Intelligence: return "지능";
@@ -424,6 +473,8 @@ namespace ProjectJ.Core.Items
             {
                 case ItemStat.HpRegenPct:
                 case ItemStat.MpRegen: return $"{DisplayName(stat)} +{value:0.##}%/5초";
+                case ItemStat.HpRegenFlat:
+                case ItemStat.MpRegenFlat: return $"{DisplayName(stat)} +{value:0}/{Growth.StatFormula.NaturalRegenInterval:0}초";
                 case ItemStat.LifestealPct: return $"{DisplayName(stat)} {value:0.#}% (일반 공격)";
                 case ItemStat.CooldownReductionPct:
                 case ItemStat.DamageReductionPct:

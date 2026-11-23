@@ -23,6 +23,33 @@ namespace ProjectJ.Core.AI
 
         public void Clear() => _threat.Clear();
 
+        /// <summary>
+        /// Boss target with a switching margin: keeps <paramref name="current"/> (if still valid) until someone else's threat is
+        /// more than <paramref name="switchRatio"/> × the current target's (1.3 = needs 30% more). Otherwise the top.
+        /// </summary>
+        public T PickTarget(T current, Func<T, bool> isValid, float switchRatio)
+        {
+            var top = Top(isValid);
+            if (current == null || top == null || ReferenceEquals(top, current)) return top;
+            if (isValid != null && !isValid(current)) return top;
+            return this[top] > this[current] * switchRatio ? top : current;
+        }
+
+        /// <summary>Raises <paramref name="who"/> to at least <paramref name="amount"/> threat (도발).</summary>
+        public void RaiseTo(T who, float amount)
+        {
+            if (who == null) return;
+            float have = this[who];
+            if (amount > have) _threat[who] = amount;
+        }
+
+        /// <summary>Highest threat value among valid candidates (0 if none).</summary>
+        public float TopThreat(Func<T, bool> isValid)
+        {
+            var top = Top(isValid);
+            return top != null ? this[top] : 0f;
+        }
+
         /// <summary>Highest threat among candidates accepted by <paramref name="isValid"/>; null if none has threat.</summary>
         public T Top(Func<T, bool> isValid)
         {

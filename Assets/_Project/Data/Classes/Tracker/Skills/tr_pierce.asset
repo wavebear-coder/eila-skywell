@@ -15,7 +15,6 @@ MonoBehaviour:
   Id: tr_pierce
   DisplayName: "\uAD00\uD1B5 \uC0AC\uACA9"
   Shape: 4
-  Combo: 0
   UnlockLevel: 5
   Cooldown: 7
   ManaCost: -1

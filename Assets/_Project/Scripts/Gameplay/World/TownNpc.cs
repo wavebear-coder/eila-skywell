@@ -27,6 +27,11 @@ namespace ProjectJ.Gameplay
         public NpcRole Role;
         public string DisplayName;
         public string Title;
+        /// <summary>Which way the NPC faces the town gate: players stand on this side to talk (travel target).</summary>
+        public Vector3 FrontDirection = Vector3.back;
+
+        /// <summary>Where a walker stops to talk: just in front of the NPC, towards the gate.</summary>
+        public Vector3 FrontPoint => transform.position + FrontDirection * 1.6f;
 
         private Transform _body, _tag;
 

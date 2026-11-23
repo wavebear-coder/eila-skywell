@@ -15,7 +15,6 @@ MonoBehaviour:
   Id: bw_bastion
   DisplayName: "\uC218\uD638\uC758 \uBCBD"
   Shape: 5
-  Combo: 0
   UnlockLevel: 3
   Cooldown: 12
   ManaCost: -1

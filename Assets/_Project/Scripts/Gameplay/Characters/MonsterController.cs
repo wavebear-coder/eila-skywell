@@ -31,24 +31,47 @@ namespace ProjectJ.Gameplay
             _attackTimer.TryTrigger(Time.time - Random.Range(0f, _self.Stats.AttackInterval));
         }
 
-        private void OnEnable() => _self.Revived += OnRevived;
-        private void OnDisable() => _self.Revived -= OnRevived;
+        /// <summary>Seconds a hit keeps a monster provoked (it fights back from outside its aggro range).</summary>
+        public const float ProvokeSeconds = 6f;
+        private float _provokedUntil;
+
+        private void OnEnable()
+        {
+            _self.Revived += OnRevived;
+            _self.Damaged += OnDamaged;
+        }
+
+        private void OnDisable()
+        {
+            _self.Revived -= OnRevived;
+            _self.Damaged -= OnDamaged;
+        }
 
         private void OnRevived()
         {
             State = MonsterState.Idle;
             _body.enabled = true;
+            _provokedUntil = 0f;
+        }
+
+        private void OnDamaged(DamageResult result, Combatant source)
+        {
+            if (source != null && _self.IsEnemyOf(source)) _provokedUntil = Time.time + ProvokeSeconds;
         }
 
         private void Update()
         {
-            var target = CombatantRegistry.FindNearestEnemy(_self);
+            // 도발: the taunter is the target while it lasts.
+            var target = _self.Status.Source(StatusKind.Taunt, Time.time) as Combatant;
+            if (target == null || target.IsDead) target = CombatantRegistry.FindNearestEnemy(_self);
+            else _provokedUntil = Mathf.Max(_provokedUntil, Time.time + 0.5f);
             var senses = new MonsterSenses
             {
                 IsDead = _self.IsDead,
                 HasTarget = target != null,
                 DistanceToTarget = target != null ? CombatantRegistry.FlatDistance(transform.position, target.transform.position) : float.MaxValue,
                 DistanceFromHome = CombatantRegistry.FlatDistance(transform.position, Home),
+                Provoked = Time.time < _provokedUntil && State != MonsterState.Return,
             };
 
             if (!_self.IsDead && !_self.CanAct)

@@ -27,6 +27,8 @@ namespace ProjectJ.Gameplay
 
         public Direction8 CurrentDirection { get; private set; }
         public SpriteRenderer Renderer => _renderer;
+        /// <summary>Extra sprite height (탈것 탑승 중 the rider sits on the mount).</summary>
+        public float RideHeight { get; set; }
 
         public void Setup(Sprite[] rows, float scale)
         {
@@ -86,7 +88,7 @@ namespace ProjectJ.Gameplay
                 bob = Mathf.Abs(Mathf.Sin(_walkPhase)) * 0.08f;
             }
             else _walkPhase = 0f;
-            Vector3 offset = new Vector3(0f, bob, 0f);
+            Vector3 offset = new Vector3(0f, bob + RideHeight, 0f);
             float recoil = 0f;
             if (_recoilAt >= 0f)
             {

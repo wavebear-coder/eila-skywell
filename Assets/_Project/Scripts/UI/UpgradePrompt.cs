@@ -16,7 +16,7 @@ namespace ProjectJ.UI
     {
         public const float Seconds = 5f;
         /// <summary>Upgrades smaller than this (+0.5% 전투력) aren't worth a popup.</summary>
-        public const float MinGain = 0.005f;
+        public const float MinGain = GearBalance.MinUpgradeGain;
 
         private readonly GameObject _root;
         private readonly Image _frame, _timer;
@@ -68,7 +68,7 @@ namespace ProjectJ.UI
         public bool Offer(PlayerProgression progression, ItemInstance item)
         {
             if (progression == null || item == null) return false;
-            float gain = GearBalance.UpgradeGain(progression, item, out var slot);
+            float gain = GearBalance.Compare(progression, item, out var slot, out int before, out int after);
             if (gain < MinGain) return false;
             _item = item;
             _slot = slot;
@@ -76,9 +76,9 @@ namespace ProjectJ.UI
             _frame.color = ItemCatalog.GradeColor(item.Grade);
             ItemSlot.Decorate(_frame, ItemIcons.For(item), item.Enhance > 0 ? $"+{item.Enhance}" : null, null);
             string color = ColorUtility.ToHtmlStringRGB(ItemCatalog.GradeColor(item.Grade));
-            _text.text = $"<color=#{color}>{item.DisplayName}</color>\n<size=22>전투력 <color=#7CFF9A>+{gain * 100f:0.#}%</color></size>";
+            _text.text = $"<color=#{color}>{item.DisplayName}</color>\n<size=22>전투력 <color=#7CFF9A>+{after - before:N0}</color></size>";
             _timer.fillAmount = 1f;
-            if (Debug.isDebugBuild) Debug.Log($"[Upgrade] {item.DisplayName} +{gain * 100f:0.#}% → {slot}");
+            if (Debug.isDebugBuild) Debug.Log($"[Upgrade] {item.DisplayName} 전투력 {before} → {after} → {slot}");
             _root.SetActive(true);
             _root.transform.SetAsLastSibling();
             return true;

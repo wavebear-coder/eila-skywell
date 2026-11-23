@@ -158,9 +158,15 @@ namespace ProjectJ.Tests.PlayMode
             Assert.IsFalse(monster.Status.Has(StatusKind.Stun, Time.time), "Lv.1 방패강타 has no stun any more");
             Assert.Less(monster.Health, monster.Stats.MaxHealth);
 
-            Assert.AreEqual(CastResult.Locked, Caster.TryCast(5), "성채 진압 needs Lv.50");
-            ReachLevel(50);
+            Assert.AreEqual(CastResult.Locked, Caster.TryCast(5), "도발의 함성 needs Lv.20");
+            Assert.AreEqual(CastResult.Locked, Caster.TryCast(6), "성채 진압 needs Lv.50");
+            ReachLevel(20);
             Assert.AreEqual(CastResult.Success, Caster.TryCast(5));
+            Assert.AreSame(Player.Self, monster.Status.Source(StatusKind.Taunt, Time.time), "도발의 함성 taunts");
+            Assert.IsFalse(monster.Status.Has(StatusKind.Stun, Time.time));
+            ReachLevel(50);
+            yield return new WaitForSeconds(0.5f); // global cooldown
+            Assert.AreEqual(CastResult.Success, Caster.TryCast(6));
             Assert.IsTrue(monster.Status.Has(StatusKind.Stun, Time.time));
         }
 
@@ -302,6 +308,70 @@ namespace ProjectJ.Tests.PlayMode
             Vector3 start = monster.transform.position;
             yield return new WaitForSeconds(0.5f);
             Assert.Less(CombatantRegistry.FlatDistance(start, monster.transform.position), 0.05f);
+        }
+
+        // ---------- 스킬 창: HUD 5칸 · 자동 사용 ----------
+
+        [UnityTest]
+        public IEnumerator Hotbar_DefaultsToFirstFive_AndTheSkillWindowRearrangesIt()
+        {
+            yield return Boot(ClassId.Bulwark); // 7 skills
+            var p = Progression;
+            for (int s = 0; s < PlayerProgression.HotbarSize; s++) Assert.AreEqual(s, p.HotbarSkill(s));
+            Assert.IsFalse(p.IsOnHotbar(5), "도발의 함성 starts off the HUD");
+            Assert.IsFalse(p.IsOnHotbar(6), "성채 진압 starts off the HUD");
+
+            p.SetHotbar(4, 6);
+            Assert.AreEqual(6, p.HotbarSkill(4));
+            Assert.IsFalse(p.IsOnHotbar(4), "a skill from outside pushes the slot's skill off the HUD");
+            p.SetHotbar(0, 6); // already on the HUD: swaps with slot 1's skill
+            Assert.AreEqual(6, p.HotbarSkill(0));
+            Assert.AreEqual(0, p.HotbarSkill(4), "방패강타 moved to slot 5");
+            p.ClearHotbar(0);
+            Assert.AreEqual(-1, p.HotbarSkill(0));
+            CollectionAssert.Contains(p.Progress.Hotbar, "bw_retribution", "layout lives in the saved progress");
+
+            ReachLevel(5);
+            Assert.AreEqual(CastResult.Unavailable, Caster.CastHotbar(0), "empty slot");
+            Assert.AreNotEqual(CastResult.Unavailable, Caster.CastHotbar(2), "slot 3 = 응징");
+        }
+
+        [UnityTest]
+        public IEnumerator AutoUse_OffHudSkillsAlways_HudSkillsOnlyInAuto()
+        {
+            yield return Boot(ClassId.Bulwark);
+            var p = Progression;
+            Assert.IsTrue(p.ShouldAutoCast(5, autoMode: false), "HUD 밖 + 자동 ON: any mode");
+            Assert.IsFalse(p.ShouldAutoCast(0, autoMode: false), "HUD skill: not in 평타 mode");
+            Assert.IsTrue(p.ShouldAutoCast(0, autoMode: true), "HUD skill: AUTO mode");
+            p.SetAutoUse(5, false);
+            p.SetAutoUse(0, false);
+            Assert.IsFalse(p.ShouldAutoCast(5, false));
+            Assert.IsFalse(p.ShouldAutoCast(0, true), "자동 OFF wins even in AUTO");
+            CollectionAssert.AreEquivalent(new[] { "bw_taunt", "bw_shield_bash" }, p.Progress.AutoOff);
+            p.SetAutoUse(5, true);
+            Assert.IsTrue(p.ShouldAutoCast(5, false));
+        }
+
+        [UnityTest]
+        public IEnumerator BasicOnlyMode_StillCastsOffHudSkills_WithAutoUseOn()
+        {
+            var before = GameSettings.AutoCombatMode;
+            try
+            {
+                yield return Boot(ClassId.Bulwark);
+                ReachLevel(20);
+                GameSettings.AutoCombatMode = AutoCombatMode.BasicOnly;
+                var monster = TankyMonster(new Vector3(1.5f, 0f, 0f));
+                yield return new WaitForSeconds(1.5f);
+                Assert.Greater(Caster.CooldownFraction(5), 0f, "도발의 함성 (HUD 밖, 자동 ON) was cast");
+                for (int s = 0; s < 5; s++) Assert.AreEqual(0f, Caster.CooldownFraction(s), 1e-4, $"HUD skill {s} stays manual in 평타 mode");
+                Assert.IsTrue(monster.Status.Has(StatusKind.Taunt, Time.time));
+            }
+            finally
+            {
+                GameSettings.AutoCombatMode = before;
+            }
         }
     }
 }

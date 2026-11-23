@@ -1,0 +1,86 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f2965c42a347541f188b89204ca070ac, type: 3}
+  m_Name: MarshToad
+  m_EditorClassIdentifier: ProjectJ.Gameplay::ProjectJ.Gameplay.CharacterData
+  DisplayName: "\uB2AA \uB450\uAEBC\uBE44"
+  Stats:
+    MaxHealth: 3885
+    Attack: 108.6
+    Defense: 67.7
+    CritChance: 0.05
+    CritMultiplier: 1.5
+    MoveSpeed: 2.6
+    AttackRange: 1.4
+    AttackInterval: 1.5
+    Accuracy: 0
+    Evasion: 0
+    SkillDamage: 0
+    BasicAttackDamage: 0
+    CooldownReduction: 0
+    DamageReduction: 0
+    Lifesteal: 0
+    HpRegen: 0
+    MpRegen: 0
+    BasicAttackPower: 0
+    SkillAttackPower: 0
+    DamageBonus: 0
+    StatusTargetDamage: 0
+    BossDamage: 0
+    Penetration: 0
+    BasicArmorIgnore: 0
+    SkillArmorIgnore: 0
+    BasicAccuracy: 0
+    SkillAccuracy: 0
+    BasicCritChance: 0
+    SkillCritChance: 0
+    Maximize: 0
+    CastSpeed: 0
+    StatusHit: 0
+    BasicDefense: 0
+    SkillDefense: 0
+    BasicDamageReduction: 0
+    SkillDamageReduction: 0
+    BasicEvasion: 0
+    SkillEvasion: 0
+    CritResist: 0
+    BasicCritResist: 0
+    SkillCritResist: 0
+    CritDamageReduction: 0
+    StatusResist: 0
+    StatusDurationReduction: 0
+    BasicPenetration: 0
+    SkillPenetration: 0
+    BasicPowerBonus: 0
+    SkillPowerBonus: 0
+    BasicDefenseBonus: 0
+    SkillDefenseBonus: 0
+    BasicAttackIgnore: 0
+    SkillAttackIgnore: 0
+    PotionHealFlat: 0
+    HpRegenFlat: 0
+    MpRegenFlat: 0
+    HealingReceived: 0
+    PotionHeal: 0
+    ManaCostReduction: 0
+    ExpGain: 0
+    GoldGain: 0
+    DropRate: 0
+  Level: 31
+  ExpReward: 346
+  LootTable: {fileID: 11400000, guid: c3f998eb092144af1b8c6cd22097ce88, type: 2}
+  AggroRange: 4
+  LeashRange: 12
+  Evasion: -1
+  Sprites: {fileID: 0}
+  PlaceholderColor: {r: 0.45, g: 0.6, b: 0.4, a: 1}
+  Scale: 0.95

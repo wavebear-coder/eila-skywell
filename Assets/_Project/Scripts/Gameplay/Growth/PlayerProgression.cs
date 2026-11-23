@@ -1,4 +1,5 @@
 using System;
+using ProjectJ.Core.Cosmetics;
 using ProjectJ.Core.Growth;
 using ProjectJ.Core.Items;
 using UnityEngine;
@@ -36,6 +37,41 @@ namespace ProjectJ.Gameplay
         public StatBonus Bonus { get; private set; }
         public EquipmentSet Equipment { get; private set; } = new EquipmentSet();
         public int Level => Progress.Level;
+
+        /// <summary>외형 보관함 (costumes · mount · pet stats); null for raid companions.</summary>
+        public CosmeticCollection Cosmetics { get; private set; }
+        /// <summary>(pet name, new level) — the worn pet leveled up.</summary>
+        public event Action<string, int> PetLevelUp;
+        private string _cosmeticKey;
+
+        /// <summary>Hooks the account's 외형 보관함; worn looks add their stats. Call before or after <see cref="Setup"/>.</summary>
+        public void SetCosmetics(CosmeticCollection cosmetics)
+        {
+            if (Cosmetics != null) Cosmetics.Changed -= OnCosmeticsChanged;
+            Cosmetics = cosmetics;
+            if (Cosmetics != null) Cosmetics.Changed += OnCosmeticsChanged;
+            _cosmeticKey = null;
+            if (Class != null) OnCosmeticsChanged();
+        }
+
+        /// <summary>Recomputes stats only when what is worn (or the pet's level) changed — pet EXP ticks every kill.</summary>
+        private void OnCosmeticsChanged()
+        {
+            string key = CosmeticKey();
+            if (key == _cosmeticKey) return;
+            _cosmeticKey = key;
+            if (Class == null) return;
+            Recalculate(); // SetStats keeps the HP fraction
+            Changed?.Invoke();
+        }
+
+        private string CosmeticKey()
+        {
+            var c = Cosmetics;
+            if (c == null) return "";
+            var pet = c.Equipped(CosmeticKind.Pet);
+            return $"{c.WeaponCostume}/{c.BodyCostume}/{c.Mount}/{c.Pet}:{pet?.DefId}:{pet?.Level}";
+        }
 
         private SetEffectController _setEffects;
 
@@ -80,6 +116,7 @@ namespace ProjectJ.Gameplay
         private void OnDestroy()
         {
             if (Equipment != null) Equipment.Changed -= OnEquipmentChanged;
+            if (Cosmetics != null) Cosmetics.Changed -= OnCosmeticsChanged;
         }
 
         private void OnEquipmentChanged()
@@ -87,6 +124,111 @@ namespace ProjectJ.Gameplay
             Recalculate();
             Changed?.Invoke();
         }
+
+        // ---------- 스킬 HUD 배치 · 자동 사용 (스킬 창) ----------
+
+        /// <summary>Number of skill buttons on the HUD.</summary>
+        public const int HotbarSize = 5;
+
+        /// <summary>Raised when the HUD layout or a 자동 사용 switch changes.</summary>
+        public event Action SkillLayoutChanged;
+
+        private int SkillCount => Class != null && Class.Skills != null ? Class.Skills.Length : 0;
+
+        private int IndexOf(string skillId)
+        {
+            if (string.IsNullOrEmpty(skillId)) return -1;
+            for (int i = 0; i < SkillCount; i++)
+                if (Class.Skills[i] != null && Class.Skills[i].Id == skillId) return i;
+            return -1;
+        }
+
+        /// <summary>Skill index (into the class skill list) on HUD slot <paramref name="slot"/>, or −1 if empty.</summary>
+        public int HotbarSkill(int slot)
+        {
+            if (slot < 0 || slot >= HotbarSize) return -1;
+            var bar = Progress.Hotbar;
+            if (bar == null || bar.Count == 0) return slot < SkillCount ? slot : -1; // default: the first five skills
+            return slot < bar.Count ? IndexOf(bar[slot]) : -1;
+        }
+
+        /// <summary>HUD slot holding skill <paramref name="skillIndex"/>, or −1 when it isn't on the HUD.</summary>
+        public int HotbarSlotOf(int skillIndex)
+        {
+            for (int s = 0; s < HotbarSize; s++)
+                if (HotbarSkill(s) == skillIndex && skillIndex >= 0) return s;
+            return -1;
+        }
+
+        public bool IsOnHotbar(int skillIndex) => HotbarSlotOf(skillIndex) >= 0;
+
+        /// <summary>
+        /// Puts skill <paramref name="skillIndex"/> on HUD slot <paramref name="slot"/>. A skill already on the HUD swaps places
+        /// with the slot's skill; a skill from outside the HUD pushes the slot's skill off the HUD.
+        /// </summary>
+        public void SetHotbar(int slot, int skillIndex)
+        {
+            if (slot < 0 || slot >= HotbarSize || skillIndex < 0 || skillIndex >= SkillCount) return;
+            var ids = CurrentHotbarIds();
+            string id = Class.Skills[skillIndex].Id;
+            int from = Array.IndexOf(ids, id);
+            if (from == slot) return;
+            if (from >= 0) ids[from] = ids[slot]; // swap
+            ids[slot] = id;
+            SaveHotbar(ids);
+        }
+
+        /// <summary>Empties HUD slot <paramref name="slot"/> (the skill keeps working through 자동 사용).</summary>
+        public void ClearHotbar(int slot)
+        {
+            if (slot < 0 || slot >= HotbarSize) return;
+            var ids = CurrentHotbarIds();
+            ids[slot] = "";
+            SaveHotbar(ids);
+        }
+
+        private string[] CurrentHotbarIds()
+        {
+            var ids = new string[HotbarSize];
+            for (int s = 0; s < HotbarSize; s++)
+            {
+                int i = HotbarSkill(s);
+                ids[s] = i >= 0 ? Class.Skills[i].Id : "";
+            }
+            return ids;
+        }
+
+        private void SaveHotbar(string[] ids)
+        {
+            Progress.Hotbar = new System.Collections.Generic.List<string>(ids);
+            SkillLayoutChanged?.Invoke();
+            Changed?.Invoke();
+        }
+
+        /// <summary>자동 사용 switch of skill <paramref name="skillIndex"/> (on unless turned off in the 스킬 window).</summary>
+        public bool AutoUse(int skillIndex)
+        {
+            if (skillIndex < 0 || skillIndex >= SkillCount || Class.Skills[skillIndex] == null) return false;
+            return Progress.AutoOff == null || !Progress.AutoOff.Contains(Class.Skills[skillIndex].Id);
+        }
+
+        public void SetAutoUse(int skillIndex, bool on)
+        {
+            if (skillIndex < 0 || skillIndex >= SkillCount || Class.Skills[skillIndex] == null) return;
+            if (Progress.AutoOff == null) Progress.AutoOff = new System.Collections.Generic.List<string>();
+            string id = Class.Skills[skillIndex].Id;
+            bool changed = on ? Progress.AutoOff.Remove(id) : !Progress.AutoOff.Contains(id);
+            if (!on && changed) Progress.AutoOff.Add(id);
+            if (!changed) return;
+            SkillLayoutChanged?.Invoke();
+            Changed?.Invoke();
+        }
+
+        /// <summary>
+        /// Should auto-combat cast skill <paramref name="skillIndex"/>? HUD 밖 skills: whenever 자동 사용 is on (any mode).
+        /// HUD skills: only in AUTO mode (<paramref name="autoMode"/>) and with 자동 사용 on.
+        /// </summary>
+        public bool ShouldAutoCast(int skillIndex, bool autoMode) => AutoUse(skillIndex) && (autoMode || !IsOnHotbar(skillIndex));
 
         public bool IsUnlocked(SkillData skill) => skill != null && Progress.Level >= skill.UnlockLevel && IsLearned(skill);
 
@@ -105,11 +247,13 @@ namespace ProjectJ.Gameplay
         private void Recalculate()
         {
             var bonus = Equipment.ComputeBonus();
+            Cosmetics?.AddBonusTo(ref bonus);
+            _cosmeticKey = CosmeticKey();
             Bonus = bonus;
             _self.SetStats(StatFormula.Derive(Profile, Progress.Level, bonus));
             _self.HealPower = StatFormula.HealPower(Profile, Progress.Level, bonus);
             MaxMana = StatFormula.MaxMana(Profile, Progress.Level, bonus);
-            ManaRegen = StatFormula.ManaRegen(Progress.Level);
+            ManaRegen = StatFormula.ManaRegen(Progress.Level) + bonus[ItemStat.MpRegenFlat]; // + MP 자연 회복량 (코스튬)
             if (_setEffects != null) _setEffects.Apply(ItemSets.ActiveEffects(Equipment.Slots));
         }
 
@@ -117,7 +261,17 @@ namespace ProjectJ.Gameplay
         {
             if (!EarnsExp || killer != _self || victim == null || victim.Data == null) return;
             int exp = ExpReward.Scale(victim.Data.ExpReward, victim.Data.Level, Progress.Level);
-            GainExp(Mathf.RoundToInt(exp * (1f + Mathf.Max(0f, _self.Stats.ExpGain))));
+            int earned = Mathf.RoundToInt(exp * (1f + Mathf.Max(0f, _self.Stats.ExpGain)));
+            GainExp(earned);
+            GivePetExp(earned);
+        }
+
+        /// <summary>The worn pet earns the same EXP as its owner.</summary>
+        public void GivePetExp(int amount)
+        {
+            var pet = Cosmetics?.Equipped(CosmeticKind.Pet);
+            if (pet == null) return;
+            if (Cosmetics.GainPetExp(amount) > 0) PetLevelUp?.Invoke(pet.Def.Name, pet.Level);
         }
 
         private void LevelUpEffect()

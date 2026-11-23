@@ -5,19 +5,48 @@ using UnityEngine.InputSystem;
 
 namespace ProjectJ.Gameplay
 {
+    /// <summary>사망 원인: who hit the player in the last <see cref="Window"/> seconds before death, biggest first.</summary>
+    public sealed class DeathRecap
+    {
+        public const float Window = 10f;
+
+        public readonly struct Source
+        {
+            public readonly string Name;
+            public readonly int Damage, Hits, Crits;
+
+            public Source(string name, int damage, int hits, int crits)
+            {
+                Name = name;
+                Damage = damage;
+                Hits = hits;
+                Crits = crits;
+            }
+        }
+
+        /// <summary>Who landed the killing blow ("알 수 없음" if nobody did, e.g. a hazard without a source).</summary>
+        public string Killer = "알 수 없음";
+        public int KillingBlow;
+        public int TotalDamage;
+        public float MaxHealth;
+        public System.Collections.Generic.List<Source> Sources = new System.Collections.Generic.List<Source>();
+    }
+
     /// <summary>
     /// Player movement + auto-combat:
     /// - Joystick/WASD moves camera-relative; manual movement cancels auto-chase.
     /// - With no input and <see cref="GameSettings.AutoCombat"/> on, auto-targets the nearest enemy within
-    ///   AutoChaseRange, walks into range and basic-attacks. With it off, the player stands still.
+    ///   the 추적 범위 (<see cref="GameSettings.AutoChaseRange"/>), walks into range and basic-attacks. With it off, the player stands still.
     /// - Holding the attack button (Space / gamepad South / on-screen button) does the same chase-and-attack
     ///   regardless of the auto setting.
     /// </summary>
     [RequireComponent(typeof(CharacterController), typeof(Combatant))]
     public sealed class PlayerController : MonoBehaviour, ICasterHost
     {
-        public float AutoChaseRange = 7f;
-        public float RespawnDelay = 3f;
+        [Tooltip("Chase radius override (raids); 0 = the 설정 추적 범위.")]
+        public float AutoChaseRange;
+        [Tooltip("사망 후 마을 부활까지 (초). The death screen can revive earlier.")]
+        public float RespawnDelay = 30f;
         [Tooltip("Off during raids: a fallen player stays down until the raid ends.")]
         public bool RespawnEnabled = true;
         [Tooltip("Ranged classes draw a tracer for basic attacks.")]
@@ -37,6 +66,16 @@ namespace ProjectJ.Gameplay
 
         public Combatant Self => _self;
 
+        /// <summary>The last death's 사망 원인 (null until the player has died once).</summary>
+        public DeathRecap LastDeath { get; private set; }
+        /// <summary>Seconds until the automatic 마을 부활 (0 when alive or when respawn is disabled, e.g. raids).</summary>
+        public float RespawnRemaining => _self != null && _self.IsDead && RespawnEnabled && _respawnAt >= 0f ? Mathf.Max(0f, _respawnAt - Time.time) : 0f;
+        /// <summary>Raised after the player comes back in town (death screen button or the countdown).</summary>
+        public event System.Action Respawned;
+
+        private readonly System.Collections.Generic.List<(float time, string name, int amount, bool crit)> _recentHits =
+            new System.Collections.Generic.List<(float, string, int, bool)>();
+
         /// <summary>Time.time when HP/MP potions can be drunk again (shared cooldown).</summary>
         public float PotionReadyAt { get; set; }
 
@@ -55,11 +94,35 @@ namespace ProjectJ.Gameplay
         /// <summary>Raised when map travel arrives (true) or is cancelled by the player / death (false).</summary>
         public event System.Action<bool> TravelEnded;
 
-        /// <summary>Starts walking through <paramref name="waypoints"/> (last = destination). Cancels a recall.</summary>
-        public bool BeginTravel(System.Collections.Generic.IList<Vector3> waypoints)
+        /// <summary>What the current travel heads for ("이끼 들판 Lv.5", later quest targets …); null when not traveling.</summary>
+        public string TravelLabel => IsTraveling ? _travelLabel : null;
+        private string _travelLabel;
+
+        /// <summary>
+        /// Metres left along the route (1 world unit = 1 m): to the next waypoint, then waypoint to waypoint. 0 when not traveling.
+        /// </summary>
+        public float TravelRemainingDistance
+        {
+            get
+            {
+                if (!IsTraveling) return 0f;
+                float d = CombatantRegistry.FlatDistance(transform.position, _travel[0]);
+                for (int i = 1; i < _travel.Count; i++) d += CombatantRegistry.FlatDistance(_travel[i - 1], _travel[i]);
+                return d;
+            }
+        }
+
+        /// <summary>
+        /// Starts walking through <paramref name="waypoints"/> (last = destination). Cancels a recall. <paramref name="label"/>
+        /// names the destination for the on-screen distance readout (map travel, quest auto-move …).
+        /// </summary>
+        public bool BeginTravel(System.Collections.Generic.IList<Vector3> waypoints, string label = null)
         {
             if (_self.IsDead || waypoints == null || waypoints.Count == 0) return false;
             if (IsRecalling) CancelRecall();
+            Mount(); // 자동 이동 (맵 이동 · 퀘스트 · 보급) rides automatically
+            _travelLabel = label;
+            _huntHome = null;
             _travel.Clear();
             _travel.AddRange(waypoints);
             CurrentTarget = null;
@@ -106,8 +169,55 @@ namespace ProjectJ.Gameplay
             return true;
         }
 
+
+        // ---------- 탈것 (탑승 / 하차) ----------
+
+        /// <summary>True while riding: the worn mount's speed bonus applies only now.</summary>
+        public bool IsMounted { get; private set; }
+        /// <summary>(mounted) — raised on every 탑승 / 하차.</summary>
+        public event System.Action<bool> MountChanged;
+
+        /// <summary>Worn mount's riding speed bonus in m/s (added to the base move speed); 0 without a mount.</summary>
+        public float MountSpeedBonus
+        {
+            get
+            {
+                if (_progression == null) _progression = GetComponent<PlayerProgression>();
+                return _progression != null && _progression.Cosmetics != null ? _progression.Cosmetics.MountSpeed : 0f;
+            }
+        }
+
+        public bool CanMount => _self != null && !_self.IsDead && MountSpeedBonus > 0f;
+
+        /// <summary>탑승. False without a worn mount (or when dead / already riding).</summary>
+        public bool Mount()
+        {
+            if (IsMounted || !CanMount) return false;
+            IsMounted = true;
+            MountChanged?.Invoke(true);
+            return true;
+        }
+
+        /// <summary>하차 (also automatic on attacking, casting, taking damage, dying or removing the mount).</summary>
+        public bool Dismount()
+        {
+            if (!IsMounted) return false;
+            IsMounted = false;
+            MountChanged?.Invoke(false);
+            return true;
+        }
+
+        /// <summary>탑승 / 하차 button.</summary>
+        public bool ToggleMount() => IsMounted ? Dismount() : Mount();
+
+        private void OnAttackedDismount() => Dismount();
+
+        /// <summary>m/s added to the move speed right now (riding = the mount's speed, on foot = 0).</summary>
+        public float MountSpeedAdd => IsMounted ? MountSpeedBonus : 0f;
+
         /// <summary>Chase radius: never shorter than the attack range plus a margin (ranged classes).</summary>
-        public float EffectiveChaseRange => Mathf.Max(AutoChaseRange, _self.Stats.AttackRange + 3f);
+        public float EffectiveChaseRange =>
+            Mathf.Max(AutoChaseRange > 0f ? AutoChaseRange : GameSettings.AutoChaseRange, _self.Stats.AttackRange + 3f);
 
         public void Configure(ClassData classData)
         {
@@ -157,6 +267,7 @@ namespace ProjectJ.Gameplay
             _attack.Enable();
             _self.Died += OnDied;
             _self.Damaged += OnDamaged;
+            _self.Attacked += OnAttackedDismount;
         }
 
         private void OnDisable()
@@ -165,6 +276,7 @@ namespace ProjectJ.Gameplay
             _attack.Disable();
             _self.Died -= OnDied;
             _self.Damaged -= OnDamaged;
+            _self.Attacked -= OnAttackedDismount;
         }
 
         private void OnDestroy()
@@ -175,15 +287,58 @@ namespace ProjectJ.Gameplay
 
         private void OnDamaged(DamageResult result, Combatant source)
         {
-            if (IsRecalling && result.Amount > 0) CancelRecall();
+            if (IsRecalling && _recallBreaksOnDamage && result.Amount > 0) CancelRecall();
+            if (result.IsMiss || result.Amount <= 0) return;
+            Dismount();
+            float now = Time.time;
+            _lastHurtAt = now;
+            if (source != null && _self.IsEnemyOf(source)) _lastAttacker = source;
+            _recentHits.RemoveAll(h => now - h.time > DeathRecap.Window);
+            _recentHits.Add((now, NameOf(source), result.Amount, result.IsCritical));
         }
 
-        /// <summary>Channel for <paramref name="duration"/> seconds, then teleport. Moving or taking damage cancels.</summary>
-        public bool BeginRecall(Vector3 destination, float duration)
+        private static string NameOf(Combatant source)
+        {
+            if (source == null) return "알 수 없음";
+            var data = source.Data;
+            return data != null ? $"{data.DisplayName} Lv.{data.Level}" : source.name;
+        }
+
+        private DeathRecap BuildRecap()
+        {
+            float now = Time.time;
+            var recap = new DeathRecap { MaxHealth = _self.Stats.MaxHealth };
+            var byName = new System.Collections.Generic.Dictionary<string, (int damage, int hits, int crits)>();
+            foreach (var h in _recentHits)
+            {
+                if (now - h.time > DeathRecap.Window) continue;
+                byName.TryGetValue(h.name, out var t);
+                byName[h.name] = (t.damage + h.amount, t.hits + 1, t.crits + (h.crit ? 1 : 0));
+                recap.TotalDamage += h.amount;
+            }
+            if (_recentHits.Count > 0)
+            {
+                var last = _recentHits[_recentHits.Count - 1];
+                recap.Killer = last.name;
+                recap.KillingBlow = last.amount;
+            }
+            foreach (var pair in byName) recap.Sources.Add(new DeathRecap.Source(pair.Key, pair.Value.damage, pair.Value.hits, pair.Value.crits));
+            recap.Sources.Sort((a, b) => b.Damage.CompareTo(a.Damage));
+            return recap;
+        }
+
+        private bool _recallBreaksOnDamage = true;
+
+        /// <summary>
+        /// Channel for <paramref name="duration"/> seconds, then teleport. Moving cancels; taking damage cancels too unless
+        /// <paramref name="breaksOnDamage"/> is false (자동 귀환 when out of potions — it would never finish mid-fight).
+        /// </summary>
+        public bool BeginRecall(Vector3 destination, float duration, bool breaksOnDamage = true)
         {
             _travel.Clear();
             if (_self.IsDead || IsRecalling) return false;
             _recallTo = destination;
+            _recallBreaksOnDamage = breaksOnDamage;
             _recallDuration = Mathf.Max(0.01f, duration);
             _recallStart = Time.time;
             CurrentTarget = null;
@@ -199,13 +354,48 @@ namespace ProjectJ.Gameplay
 
         private void OnDied()
         {
+            LastDeath = BuildRecap();
+            _recentHits.Clear();
             CancelRecall();
             _respawnAt = Time.time + RespawnDelay;
             _self.IsMoving = false;
             CurrentTarget = null;
         }
 
+        /// <summary>전투 밖 회복: after this many seconds without taking damage (field only — town heals faster)…</summary>
+        public const float OutOfCombatRegenDelay = 4f;
+        /// <summary>…regain this share of max HP per second.</summary>
+        public const float OutOfCombatRegen = 0.03f;
+        private float _lastHurtAt = -999f;
+        [Tooltip("전투 밖 회복 on/off (tests that measure other regen switch it off).")]
+        public bool OutOfCombatRegenEnabled = true;
+
+        /// <summary>True once the player hasn't been hit for <see cref="OutOfCombatRegenDelay"/> seconds.</summary>
+        public bool IsOutOfCombat => Time.time - _lastHurtAt >= OutOfCombatRegenDelay;
+
+        private void TickOutOfCombatRegen()
+        {
+            if (!OutOfCombatRegenEnabled || _self == null || _self.IsDead || !IsOutOfCombat || _self.HealthFraction >= 1f) return;
+            if (SafeZone.IsSafe(_self)) return; // the town has its own (faster) regen
+            _self.Regenerate(_self.Stats.MaxHealth * OutOfCombatRegen * Time.deltaTime);
+        }
+
         private float _hpRegenTimer;
+        private float _naturalHpTimer;
+
+        /// <summary>HP 자연 회복량 (코스튬): a flat amount every 15 s.</summary>
+        private void TickNaturalHp()
+        {
+            if (_self == null || _self.IsDead || _self.Stats.HpRegenFlat <= 0f)
+            {
+                _naturalHpTimer = 0f;
+                return;
+            }
+            _naturalHpTimer += Time.deltaTime;
+            if (_naturalHpTimer < ProjectJ.Core.Growth.StatFormula.NaturalRegenInterval) return;
+            _naturalHpTimer -= ProjectJ.Core.Growth.StatFormula.NaturalRegenInterval;
+            _self.Regenerate(_self.Stats.HpRegenFlat);
+        }
 
         /// <summary>HP 재생 (equipment special option): every 5 s, restore that % of max HP at once.</summary>
         private void TickHpRegen()
@@ -224,6 +414,9 @@ namespace ProjectJ.Gameplay
         private void Update()
         {
             TickHpRegen();
+            TickNaturalHp();
+            TickOutOfCombatRegen();
+            if (IsMounted && (_self.IsDead || MountSpeedBonus <= 0f)) Dismount();
             if (_self.IsDead)
             {
                 if (IsTraveling) CancelTravel();
@@ -262,6 +455,7 @@ namespace ProjectJ.Gameplay
                 if (dir.sqrMagnitude > 1f) dir.Normalize();
                 MoveTowards(dir, Mathf.Clamp01(input.magnitude));
                 CurrentTarget = null;
+                _huntHome = null;
                 if (IsTraveling) CancelTravel(); // the joystick takes over
                 return;
             }
@@ -275,8 +469,64 @@ namespace ProjectJ.Gameplay
             }
         }
 
+        /// <summary>자동 전투 휴식: below this HP share, auto-combat stops pulling new monsters…</summary>
+        public const float RestBelow = 0.4f;
+        /// <summary>…and waits (전투 밖 회복) until HP is back to this share. Monsters that attack meanwhile are fought.</summary>
+        public const float RestUntil = 0.9f;
+        private bool _resting;
+        private Combatant _lastAttacker;
+        private Vector3? _restPoint;
+        /// <summary>The spot 휴식 left; auto-combat walks back to it afterwards.</summary>
+        private Vector3? _huntHome;
+
+        /// <summary>Set by the bootstrap on the 사냥터 map: 휴식 walks to a gap between spots first (<see cref="HuntingGrounds.RestPointNear"/>).</summary>
+        public bool RestAwayFromSpots { get; set; }
+
+        /// <summary>True while 휴식 is walking to its resting place.</summary>
+        public bool IsMovingToRest => IsResting && _restPoint.HasValue &&
+                                      CombatantRegistry.FlatDistance(transform.position, _restPoint.Value) > 0.8f;
+
+        /// <summary>Walks to the 휴식 자리; false once there (or when not used).</summary>
+        private bool MoveToRestPoint()
+        {
+            if (!RestAwayFromSpots) return false;
+            if (!_restPoint.HasValue) _restPoint = HuntingGrounds.RestPointNear(transform.position);
+            if (CombatantRegistry.FlatDistance(transform.position, _restPoint.Value) <= 0.8f) return false;
+            if (_self.CanMove) MoveTowards(CombatService.FlatDirection(transform.position, _restPoint.Value), 1f);
+            else Idle();
+            return true;
+        }
+
+        /// <summary>True while auto-combat waits for HP to recover before pulling the next monster.</summary>
+        public bool IsResting => _resting && _self != null && !_self.IsDead;
+
+        /// <summary>Updates the 휴식 state; true = don't look for a new fight this frame.</summary>
+        private bool TickRest()
+        {
+            bool auto = GameSettings.AutoCombat && !IsAttackHeld && !SafeZone.IsSafe(_self);
+            if (!auto || _self.HealthFraction >= RestUntil) _resting = false;
+            else if (!_resting && _self.HealthFraction < RestBelow)
+            {
+                _resting = true;
+                if (RestAwayFromSpots) _huntHome = HuntingGrounds.NearestSpot(transform.position).Position;
+            }
+            if (!_resting) _restPoint = null;
+            if (!_resting) return false;
+            // A monster hitting us while we rest gets fought (and only that one).
+            bool underAttack = _lastAttacker != null && !_lastAttacker.IsDead && Time.time - _lastHurtAt < 1.5f;
+            if (!underAttack) return true;
+            if (CurrentTarget == null || CurrentTarget.IsDead) CurrentTarget = _lastAttacker;
+            return false;
+        }
+
         private void AutoCombat()
         {
+            if (TickRest())
+            {
+                CurrentTarget = null;
+                if (!MoveToRestPoint()) Idle();
+                return;
+            }
             if (CurrentTarget == null || CurrentTarget.IsDead ||
                 CombatantRegistry.FlatDistance(transform.position, CurrentTarget.transform.position) > EffectiveChaseRange)
             {
@@ -285,9 +535,18 @@ namespace ProjectJ.Gameplay
 
             if (CurrentTarget == null)
             {
+                // After 휴식: walk back into the spot that was being hunted.
+                if (_huntHome.HasValue && !IsAttackHeld && CombatantRegistry.FlatDistance(transform.position, _huntHome.Value) > 1.5f)
+                {
+                    if (_self.CanMove) MoveTowards(CombatService.FlatDirection(transform.position, _huntHome.Value), 1f);
+                    else Idle();
+                    return;
+                }
+                _huntHome = null;
                 Idle();
                 return;
             }
+            if (!_resting) _huntHome = null; // fighting back during 휴식 keeps the way home
 
             Vector3 toTarget = CombatService.FlatDirection(transform.position, CurrentTarget.transform.position);
             float distance = CombatantRegistry.FlatDistance(transform.position, CurrentTarget.transform.position);
@@ -300,7 +559,7 @@ namespace ProjectJ.Gameplay
 
             Idle();
             if (toTarget != Vector3.zero) _self.Facing = toTarget;
-            if (GameSettings.AutoSkills && TryAutoSkill()) return;
+            if (TryAutoSkill(GameSettings.AutoSkills)) return;
             _attackTimer.Duration = _self.Stats.AttackInterval;
             if (_attackTimer.TryTrigger(Time.time))
             {
@@ -312,16 +571,19 @@ namespace ProjectJ.Gameplay
         }
 
         /// <summary>
-        /// 자동 AUTO: casts the first skill (slot order) that is ready, affordable and worth it at the current target
-        /// (<see cref="SkillCaster.IsUsefulAgainst"/>). 샘·축복 are cast when the player is below 70% HP.
+        /// 자동 사용: casts the first skill (slot order) that is ready, affordable and worth it at the current target
+        /// (<see cref="SkillCaster.IsUsefulAgainst"/>) and allowed by the 스킬 window — HUD 밖 skills with 자동 사용 on in any
+        /// combat, HUD skills only in AUTO mode (<paramref name="autoMode"/>). 샘·축복 are cast below 70% HP.
         /// </summary>
-        private bool TryAutoSkill()
+        private bool TryAutoSkill(bool autoMode)
         {
             if (_caster == null) _caster = GetComponent<SkillCaster>();
             if (_caster == null) return false;
+            if (_progression == null) _progression = GetComponent<PlayerProgression>();
             for (int slot = 0; slot < _caster.Skills.Count; slot++)
             {
-                if (!_caster.CanCastNow(slot)) continue;
+                bool allowed = _progression != null ? _progression.ShouldAutoCast(slot, autoMode) : autoMode;
+                if (!allowed || !_caster.CanCastNow(slot)) continue;
                 var skill = _caster.SkillAt(slot);
                 bool heal = skill.Shape == SkillShape.HealingWell || skill.Shape == SkillShape.Blessing;
                 bool useful = heal ? _self.HealthFraction < AutoHealBelow : _caster.IsUsefulAgainst(slot, CurrentTarget);
@@ -342,10 +604,11 @@ namespace ProjectJ.Gameplay
             }
             _self.Facing = direction;
             _self.IsMoving = true;
-            _body.SimpleMove(direction * (_self.Stats.MoveSpeed * speedFactor * _self.SpeedFactor));
+            _body.SimpleMove(direction * ((_self.Stats.MoveSpeed + MountSpeedAdd) * speedFactor * _self.SpeedFactor));
         }
 
         private SkillCaster _caster;
+        private PlayerProgression _progression;
 
         private void Idle()
         {
@@ -360,6 +623,15 @@ namespace ProjectJ.Gameplay
             var cam = Camera.main != null ? Camera.main.GetComponent<QuarterViewCamera>() : null;
             if (cam != null && cam.Target == transform) cam.SnapToTarget();
             _self.Revive();
+            Respawned?.Invoke();
+        }
+
+        /// <summary>마을에서 부활하기 (death screen): come back in town now instead of waiting for the countdown.</summary>
+        public bool RespawnInTown()
+        {
+            if (_self == null || !_self.IsDead || !RespawnEnabled) return false;
+            Respawn();
+            return true;
         }
 
         /// <summary>Moves the player instantly (CharacterController must be disabled to move it).</summary>

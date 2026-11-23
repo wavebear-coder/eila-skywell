@@ -13,6 +13,10 @@ namespace ProjectJ.UI
         private readonly Text _status, _shakeLabel;
         private readonly Image _shakeBg, _fpsBg, _potionBg;
         private readonly Text _fpsLabel, _potionLabel, _potionHpLabel;
+        private readonly Image _dismantleBg, _recallBg;
+        private readonly Text _dismantleLabel, _recallLabel, _chaseLabel;
+        private readonly Image _supplyBg, _sellBg, _bagRecallBg, _returnBg, _storeBg;
+        private readonly Text _supplyLabel, _supplyCountLabel, _sellLabel, _bagRecallLabel, _returnLabel, _storeLabel;
 
         public bool IsOpen => _root.activeSelf;
 
@@ -23,7 +27,7 @@ namespace ProjectJ.UI
             _root = dim.gameObject;
 
             var frame = NewImage("Frame", dim.transform, new Color(0.08f, 0.09f, 0.12f, 0.97f)).rectTransform;
-            Anchor(frame, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1000f, 600f));
+            Anchor(frame, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1380f, 860f));
 
             var title = NewText("Title", frame, 40, TextAnchor.MiddleLeft);
             Anchor(title.rectTransform, new Vector2(0f, 1f), new Vector2(200f, -55f), new Vector2(300f, 60f));
@@ -86,6 +90,87 @@ namespace ProjectJ.UI
             _potionHpLabel = NewText("AutoPotionHp", frame, 26, TextAnchor.MiddleCenter);
             Anchor(_potionHpLabel.rectTransform, new Vector2(1f, 1f), new Vector2(-190f, -390f), new Vector2(160f, 64f));
             _potionHpLabel.supportRichText = true;
+
+            // 물약 소진 시 자동 귀환
+            var recall = NewButton(frame, "AutoRecallToggle", "", 26, Color.white, () =>
+            {
+                GameSettings.AutoRecallWhenOutOfPotions = !GameSettings.AutoRecallWhenOutOfPotions;
+                RefreshShake();
+            });
+            Anchor(recall.background.rectTransform, new Vector2(1f, 1f), new Vector2(-190f, -470f), new Vector2(300f, 64f));
+            _recallBg = recall.background;
+            _recallLabel = recall.label;
+
+            // 자동 분해: 끔 → 노말 → 매직 이하 → 고급 이하 → 끔
+            var dismantle = NewButton(frame, "AutoDismantleCycle", "", 26, Color.white, () =>
+            {
+                int g = GameSettings.AutoDismantleGrade + 1;
+                GameSettings.AutoDismantleGrade = g > GameSettings.AutoDismantleMaxGrade ? -1 : g;
+                RefreshShake();
+            });
+            Anchor(dismantle.background.rectTransform, new Vector2(1f, 1f), new Vector2(-190f, -550f), new Vector2(300f, 64f));
+            _dismantleBg = dismantle.background;
+            _dismantleLabel = dismantle.label;
+            _dismantleLabel.supportRichText = true;
+
+            // 자동 전투 추적 범위: − [추적 7m] +
+            var chaseMinus = NewButton(frame, "ChaseRangeDown", "−", 36, new Color(0.3f, 0.32f, 0.38f), () => StepChase(-1));
+            Anchor(chaseMinus.background.rectTransform, new Vector2(1f, 1f), new Vector2(-305f, -630f), new Vector2(70f, 64f));
+            var chasePlus = NewButton(frame, "ChaseRangeUp", "+", 36, new Color(0.3f, 0.32f, 0.38f), () => StepChase(1));
+            Anchor(chasePlus.background.rectTransform, new Vector2(1f, 1f), new Vector2(-75f, -630f), new Vector2(70f, 64f));
+            _chaseLabel = NewText("ChaseRange", frame, 26, TextAnchor.MiddleCenter);
+            Anchor(_chaseLabel.rectTransform, new Vector2(1f, 1f), new Vector2(-190f, -630f), new Vector2(160f, 64f));
+            _chaseLabel.supportRichText = true;
+
+            // 자동 보급 column (left of the toggles).
+            var supplyCaption = NewText("SupplyCaption", frame, 24, TextAnchor.MiddleCenter);
+            Anchor(supplyCaption.rectTransform, new Vector2(1f, 1f), new Vector2(-530f, -105f), new Vector2(300f, 34f));
+            supplyCaption.text = "자동 보급 (마을 귀환 시)";
+            supplyCaption.color = new Color(1f, 1f, 1f, 0.6f);
+            (Image, Text) Toggle(string name, float y, System.Action onClick)
+            {
+                var b = NewButton(frame, name, "", 26, Color.white, () =>
+                {
+                    onClick();
+                    RefreshShake();
+                });
+                Anchor(b.background.rectTransform, new Vector2(1f, 1f), new Vector2(-530f, y), new Vector2(300f, 64f));
+                b.label.supportRichText = true;
+                return (b.background, b.label);
+            }
+            (_supplyBg, _supplyLabel) = Toggle("AutoSupplyToggle", -150f, () => GameSettings.AutoSupply = !GameSettings.AutoSupply);
+            var supplyMinus = NewButton(frame, "SupplyDown", "−", 36, new Color(0.3f, 0.32f, 0.38f),
+                () => { GameSettings.AutoSupplyPotions -= GameSettings.SupplyPotionsStep; RefreshShake(); });
+            Anchor(supplyMinus.background.rectTransform, new Vector2(1f, 1f), new Vector2(-645f, -230f), new Vector2(70f, 64f));
+            var supplyPlus = NewButton(frame, "SupplyUp", "+", 36, new Color(0.3f, 0.32f, 0.38f),
+                () => { GameSettings.AutoSupplyPotions += GameSettings.SupplyPotionsStep; RefreshShake(); });
+            Anchor(supplyPlus.background.rectTransform, new Vector2(1f, 1f), new Vector2(-415f, -230f), new Vector2(70f, 64f));
+            _supplyCountLabel = NewText("SupplyCount", frame, 24, TextAnchor.MiddleCenter);
+            Anchor(_supplyCountLabel.rectTransform, new Vector2(1f, 1f), new Vector2(-530f, -230f), new Vector2(160f, 64f));
+            _supplyCountLabel.supportRichText = true;
+            (_sellBg, _sellLabel) = Toggle("AutoSellCycle", -310f, () =>
+            {
+                int g = GameSettings.AutoSellGrade + 1;
+                GameSettings.AutoSellGrade = g > GameSettings.AutoDismantleMaxGrade ? -1 : g;
+            });
+            (_bagRecallBg, _bagRecallLabel) = Toggle("BagFullRecallToggle", -390f,
+                () => GameSettings.AutoRecallWhenBagFull = !GameSettings.AutoRecallWhenBagFull);
+            (_storeBg, _storeLabel) = Toggle("AutoStoreToggle", -470f, () => GameSettings.AutoStore = !GameSettings.AutoStore);
+            (_returnBg, _returnLabel) = Toggle("ReturnAfterSupplyToggle", -550f,
+                () => GameSettings.ReturnAfterSupply = !GameSettings.ReturnAfterSupply);
+
+            var hint = NewText("Hints", frame, 22, TextAnchor.UpperLeft);
+            var hrt = hint.rectTransform;
+            hrt.anchorMin = hrt.anchorMax = new Vector2(0f, 1f);
+            hrt.pivot = new Vector2(0f, 1f);
+            hrt.anchoredPosition = new Vector2(60f, -450f);
+            hrt.sizeDelta = new Vector2(560f, 220f);
+            hint.horizontalOverflow = HorizontalWrapMode.Wrap;
+            hint.color = new Color(1f, 1f, 1f, 0.55f);
+            hint.text = "· 자동 귀환: HP 물약이 다 떨어지면 마을로 돌아갑니다\n" +
+                        "· 자동 분해: 주운 장비 중 선택 등급 이하를 바로 파편 조각으로 (더 좋은 장비·잠금은 제외)\n" +
+                        "· 추적 범위: 자동 전투가 적을 찾아 쫓아가는 거리\n" +
+                        "· 자동 보급: 귀환하면 잡화상 모라에게 걸어가 자동 판매(▲·잠금 제외)와 HP 물약 구매 → 그래도 가방이 가득하면 창고지기 구스타에게 보관(▲·잠금 제외) → 자동 귀환이었으면 사냥터로 복귀";
             RefreshShake();
 
             // Confirmation overlay.
@@ -109,6 +194,17 @@ namespace ProjectJ.UI
 
             _root.SetActive(false);
         }
+
+        private void StepChase(int direction)
+        {
+            GameSettings.AutoChaseRange = GameSettings.StepChaseRange(GameSettings.AutoChaseRange, direction);
+            RefreshShake();
+        }
+
+        private static string DismantleText(int grade) =>
+            grade < 0 ? "자동 분해 끔"
+            : grade == 0 ? $"자동 분해: {Core.Items.ItemGrades.DisplayName(Core.Items.ItemGrade.Normal)}"
+            : $"자동 분해: {Core.Items.ItemGrades.DisplayName((Core.Items.ItemGrade)grade)} 이하";
 
         private void StepPotionHp(int direction)
         {
@@ -138,6 +234,32 @@ namespace ProjectJ.UI
             if (_potionHpLabel != null)
                 _potionHpLabel.text = $"HP <color=#FFD25A>{GameSettings.AutoPotionHpPercent}%</color> 이하" +
                                       (auto ? "" : "\n<size=18><color=#888888>(꺼짐)</color></size>");
+            if (_recallBg == null) return; // built after the potion rows
+            bool recall = GameSettings.AutoRecallWhenOutOfPotions;
+            _recallBg.color = recall ? new Color(0.25f, 0.62f, 0.95f, 0.9f) : new Color(0.2f, 0.2f, 0.24f, 0.9f);
+            _recallLabel.text = recall ? "물약 소진 시 귀환 ON" : "물약 소진 시 귀환 OFF";
+            if (_dismantleBg == null) return;
+            int grade = GameSettings.AutoDismantleGrade;
+            _dismantleBg.color = grade >= 0 ? new Color(0.3f, 0.45f, 0.6f, 0.95f) : new Color(0.2f, 0.2f, 0.24f, 0.9f);
+            _dismantleLabel.text = DismantleText(grade);
+            if (_chaseLabel != null) _chaseLabel.text = $"추적 <color=#FFD25A>{GameSettings.AutoChaseRange}m</color>";
+            if (_supplyBg == null) return;
+            Color On(bool on) => on ? new Color(0.25f, 0.62f, 0.95f, 0.9f) : new Color(0.2f, 0.2f, 0.24f, 0.9f);
+            bool supply = GameSettings.AutoSupply;
+            _supplyBg.color = On(supply);
+            _supplyLabel.text = supply ? "자동 보급 ON" : "자동 보급 OFF";
+            _supplyCountLabel.text = $"HP 물약 <color=#FFD25A>{GameSettings.AutoSupplyPotions}</color>개";
+            int sell = GameSettings.AutoSellGrade;
+            _sellBg.color = sell >= 0 ? new Color(0.85f, 0.55f, 0.2f, 0.95f) : new Color(0.2f, 0.2f, 0.24f, 0.9f);
+            _sellLabel.text = sell < 0 ? "자동 판매 끔"
+                : sell == 0 ? $"자동 판매: {Core.Items.ItemGrades.DisplayName(Core.Items.ItemGrade.Normal)}"
+                : $"자동 판매: {Core.Items.ItemGrades.DisplayName((Core.Items.ItemGrade)sell)} 이하";
+            _bagRecallBg.color = On(GameSettings.AutoRecallWhenBagFull);
+            _bagRecallLabel.text = GameSettings.AutoRecallWhenBagFull ? "가방 가득 시 귀환 ON" : "가방 가득 시 귀환 OFF";
+            _storeBg.color = On(GameSettings.AutoStore);
+            _storeLabel.text = GameSettings.AutoStore ? "판매 후 가득하면 창고 보관 ON" : "판매 후 가득하면 창고 보관 OFF";
+            _returnBg.color = On(GameSettings.ReturnAfterSupply);
+            _returnLabel.text = GameSettings.ReturnAfterSupply ? "보급 후 사냥터 복귀 ON" : "보급 후 사냥터 복귀 OFF";
         }
 
         public void Refresh()

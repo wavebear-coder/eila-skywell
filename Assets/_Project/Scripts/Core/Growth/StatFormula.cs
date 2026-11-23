@@ -32,8 +32,11 @@ namespace ProjectJ.Core.Growth
         public static float MaxMana(in ClassGrowthProfile profile, int level, StatBonus equipment = default) =>
             Math.Max(1f, profile.BaseMana + profile.ManaPerLevel * Math.Max(0, level - 1) + equipment[ItemStat.MaxMana]);
 
-        /// <summary>자연 MP 재생 comes in one pulse every this many seconds.</summary>
-        public const float ManaRegenInterval = 30f;
+        /// <summary>자연 회복 (HP 자연 회복량 · MP 자연 재생) comes in one pulse every this many seconds.</summary>
+        public const float NaturalRegenInterval = 15f;
+
+        /// <summary>자연 MP 재생 pulse period (= <see cref="NaturalRegenInterval"/>).</summary>
+        public const float ManaRegenInterval = NaturalRegenInterval;
 
         /// <summary>
         /// 자연 MP 재생 per pulse (every <see cref="ManaRegenInterval"/> s): a fixed amount by level, 30 + 5 per level.

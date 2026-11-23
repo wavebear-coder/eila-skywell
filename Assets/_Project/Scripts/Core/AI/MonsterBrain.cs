@@ -15,6 +15,8 @@ namespace ProjectJ.Core.AI
         public bool HasTarget;
         public float DistanceToTarget;
         public float DistanceFromHome;
+        /// <summary>Hit by an enemy recently: fights back even from outside its aggro range (ranged attackers).</summary>
+        public bool Provoked;
     }
 
     public struct MonsterTuning
@@ -51,7 +53,7 @@ namespace ProjectJ.Core.AI
             if (senses.DistanceToTarget <= tuning.AttackRange) return MonsterState.Attack;
 
             bool engaged = current == MonsterState.Chase || current == MonsterState.Attack;
-            if (engaged || senses.DistanceToTarget <= tuning.AggroRange) return MonsterState.Chase;
+            if (engaged || senses.Provoked || senses.DistanceToTarget <= tuning.AggroRange) return MonsterState.Chase;
 
             return MonsterState.Idle;
         }

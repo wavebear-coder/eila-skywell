@@ -23,6 +23,16 @@ namespace ProjectJ.Tests.EditMode
         }
 
         [Test]
+        public void Provoked_ChasesEvenOutsideAggro()
+        {
+            var s = Senses(toTarget: 10f);
+            s.Provoked = true;
+            Assert.AreEqual(MonsterState.Chase, MonsterBrain.Decide(MonsterState.Idle, s, Tuning));
+            s.DistanceFromHome = 13f;
+            Assert.AreEqual(MonsterState.Return, MonsterBrain.Decide(MonsterState.Chase, s, Tuning), "the leash still wins");
+        }
+
+        [Test]
         public void TargetInsideAggro_Chases()
         {
             Assert.AreEqual(MonsterState.Chase, MonsterBrain.Decide(MonsterState.Idle, Senses(toTarget: 5f), Tuning));

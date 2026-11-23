@@ -27,8 +27,9 @@ namespace ProjectJ.Tests.EditMode
         public void EachClass_HasSixSkills_UnlockingAt1_3_5_8_12_50_WithUniqueIds(ClassId id)
         {
             var c = DefaultContent.CreateClass(id);
-            Assert.AreEqual(6, c.Skills.Length);
-            CollectionAssert.AreEqual(new[] { 1, 3, 5, 8, 12, 50 }, System.Array.ConvertAll(c.Skills, s => s.UnlockLevel));
+            // 방벽수 also has 도발의 함성 at Lv.20 (7 skills).
+            var expected = id == ClassId.Bulwark ? new[] { 1, 3, 5, 8, 12, 20, 50 } : new[] { 1, 3, 5, 8, 12, 50 };
+            CollectionAssert.AreEqual(expected, System.Array.ConvertAll(c.Skills, s => s.UnlockLevel));
             var all = new HashSet<string>();
             foreach (var other in DefaultContent.AllClasses)
                 foreach (var s in DefaultContent.CreateClass(other).Skills)
@@ -46,7 +47,8 @@ namespace ProjectJ.Tests.EditMode
                 if (s.UnlockLevel < 50)
                 {
                     Assert.IsFalse(control, $"{s.DisplayName} (Lv.{s.UnlockLevel}) has {s.Status}");
-                    Assert.IsTrue(s.Status == StatusKind.None || s.Status == StatusKind.Mark || s.Status == StatusKind.AttackUp, s.DisplayName);
+                    Assert.IsTrue(s.Status == StatusKind.None || s.Status == StatusKind.Mark || s.Status == StatusKind.AttackUp ||
+                                  (s.Status == StatusKind.Taunt && id == ClassId.Bulwark), s.DisplayName);
                 }
                 else if (control) lv50Control++;
             }

@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0f7238e7913344c6db1f44cffdfcf0d5, type: 3}
+  m_Name: rng_t7
+  m_EditorClassIdentifier: ProjectJ.Gameplay::ProjectJ.Gameplay.ItemData
+  Id: rng_t7
+  DisplayName: "\uC6A9\uC554\uC2EC \uBC18\uC9C0"
+  ShortName: "\uBC18\uC9C0"
+  SlotType: 7
+  MainStat: 3
+  MainBase: 15
+  MainPerLevel: 0.5
+  SubStat: 0
+  SubBase: 1.2
+  SubPerLevel: 0.3
+  Tier: 7
+  TierMultiplier: 1.9
+  ClassExclusive: 0
+  RequiredClass: 0
+  IconKey: 
+  OptionPool: 00000000030000000c0000001b0000001600000017000000i
+  SetId: 

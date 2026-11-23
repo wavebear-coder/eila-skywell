@@ -15,7 +15,6 @@ MonoBehaviour:
   Id: wk_purify
   DisplayName: "\uC815\uD654\uC758 \uBE5B"
   Shape: 2
-  Combo: 0
   UnlockLevel: 1
   Cooldown: 3
   ManaCost: -1

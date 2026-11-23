@@ -35,7 +35,7 @@ namespace ProjectJ.Gameplay
                         atk: 5.5f, def: 0.55f, hp: 36f, mana: 70f, manaPer: 7f, acc: 2f, eva: 1f, heal: 1.08f, healPer: 0.005f,
                         ranged: false, CreateBulwarkSkills());
                 case ClassId.BladeDancer:
-                    return Class(id, "칼날무희", "근접 딜러", ClassMechanic.Combo,
+                    return Class(id, "칼날무희", "근접 딜러", ClassMechanic.None,
                         Body("BladeDancer", "칼날무희", hp: 320f, atk: 28f, def: 10f, crit: 0.15f, critMult: 1.6f,
                             move: 4.75f, range: 1.6f, interval: 0.7f, new Color(0.86f, 0.32f, 0.38f), 1f),
                         atk: 7.9f, def: 0.32f, hp: 23f, mana: 67f, manaPer: 7f, acc: 3f, eva: 3f, heal: 1.06f, healPer: 0.005f,
@@ -79,6 +79,8 @@ namespace ProjectJ.Gameplay
                 new Color(0.8f, 0.65f, 0.4f)),
             Skill("bw_rampart_charge", "성채 돌진", SkillShape.Dash, unlock: 12, cooldown: 12f, mult: 1.8f, range: 5f, radius: 1.5f,
                 new Color(0.45f, 0.7f, 1f)),
+            Skill("bw_taunt", "도발의 함성", SkillShape.Circle, unlock: 20, cooldown: 12f, mult: 0.3f, range: 0f, radius: 6f,
+                new Color(1f, 0.55f, 0.35f), status: StatusKind.Taunt, statusDuration: 4f),
             Skill("bw_subjugate", "성채 진압", SkillShape.Circle, unlock: 50, cooldown: 15f, mult: 1.6f, range: 0f, radius: 3.2f,
                 new Color(0.5f, 0.7f, 1f), status: StatusKind.Stun, statusDuration: 1.5f),
         };
@@ -86,17 +88,17 @@ namespace ProjectJ.Gameplay
         public static SkillData[] CreateBladeDancerSkills() => new[]
         {
             Skill("bd_gale_slash", "질풍베기", SkillShape.Dash, unlock: 1, cooldown: 4f, mult: 1.4f, range: 4f, radius: 1.2f,
-                new Color(0.55f, 0.85f, 1f), combo: ComboRole.Builder),
+                new Color(0.55f, 0.85f, 1f)),
             Skill("bd_whirl_dance", "회오리춤", SkillShape.Circle, unlock: 3, cooldown: 6f, mult: 1.1f, range: 0f, radius: 2.5f,
-                new Color(1f, 0.8f, 0.35f), combo: ComboRole.Builder),
+                new Color(1f, 0.8f, 0.35f)),
             Skill("bd_falling_petal", "낙화일섬", SkillShape.SingleTarget, unlock: 5, cooldown: 8f, mult: 2.2f, range: 3f, radius: 0f,
-                new Color(1f, 0.45f, 0.6f), combo: ComboRole.Finisher),
+                new Color(1f, 0.45f, 0.6f)),
             Skill("bd_wind_cleave", "바람가르기", SkillShape.Line, unlock: 8, cooldown: 5f, mult: 1.5f, range: 6f, radius: 0.8f,
-                new Color(0.6f, 1f, 0.9f), combo: ComboRole.Builder),
+                new Color(0.6f, 1f, 0.9f)),
             Skill("bd_heaven_storm", "천풍난무", SkillShape.Circle, unlock: 12, cooldown: 14f, mult: 3.0f, range: 0f, radius: 3f,
-                new Color(1f, 0.55f, 0.85f), combo: ComboRole.Finisher),
+                new Color(1f, 0.55f, 0.85f)),
             Skill("bd_blade_prison", "칼날 감옥", SkillShape.Circle, unlock: 50, cooldown: 14f, mult: 1.8f, range: 0f, radius: 2.8f,
-                new Color(1f, 0.6f, 0.7f), combo: ComboRole.Builder, status: StatusKind.Root, statusDuration: 1.5f),
+                new Color(1f, 0.6f, 0.7f), status: StatusKind.Root, statusDuration: 1.5f),
         };
 
         public static SkillData[] CreateAstromancerSkills() => new[]
@@ -165,41 +167,104 @@ namespace ProjectJ.Gameplay
                 new Color(0.45f, 0.75f, 0.95f), 1.25f, CreateGolemLoot(items ?? CreateItems()));
 
         /// <summary>
-        /// GDD §6: the 9 field species in level order — 3 per region, each covering a third of its levels
-        /// (<see cref="HuntingGrounds.SpeciesIndex"/>). Stats sit on <see cref="MonsterCurve"/> × a per-species shape and
-        /// are rescaled to each spot's level at runtime.
+        /// GDD §6: the 27 field species in level order — 3 per region, each covering a third of its levels
+        /// (<see cref="HuntingGrounds.SpeciesIndex"/>, base level = <see cref="HuntingGrounds.SpeciesBaseLevel"/>). Stats sit
+        /// on <see cref="MonsterCurve"/> × a per-species shape and are rescaled to each spot's level at runtime.
         /// </summary>
         public static CharacterData[] CreateFieldSpecies(ItemData[] items = null)
         {
             items = items ?? CreateItems();
-            var moss = CreateMossLoot(items);
-            var thorn = CreateThornshellLoot(items);
-            var golem = CreateGolemLoot(items);
+            var loot = CreateRegionLoots(items);
+            int L(int index) => HuntingGrounds.SpeciesBaseLevel(index);
             var all = new[]
             {
+                // 1구역 해오름 평원
                 CreateMossBlob(items),
-                Species("GrassRat", "풀숲 들쥐", 4, 0.85f, 1.1f, 0.8f, move: 3.2f, range: 1.2f, interval: 1.1f,
-                    new Color(0.62f, 0.52f, 0.36f), 0.7f, moss),
-                Species("MossTortoise", "이끼 거북", 7, 1.15f, 0.9f, 1.15f, move: 2.2f, range: 1.4f, interval: 1.8f,
-                    new Color(0.33f, 0.55f, 0.34f), 1.0f, moss),
+                Species("GrassRat", "풀숲 들쥐", L(1), 0.85f, 1.1f, 0.8f, move: 3.2f, range: 1.2f, interval: 1.1f,
+                    new Color(0.62f, 0.52f, 0.36f), 0.7f, loot[0]),
+                Species("MossTortoise", "이끼 거북", L(2), 1.15f, 0.9f, 1.15f, move: 2.2f, range: 1.4f, interval: 1.8f,
+                    new Color(0.33f, 0.55f, 0.34f), 1.0f, loot[0]),
                 CreateThornshell(items),
-                Species("BrambleWolf", "덤불 늑대", 14, 0.9f, 1.15f, 0.85f, move: 3.4f, range: 1.5f, interval: 1.2f,
-                    new Color(0.55f, 0.45f, 0.4f), 0.95f, thorn),
-                Species("ThornSprite", "가시 정령", 17, 0.8f, 1.2f, 0.9f, move: 3f, range: 1.6f, interval: 1.3f,
-                    new Color(0.85f, 0.42f, 0.56f), 0.85f, thorn),
-                Species("CrystalBeetle", "수정 갑충", 20, 1f, 1f, 1.15f, move: 2.7f, range: 1.4f, interval: 1.5f,
-                    new Color(0.5f, 0.8f, 0.9f), 0.9f, golem),
+                Species("BrambleWolf", "덤불 늑대", L(4), 0.9f, 1.0f, 0.85f, move: 3.4f, range: 1.5f, interval: 1.2f,
+                    new Color(0.55f, 0.45f, 0.4f), 0.95f, loot[1]),
+                Species("ThornSprite", "가시 정령", L(5), 0.8f, 1.05f, 0.9f, move: 3f, range: 1.6f, interval: 1.3f,
+                    new Color(0.85f, 0.42f, 0.56f), 0.85f, loot[1]),
+                Species("CrystalBeetle", "수정 갑충", L(6), 1f, 1f, 1.15f, move: 2.7f, range: 1.4f, interval: 1.5f,
+                    new Color(0.5f, 0.8f, 0.9f), 0.9f, loot[2]),
                 CreateCrystalGolem(items),
-                Species("CanyonWarden", "협곡 파수꾼", 27, 1.1f, 1.15f, 1.05f, move: 2.8f, range: 1.8f, interval: 1.6f,
-                    new Color(0.6f, 0.5f, 0.85f), 1.15f, golem),
+                Species("CanyonWarden", "협곡 파수꾼", L(8), 1.1f, 1.15f, 1.05f, move: 2.8f, range: 1.8f, interval: 1.6f,
+                    new Color(0.6f, 0.5f, 0.85f), 1.15f, loot[2]),
+                // 2구역 안개 저지대
+                Species("MarshToad", "늪 두꺼비", L(9), 1.1f, 0.9f, 1f, move: 2.6f, range: 1.4f, interval: 1.5f,
+                    new Color(0.45f, 0.6f, 0.4f), 0.95f, loot[3]),
+                Species("MistWraith", "안개 망령", L(10), 0.8f, 1.15f, 0.85f, move: 3.3f, range: 1.7f, interval: 1.3f,
+                    new Color(0.75f, 0.85f, 0.9f), 1f, loot[3]),
+                Species("BogSerpent", "수렁 뱀", L(11), 0.95f, 1.1f, 0.95f, move: 3.1f, range: 1.8f, interval: 1.4f,
+                    new Color(0.3f, 0.5f, 0.45f), 1.05f, loot[3]),
+                Species("AshHyena", "잿빛 하이에나", L(12), 0.85f, 1.05f, 0.85f, move: 3.6f, range: 1.4f, interval: 1.1f,
+                    new Color(0.6f, 0.55f, 0.5f), 0.9f, loot[4]),
+                Species("CinderScorpion", "잿불 전갈", L(13), 1f, 1.1f, 1.1f, move: 2.9f, range: 1.6f, interval: 1.4f,
+                    new Color(0.8f, 0.45f, 0.3f), 1f, loot[4]),
+                Species("AshGolem", "재 골렘", L(14), 1.2f, 1.05f, 1.2f, move: 2.3f, range: 1.7f, interval: 1.8f,
+                    new Color(0.45f, 0.42f, 0.4f), 1.25f, loot[4]),
+                // 3구역 서리불 고원
+                Species("FrostWolf", "서리 늑대", L(15), 0.9f, 1.05f, 0.9f, move: 3.5f, range: 1.5f, interval: 1.2f,
+                    new Color(0.8f, 0.88f, 0.95f), 1f, loot[5]),
+                Species("BlizzardSprite", "눈보라 정령", L(16), 0.8f, 1.15f, 0.85f, move: 3.2f, range: 1.9f, interval: 1.3f,
+                    new Color(0.6f, 0.8f, 1f), 0.9f, loot[5]),
+                Species("GlacierGiant", "빙하 거인", L(17), 1.2f, 1.1f, 1.2f, move: 2.3f, range: 2f, interval: 1.9f,
+                    new Color(0.55f, 0.75f, 0.9f), 1.35f, loot[5]),
+                Species("LavaSalamander", "용암 도롱뇽", L(18), 0.95f, 1.1f, 0.95f, move: 3f, range: 1.5f, interval: 1.3f,
+                    new Color(0.95f, 0.4f, 0.2f), 0.95f, loot[6]),
+                Species("FlameBat", "화염 박쥐", L(19), 0.8f, 1.15f, 0.8f, move: 3.6f, range: 1.6f, interval: 1.1f,
+                    new Color(0.9f, 0.3f, 0.25f), 0.8f, loot[6]),
+                Species("ObsidianGolem", "흑요석 골렘", L(20), 1.2f, 1.1f, 1.25f, move: 2.2f, range: 1.8f, interval: 1.9f,
+                    new Color(0.2f, 0.18f, 0.25f), 1.3f, loot[6]),
+                // 4구역 균열 변경
+                Species("RuinSentinel", "유적 수호병", L(21), 1.05f, 1f, 1.15f, move: 2.7f, range: 1.7f, interval: 1.5f,
+                    new Color(0.8f, 0.75f, 0.55f), 1.05f, loot[7]),
+                Species("CursedKnight", "저주받은 기사", L(22), 1f, 1.15f, 1.05f, move: 3f, range: 1.8f, interval: 1.4f,
+                    new Color(0.4f, 0.35f, 0.5f), 1.1f, loot[7]),
+                Species("AncientStatue", "고대 석상", L(23), 1.25f, 1.05f, 1.25f, move: 2.1f, range: 1.9f, interval: 2f,
+                    new Color(0.7f, 0.68f, 0.6f), 1.35f, loot[7]),
+                Species("RiftHound", "균열 사냥개", L(24), 0.9f, 1.1f, 0.9f, move: 3.6f, range: 1.5f, interval: 1.1f,
+                    new Color(0.6f, 0.3f, 0.75f), 0.95f, loot[8]),
+                Species("VoidDevourer", "공허 포식자", L(25), 1.05f, 1.15f, 1f, move: 3f, range: 1.8f, interval: 1.4f,
+                    new Color(0.3f, 0.15f, 0.4f), 1.15f, loot[8]),
+                Species("AbyssWatcher", "심연의 감시자", L(26), 1.2f, 1.15f, 1.2f, move: 2.4f, range: 2.1f, interval: 1.8f,
+                    new Color(0.55f, 0.25f, 0.85f), 1.35f, loot[8]),
             };
-            foreach (var d in all)
-            {
-                if (d.LootTable == null) continue;
-                int r = HuntingGrounds.RegionOf(d.Level);
-                d.LootTable = r == 0 ? moss : r == 1 ? thorn : golem;
-            }
+            foreach (var d in all) d.LootTable = loot[HuntingGrounds.RegionOf(d.Level)];
             return all;
+        }
+
+        /// <summary>
+        /// One loot table per region (index = region) dropping that region's item tier: 이끼 들판 / 가시 덤불 / 수정 협곡 keep
+        /// their tables; from 안개 늪 on, better grades and more gold the deeper the region.
+        /// </summary>
+        public static LootTableData[] CreateRegionLoots(ItemData[] items)
+        {
+            items = items ?? CreateItems();
+            var loots = new LootTableData[HuntingGrounds.Regions.Length];
+            loots[0] = CreateMossLoot(items);
+            loots[1] = CreateThornshellLoot(items);
+            loots[2] = CreateGolemLoot(items);
+            float[][] grades =
+            {
+                new[] { 20f, 35f, 30f, 11f, 4f, 0f },
+                new[] { 18f, 33f, 32f, 12f, 5f, 0f },
+                new[] { 15f, 32f, 33f, 14f, 5.7f, 0.3f },
+                new[] { 12f, 30f, 35f, 16f, 6.5f, 0.5f },
+                new[] { 10f, 28f, 36f, 18f, 7.3f, 0.7f },
+                new[] { 8f, 26f, 37f, 20f, 8f, 1f },
+            };
+            for (int r = 3; r < loots.Length; r++)
+            {
+                int k = r - 3;
+                loots[r] = Loot($"loot_region{r + 1}", ByTier(items, r + 1), itemChance: 0.55f, grades: grades[Mathf.Min(k, grades.Length - 1)],
+                    goldMin: 60 + 25 * k, goldMax: 100 + 40 * k, shardChance: 0.85f, shardMin: 5 + k / 2, shardMax: 8 + k);
+            }
+            return loots;
         }
 
         private static CharacterData Species(string assetName, string displayName, int level, float hpShape, float atkShape, float defShape,
@@ -212,7 +277,7 @@ namespace ProjectJ.Gameplay
             d.Level = level;
             d.ExpReward = MonsterCurve.Exp(level);
             d.LootTable = loot;
-            d.AggroRange = 6f;
+            d.AggroRange = 4f; // inside a 7 m spot: only the nearest few notice the player (hits still provoke, MonsterBrain)
             d.LeashRange = 12f;
             return d;
         }
@@ -310,8 +375,121 @@ namespace ProjectJ.Gameplay
                 p.SetId = ItemSets.RiftEye;
                 list.Add(p);
             }
+
+            // Later raids (Lv.45 · 60 · 75 · 90): their own class sets + accessory set, named after the set.
+            string[] prefixes = { "bw", "bd", "am", "tr", "wk" };
+            string[][] nouns =
+            {
+                new[] { "투구", "흉갑", "각반", "견갑", "건틀릿", "전투화" },
+                new[] { "머리띠", "무희복", "바지", "어깨장식", "손싸개", "무용화" },
+                new[] { "관", "로브", "하의", "견대", "장갑", "신" },
+                new[] { "두건", "가죽 조끼", "바지", "망토", "사냥 장갑", "장화" },
+                new[] { "관", "법의", "하의", "견갑", "장갑", "신" },
+            };
+            for (int raid = 1; raid < ItemSets.RaidCount; raid++)
+            {
+                float mult = RaidTierMultipliers[raid];
+                var sets = ItemSets.ClassSetsOf(raid);
+                var names = ItemSets.SetNamesOf(raid);
+                for (int c = 0; c < sets.Length; c++)
+                {
+                    string pre = $"set_r{raid + 1}_{prefixes[c]}";
+                    var n = nouns[c];
+                    var pieces = new[]
+                    {
+                        Helmet($"{pre}_helm", $"{names[c]} {n[0]}", 0, mult),
+                        Armor($"{pre}_armor", $"{names[c]} {n[1]}", 0, mult),
+                        Pants($"{pre}_pants", $"{names[c]} {n[2]}", 0, mult),
+                        Shoulder($"{pre}_shoulder", $"{names[c]} {n[3]}", 0, mult),
+                        Gloves($"{pre}_gloves", $"{names[c]} {n[4]}", 0, mult),
+                        Boots($"{pre}_boots", $"{names[c]} {n[5]}", 0, mult),
+                    };
+                    foreach (var p in pieces)
+                    {
+                        p.SetId = sets[c];
+                        p.ClassExclusive = true;
+                        p.RequiredClass = (ClassId)c;
+                        list.Add(p);
+                    }
+                }
+                string acc = names[sets.Length];
+                foreach (var p in new[]
+                {
+                    Necklace($"set_r{raid + 1}_eye_necklace", $"{acc} 목걸이", 0, mult),
+                    Ring($"set_r{raid + 1}_eye_ring", $"{acc} 반지", 0, mult),
+                    Bracelet($"set_r{raid + 1}_eye_bracelet", $"{acc} 팔찌", 0, mult),
+                })
+                {
+                    p.SetId = ItemSets.AccessorySetOf(raid);
+                    list.Add(p);
+                }
+            }
             return list.ToArray();
         }
+
+        /// <summary>Raid set main-stat multiplier per raid (Lv.30 · 45 · 60 · 75 · 90): a step above that level's field tier.</summary>
+        public static readonly float[] RaidTierMultipliers = { RaidTierMultiplier, 1.7f, 2.0f, 2.3f, 2.6f };
+
+        /// <summary>
+        /// Raid boss for raid <paramref name="index"/> (0 = 모르겐). Later bosses are 모르겐 moved up the monster curve to their
+        /// level, times a per-boss shape (HP / 공격 / 방어).
+        /// </summary>
+        public static CharacterData CreateRaidBoss(int index)
+        {
+            if (index <= 0) return CreateMorgen();
+            (string asset, string name, float hp, float atk, float def, float move, float range, float interval, Color color, float scale)[] bosses =
+            {
+                default,
+                ("Iselda", "늪안개 마녀 이셀다", 0.95f, 1.05f, 0.95f, 3.4f, 5.5f, 1.6f, new Color(0.35f, 0.65f, 0.55f), 1.7f),
+                ("Hargrim", "서리불 거인 하르그림", 1.15f, 1f, 1.05f, 2.9f, 2.8f, 2f, new Color(0.65f, 0.85f, 1f), 2.1f),
+                ("Akraon", "고대 수호자 아크라온", 1.1f, 1.05f, 1.15f, 3.2f, 2.6f, 1.8f, new Color(0.85f, 0.75f, 0.45f), 2f),
+                ("Belzar", "심연 군주 벨자르", 1.2f, 1.1f, 1.1f, 3.3f, 2.6f, 1.7f, new Color(0.45f, 0.2f, 0.7f), 2.1f),
+            };
+            var b = bosses[index];
+            int level = RaidLevel(index);
+            var m = CreateMorgen();
+            var d = Body(b.asset, b.name, hp: Mathf.Round(m.Stats.MaxHealth * MonsterCurve.Health(level) / MonsterCurve.Health(30) * b.hp),
+                atk: Mathf.Round(m.Stats.Attack * MonsterCurve.Attack(level) / MonsterCurve.Attack(30) * b.atk),
+                def: Mathf.Round(m.Stats.Defense * MonsterCurve.Defense(level) / MonsterCurve.Defense(30) * b.def), crit: 0.05f, critMult: 1.5f,
+                move: b.move, range: b.range, interval: b.interval, b.color, b.scale);
+            Object.DestroyImmediate(m);
+            d.Level = level;
+            d.Stats.StatusResist = 0.3f + 0.05f * index;
+            d.ExpReward = 0;
+            d.AggroRange = 60f;
+            d.LeashRange = 200f;
+            return d;
+        }
+
+        /// <summary>The add a raid boss summons in phase 2 (0 = 분열체), scaled like its boss.</summary>
+        public static CharacterData CreateRaidAdd(int index)
+        {
+            if (index <= 0) return CreateRiftling();
+            (string asset, string name, Color color)[] adds =
+            {
+                default,
+                ("BogLeech", "늪 거머리", new Color(0.3f, 0.45f, 0.35f)),
+                ("FrostWisp", "서리불 정령", new Color(0.7f, 0.9f, 1f)),
+                ("RuinWarden", "유적 파수병", new Color(0.75f, 0.68f, 0.5f)),
+                ("VoidSpawn", "공허 분열체", new Color(0.5f, 0.25f, 0.75f)),
+            };
+            var a = adds[index];
+            int level = RaidLevel(index);
+            var r = CreateRiftling();
+            var d = Body(a.asset, a.name, hp: Mathf.Round(r.Stats.MaxHealth * MonsterCurve.Health(level) / MonsterCurve.Health(30)),
+                atk: Mathf.Round(r.Stats.Attack * MonsterCurve.Attack(level) / MonsterCurve.Attack(30)),
+                def: Mathf.Round(r.Stats.Defense * MonsterCurve.Defense(level) / MonsterCurve.Defense(30)), crit: 0.05f, critMult: 1.5f,
+                move: 3.5f, range: 1.4f, interval: 1.2f, a.color, 0.9f);
+            d.Level = level;
+            d.ExpReward = r.ExpReward;
+            d.AggroRange = r.AggroRange;
+            d.LeashRange = r.LeashRange;
+            Object.DestroyImmediate(r);
+            return d;
+        }
+
+        /// <summary>Entry level of raid <paramref name="index"/>: 30, 45, 60, 75, 90.</summary>
+        public static int RaidLevel(int index) => 30 + 15 * index;
 
         /// <summary>Raid gear main-stat multiplier (between 2구간 and 3구간).</summary>
         public const float RaidTierMultiplier = 1.25f;
@@ -324,7 +502,7 @@ namespace ProjectJ.Gameplay
 
         /// <summary>
         /// Field gear (GDD §7): per tier, every class has an exclusive weapon + offhand, and 9 common pieces.
-        /// Tier 1 이끼 들판 (Lv1~9), 2 가시 덤불 (Lv10~19), 3 수정 협곡 (Lv20~29). Older ids are kept for saves.
+        /// Tier 1 이끼 들판 (Lv1~9), 2 가시 덤불 (Lv10~19), 3 수정 협곡 (Lv20~30), 4 안개 늪 … 9 균열의 심연 (one per region). Older ids are kept for saves.
         /// </summary>
         public static ItemData[] CreateItems()
         {
@@ -335,12 +513,20 @@ namespace ProjectJ.Gameplay
                 new[] { "이끼돌 망치", "물결 방패", "파편날", "파편 단검", "별가지 지팡이", "낡은 성도", "순례자 단궁", "가죽 화살통", "샘물 홀", "샘물 성수병" },
                 new[] { "가시철 망치", "등껍질 대방패", "가시덩굴 곡검", "가시 단검", "덤불뿌리 지팡이", "엉겅퀴 성도", "덩굴 장궁", "가시 화살통", "덤불꽃 홀", "이슬 성수병" },
                 new[] { "수정핵 망치", "결정 성벽방패", "수정날 곡검", "결정 단검", "공명석 지팡이", "수정 성도", "수정현 장궁", "결정 화살통", "공명 홀", "수정 성수병" },
+                // 4 안개 늪 · 5 잿빛 황무지 · 6 서리 고원 · 7 용암 균열지 · 8 고대 유적 · 9 균열의 심연
+                new[] { "수렁 망치", "늪거북 대방패", "안개날 곡검", "물안개 단검", "늪버들 지팡이", "안개 성도", "갈대 장궁", "늪가죽 화살통", "안개꽃 홀", "늪샘 성수병" },
+                new[] { "잿불 망치", "잿빛 대방패", "재바람 곡검", "잿불 단검", "잿가지 지팡이", "재의 성도", "잿빛 장궁", "잿불 화살통", "잿빛 홀", "재샘 성수병" },
+                new[] { "서리 망치", "빙벽 대방패", "서리날 곡검", "얼음 단검", "눈꽃 지팡이", "서리별 성도", "서리현 장궁", "얼음 화살통", "서리꽃 홀", "얼음샘 성수병" },
+                new[] { "흑요석 망치", "용암 대방패", "불꽃날 곡검", "흑요석 단검", "용암핵 지팡이", "불씨 성도", "화염 장궁", "용암 화살통", "불꽃 홀", "불씨 성수병" },
+                new[] { "고대 석망치", "유적 수호방패", "고대 곡검", "유적 단검", "현자의 지팡이", "고대 성도", "유적 장궁", "고대 화살통", "유적 홀", "고대 성수병" },
+                new[] { "심연 망치", "공허 대방패", "심연날 곡검", "공허 단검", "심연 지팡이", "공허 성도", "심연 장궁", "공허 화살통", "심연 홀", "공허 성수병" },
             };
             string[][] ids =
             {
                 new[] { "wpn_mossstone_hammer", "off_tide_shield", "wpn_shard_blade", "off_shard_dagger", "wpn_star_rod", "off_old_chart", "wpn_pilgrim_shortbow", "off_leather_quiver", "wpn_spring_scepter", "off_spring_flask" },
                 new[] { "wpn_thornsteel_hammer", "off_shell_towershield", "wpn_thornvine_sabre", "off_thorn_dagger", "wpn_brushroot_staff", "off_thistle_chart", "wpn_vine_longbow", "off_thorn_quiver", "wpn_thornbloom_scepter", "off_dew_flask" },
                 new[] { "wpn_crystalcore_hammer", "off_crystal_rampart", "wpn_crystal_sabre", "off_crystal_dagger", "wpn_resonance_staff", "off_crystal_chart", "wpn_crystal_longbow", "off_crystal_quiver", "wpn_resonance_scepter", "off_crystal_flask" },
+                TierIds(4), TierIds(5), TierIds(6), TierIds(7), TierIds(8), TierIds(9),
             };
             string[][] common =
             {
@@ -353,8 +539,14 @@ namespace ProjectJ.Gameplay
                 new[] { "hlm_crystal_helm", "결정 투구", "arm_crystal_plate", "수정판 갑주", "glv_crystal_gauntlet", "수정 건틀릿", "bts_echo_boots", "메아리 장화",
                         "shd_crystal_pauldron", "결정 견갑", "nck_resonance", "공명석 목걸이", "rng_crystalheart", "수정심 반지", "brc_resonance", "공명석 팔찌",
                         "pnt_crystal_cuisses", "수정 경갑 바지" },
+                CommonTier(4, "늪안개 두건", "늪가죽 갑옷", "수렁 장갑", "늪지 장화", "갈대 어깨덮개", "안개구슬 목걸이", "늪비취 반지", "갈대 팔찌", "늪가죽 바지"),
+                CommonTier(5, "잿빛 투구", "잿빛 사슬갑옷", "잿불 장갑", "재걸음 장화", "잿빛 견갑", "잿불 목걸이", "잿빛 반지", "재 팔찌", "잿빛 각반"),
+                CommonTier(6, "서리 투구", "빙판 갑주", "서리 건틀릿", "눈길 장화", "서리 견갑", "눈꽃 목걸이", "서리심 반지", "얼음 팔찌", "서리 경갑 바지"),
+                CommonTier(7, "흑요석 투구", "용암 갑주", "화염 건틀릿", "용암걸음 장화", "흑요석 견갑", "불씨 목걸이", "용암심 반지", "흑요석 팔찌", "용암 각반"),
+                CommonTier(8, "고대 투구", "유적 갑주", "고대 건틀릿", "유적 장화", "고대 견갑", "고대 인장 목걸이", "유적 반지", "고대 팔찌", "유적 경갑 바지"),
+                CommonTier(9, "심연 투구", "공허 갑주", "심연 건틀릿", "공허걸음 장화", "심연 견갑", "심연의 눈 목걸이", "공허 반지", "심연 팔찌", "공허 각반"),
             };
-            for (int t = 0; t < 3; t++)
+            for (int t = 0; t < FieldItemTiers; t++)
             {
                 int tier = t + 1;
                 float mult = TierMultipliers[t];
@@ -391,7 +583,25 @@ namespace ProjectJ.Gameplay
         }
 
         /// <summary>Main-stat multiplier per hunting-ground tier (1구간 … 3구간).</summary>
-        public static readonly float[] TierMultipliers = { 1f, 1.15f, 1.3f };
+        public static readonly float[] TierMultipliers = { 1f, 1.15f, 1.3f, 1.45f, 1.6f, 1.75f, 1.9f, 2.05f, 2.2f };
+
+        /// <summary>Ids of a generated class-gear tier (4+), in the same order as the tier 1–3 lists.</summary>
+        private static string[] TierIds(int tier) => new[]
+        {
+            $"wpn_t{tier}_hammer", $"off_t{tier}_tower_shield", $"wpn_t{tier}_sabre", $"off_t{tier}_dagger", $"wpn_t{tier}_staff",
+            $"off_t{tier}_star_chart", $"wpn_t{tier}_longbow", $"off_t{tier}_quiver", $"wpn_t{tier}_scepter", $"off_t{tier}_flask",
+        };
+
+        /// <summary>Common-gear id / name pairs of a tier (4+): 투구 · 갑옷 · 장갑 · 신발 · 어깨 · 목걸이 · 반지 · 팔찌 · 바지.</summary>
+        private static string[] CommonTier(int tier, string helm, string armor, string gloves, string boots, string shoulder, string necklace,
+            string ring, string bracelet, string pants) => new[]
+        {
+            $"hlm_t{tier}", helm, $"arm_t{tier}", armor, $"glv_t{tier}", gloves, $"bts_t{tier}", boots, $"shd_t{tier}", shoulder,
+            $"nck_t{tier}", necklace, $"rng_t{tier}", ring, $"brc_t{tier}", bracelet, $"pnt_t{tier}", pants,
+        };
+
+        /// <summary>Field item tiers: one per hunting region (1 이끼 들판 … 9 균열의 심연).</summary>
+        public static int FieldItemTiers => TierMultipliers.Length;
 
         // Common-gear stat rules (GDD §7.2). 갑옷 방어력 8 (+1.6/Lv) and a reference weapon 공격력 8 (+2/Lv) anchor the ratios.
         public const float ArmorDefBase = 8f, ArmorDefPerLevel = 1.6f, WeaponAtkBase = 8f, WeaponAtkPerLevel = 2f;
@@ -604,7 +814,7 @@ namespace ProjectJ.Gameplay
         }
 
         private static SkillData Skill(string id, string displayName, SkillShape shape, int unlock, float cooldown, float mult,
-            float range, float radius, Color color, ComboRole combo = ComboRole.None, float bonus = 0f,
+            float range, float radius, Color color, float bonus = 0f,
             StatusKind status = StatusKind.None, float statusDuration = 0f, float statusMagnitude = 0f,
             float duration = 0f, float tick = 0.5f, bool placesStar = false, bool wellEmpowered = false)
         {
@@ -613,7 +823,6 @@ namespace ProjectJ.Gameplay
             s.Id = id;
             s.DisplayName = displayName;
             s.Shape = shape;
-            s.Combo = combo;
             s.UnlockLevel = unlock;
             s.Cooldown = cooldown;
             s.DamageMultiplier = mult;

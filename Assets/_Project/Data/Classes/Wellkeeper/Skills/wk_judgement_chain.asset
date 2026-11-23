@@ -15,7 +15,6 @@ MonoBehaviour:
   Id: wk_judgement_chain
   DisplayName: "\uC2EC\uD310\uC758 \uC0AC\uC2AC"
   Shape: 2
-  Combo: 0
   UnlockLevel: 50
   Cooldown: 14
   ManaCost: -1

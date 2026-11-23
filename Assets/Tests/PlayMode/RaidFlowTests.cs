@@ -102,9 +102,17 @@ namespace ProjectJ.Tests.PlayMode
         {
             yield return Boot();
             yield return BeginFight();
-            yield return new WaitForSeconds(5f);
+            // Sample the boss target for 5 s: the 방벽수 must hold it the whole time (no opening on a DPS, no ping-pong).
+            var tank = CompanionOf(ClassId.Bulwark);
+            int samples = 0, onTank = 0;
+            for (float t = 0f; t < 5f; t += 0.1f)
+            {
+                yield return new WaitForSeconds(0.1f);
+                samples++;
+                if (ReferenceEquals(Raid.BossAI.Target, tank)) onTank++;
+            }
             Assert.Less(Raid.Boss.Health, Raid.Boss.Stats.MaxHealth);
-            Assert.AreSame(CompanionOf(ClassId.Bulwark), Raid.BossAI.Target, "방벽수 holds the boss");
+            Assert.GreaterOrEqual(onTank, samples - 1, $"방벽수 holds the boss ({onTank}/{samples})");
         }
 
         [UnityTest]
@@ -164,6 +172,11 @@ namespace ProjectJ.Tests.PlayMode
                 Assert.AreEqual(p.Count, bag.CountOf(p.Id));
             }
             Assert.AreEqual(Raid.RewardGrade2Potions, grade2);
+
+            // 뽑기권: one of each kind per rewarded clear.
+            Assert.AreEqual(Core.Cosmetics.CosmeticRules.RaidTicketReward, Raid.LastRewards.Tickets);
+            foreach (Core.Cosmetics.GachaBanner b in System.Enum.GetValues(typeof(Core.Cosmetics.GachaBanner)))
+                Assert.AreEqual(Core.Cosmetics.CosmeticRules.RaidTicketReward, _boot.Cosmetics.Tickets(b), b.ToString());
 
             Raid.Leave();
             yield return null;
@@ -231,6 +244,11 @@ namespace ProjectJ.Tests.PlayMode
             Assert.AreSame(before, Player);
         }
 
+        private sealed class NeverMiss : IRandomSource
+        {
+            public float NextFloat() => 0.99f;
+        }
+
         [UnityTest]
         public IEnumerator Hazard_HitsPlayerInside_AndCompanionsStepOut()
         {
@@ -240,10 +258,91 @@ namespace ProjectJ.Tests.PlayMode
             RaidHazard.Linger(Raid.Boss, archer.transform.position, 2f, 0.6f, 5f, 0.5f, 0.1f);
 
             float hp = Player.Self.Health;
-            RaidHazard.Burst(Raid.Boss, Player.transform.position, 2f, 0.2f, 1f);
-            yield return new WaitForSeconds(1.2f);
+            var randomBefore = CombatService.Random;
+            CombatService.Random = new NeverMiss(); // the 칼날무희's evasion could otherwise dodge the burst at random
+            try
+            {
+                RaidHazard.Burst(Raid.Boss, Player.transform.position, 2f, 0.2f, 1f);
+                yield return new WaitForSeconds(1.2f);
+            }
+            finally
+            {
+                CombatService.Random = randomBefore;
+            }
             Assert.Less(Player.Self.Health, hp, "player stood still in the burst");
             Assert.IsFalse(RaidHazard.IsDangerous(archer.transform.position, out _), "companion left the zone");
         }
-    }
+
+        [UnityTest]
+        public IEnumerator Taunt_ForcesTheBossOntoTheTaunter_AndItStays()
+        {
+            yield return Boot();
+            yield return BeginFight();
+            var dancer = CompanionOf(ClassId.Astromancer); // a damage dealer, not the tank
+            var taunt = DefaultContent.CreateClass(ClassId.Bulwark).Skills[5];
+            Assert.AreEqual(StatusKind.Taunt, taunt.Status);
+            CombatService.ApplyStatus(taunt, Raid.Boss, dancer); // anyone can be the taunter for this check
+            yield return null;
+            Assert.AreSame(dancer, Raid.BossAI.Target, "taunted: attacks the taunter");
+            Assert.GreaterOrEqual(Raid.BossAI.ThreatOf(dancer), Raid.BossAI.ThreatOf(CompanionOf(ClassId.Bulwark)) * 1.29f,
+                "lifted to 1.3× the top threat");
+        }
+    
+        /// <summary>Higher raids: Lv.45 마녀 needs Lv.45, uses its own pattern, drops its own sets and shares the weekly limit.</summary>
+        [UnityTest]
+        public IEnumerator Lv45Raid_OwnBossPatternAndSets_SharedWeeklyLimit()
+        {
+            yield return Boot(clearsUsed: 2);
+            Raid.Select(1);
+            Assert.AreEqual(45, Raid.RequiredLevel);
+            Assert.IsFalse(Raid.CanStart(out var reason), "still Lv.30");
+            StringAssert.Contains("Lv.45", reason);
+            ReachLevel(45);
+            yield return BeginFight();
+            Assert.AreEqual("늪안개 마녀 이셀다", Raid.Boss.Data.DisplayName);
+            Assert.AreEqual(45, Raid.Boss.Data.Level);
+            Assert.AreEqual(RaidSpecial.PoisonMist, Raid.BossAI.Special);
+            yield return new WaitForSeconds(8f);
+            Assert.GreaterOrEqual(Raid.BossAI.SpecialsUsed, 1, "독안개 확산 used");
+
+            Raid.Boss.ReceiveDamage(new DamageResult(100_000_000, false), Player.Self);
+            yield return new WaitForSeconds(0.1f);
+            Assert.AreEqual(RaidState.Victory, Raid.State);
+            Assert.AreEqual(RaidCatalog.All[1].Gold, Raid.RewardGold);
+            var item = Raid.LastRewards.Item;
+            Assert.IsNotNull(item);
+            Assert.IsTrue(item.SetId == ItemSets.AccessorySetOf(1) || System.Array.IndexOf(ItemSets.ClassSetsOf(1), item.SetId) >= 0,
+                $"a 마녀 set piece, got {item.SetId}");
+            Assert.GreaterOrEqual(item.ItemLevel, 45);
+            Raid.Leave();
+            yield return null;
+
+            Assert.AreEqual(0, Raid.Lockout.Remaining, "the third clear of the week, whatever the raid");
+            Raid.Select(0);
+            Assert.IsFalse(Raid.CanStart(out _), "the Lv.30 raid shares the limit");
+        }
+
+        /// <summary>빙염 낙하 · 수호자의 돌진 · 심연 붕괴 (from phase 2) all fire and put hazards in the arena.</summary>
+        [UnityTest]
+        public IEnumerator Lv60To90Bosses_UseTheirSpecialPatterns()
+        {
+            yield return Boot();
+            ReachLevel(90);
+            for (int raid = 2; raid <= 4; raid++)
+            {
+                Raid.Select(raid);
+                yield return BeginFight();
+                Assert.AreEqual(RaidCatalog.All[raid].Special, Raid.BossAI.Special);
+                if (Raid.BossAI.Special == RaidSpecial.VoidCollapse)
+                    Raid.Boss.ReceiveDamage(new DamageResult(Mathf.CeilToInt(Raid.Boss.Stats.MaxHealth * 0.4f), false), Player.Self); // → phase 2
+                float until = Time.time + 12f;
+                while (Raid.BossAI.SpecialsUsed == 0 && Time.time < until) yield return null;
+                Assert.GreaterOrEqual(Raid.BossAI.SpecialsUsed, 1, $"{Raid.Boss.Data.DisplayName}: {RaidCatalog.All[raid].SpecialName}");
+                Assert.Greater(RaidHazard.Active.Count, 0, "the pattern left hazards");
+                Raid.Abandon();
+                Raid.Leave();
+                yield return null;
+            }
+        }
+}
 }

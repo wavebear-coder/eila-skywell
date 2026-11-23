@@ -61,6 +61,7 @@ namespace ProjectJ.EditorTools
             sb.AppendLine();
             sb.AppendLine("## 2. 레벨업 속도 · 사냥터");
             sb.Append(GearBalance.HuntingReport());
+            sb.Append(GearBalance.PackReport());
             sb.AppendLine();
             sb.AppendLine("*같은 레벨 구역에서만 사냥한다고 가정. 레벨 차 3 초과 몬스터는 EXP가 레벨당 20%씩 감소.*");
 

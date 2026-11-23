@@ -15,7 +15,6 @@ MonoBehaviour:
   Id: bw_shield_bash
   DisplayName: "\uBC29\uD328\uAC15\uD0C0"
   Shape: 1
-  Combo: 0
   UnlockLevel: 1
   Cooldown: 5
   ManaCost: -1

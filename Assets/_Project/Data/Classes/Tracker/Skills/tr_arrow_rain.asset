@@ -15,7 +15,6 @@ MonoBehaviour:
   Id: tr_arrow_rain
   DisplayName: "\uD654\uC0B4\uBE44"
   Shape: 3
-  Combo: 0
   UnlockLevel: 12
   Cooldown: 14
   ManaCost: -1

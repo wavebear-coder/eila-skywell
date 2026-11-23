@@ -15,7 +15,6 @@ MonoBehaviour:
   Id: as_etch_star
   DisplayName: "\uBCC4 \uC0C8\uAE30\uAE30"
   Shape: 3
-  Combo: 0
   UnlockLevel: 1
   Cooldown: 2.5
   ManaCost: -1

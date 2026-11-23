@@ -2,10 +2,10 @@ using System;
 
 namespace ProjectJ.Core.Growth
 {
-    /// <summary>GDD §5 level 1–60. EXP needed for the next level: round(40 × level^1.5 + 20).</summary>
+    /// <summary>GDD §5 level 1–90. EXP needed for the next level: round(40 × level^1.5 + 20).</summary>
     public static class LevelCurve
     {
-        public const int MaxLevel = 60;
+        public const int MaxLevel = 90;
 
         public static int ExpToNext(int level)
         {

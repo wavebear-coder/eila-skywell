@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using ProjectJ.Core.Cosmetics;
 using ProjectJ.Core.Growth;
 using ProjectJ.Core.Items;
 using ProjectJ.Core.Raid;
@@ -31,6 +32,12 @@ namespace ProjectJ.Core.Save
         /// (granted once by the game layer, which knows the skill list), then this flag is set.
         /// </summary>
         public bool SkillsGrandfathered;
+        /// <summary>Level of the hunting spot the player was last in (0 = none) — 사냥터 복귀 / 마지막 사냥터로 이동.</summary>
+        public int LastHuntingSpot;
+        /// <summary>Index of the town last entered (world layout): start / respawn point. −1 = the starting town.</summary>
+        public int LastTown = -1;
+        /// <summary>외형 보관함: costumes, mounts, pets, 샘결정 and 뽑기권 (account-wide).</summary>
+        public CosmeticCollection Cosmetics = new CosmeticCollection();
 
         public ClassSave FindClass(int classId) => Classes.Find(c => c.ClassId == classId);
 

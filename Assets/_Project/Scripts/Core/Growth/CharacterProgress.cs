@@ -14,6 +14,10 @@ namespace ProjectJ.Core.Growth
         public int Exp;
         /// <summary>Skill ids learned from skill books (스킬서).</summary>
         public List<string> LearnedSkills = new List<string>();
+        /// <summary>HUD 스킬 칸 1~5: skill id per slot ("" = empty). Empty list = default (first five skills).</summary>
+        public List<string> Hotbar = new List<string>();
+        /// <summary>Skills whose 자동 사용 is switched off in the 스킬 window (default: every skill is on).</summary>
+        public List<string> AutoOff = new List<string>();
 
         public bool Knows(string skillId) => LearnedSkills != null && LearnedSkills.Contains(skillId);
 

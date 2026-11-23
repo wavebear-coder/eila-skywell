@@ -8,16 +8,26 @@ using UnityEngine;
 namespace ProjectJ.Gameplay
 {
     /// <summary>
-    /// 균열군주 모르겐 (GDD §9). Targets the highest-threat party member (방벽수 deals 3× threat).
+    /// 균열군주 모르겐 (GDD §9). Targets the highest-threat party member (방벽수 deals ×<see cref="TankThreatMultiplier"/>
+    /// threat) and only switches when someone has <see cref="SwitchRatio"/>× the current target's threat. 도발 forces the
+    /// taunter as target for its duration and lifts the taunter to <see cref="TauntThreatRatio"/>× the top threat.
     /// P1: basic attacks + telegraphed 균열 강타 on the target · P2: + lingering 균열 장판 under party members and
     /// 분열체 adds · P3: faster attacks + unavoidable 파멸 파동, enrage after 60 s.
     /// </summary>
     [RequireComponent(typeof(CharacterController), typeof(Combatant))]
     public sealed class RaidBossController : MonoBehaviour
     {
-        public const float TankThreatMultiplier = 4f;
+        public const float TankThreatMultiplier = 6f;
+        /// <summary>A new target needs this × the current target's threat (30% more) — no ping-pong between tank and DPS.</summary>
+        public const float SwitchRatio = 1.3f;
+        /// <summary>도발 puts the taunter at this × the highest threat, so the boss stays after the taunt ends.</summary>
+        public const float TauntThreatRatio = 1.3f;
+        /// <summary>방벽수 starts the fight with this much threat.</summary>
+        public const float TankOpeningThreat = 2000f;
 
         public CharacterData AddData;
+        /// <summary>This boss's own pattern (<see cref="RaidCatalog"/>); None = 모르겐.</summary>
+        public RaidSpecial Special;
         public Vector3 ArenaCenter;
         public float ArenaRadius = 16f;
         public int MaxAdds = 4;
@@ -39,6 +49,10 @@ namespace ProjectJ.Gameplay
         private Combatant _self;
         private CooldownTimer _attackTimer;
         private float _nextSlam, _nextPools, _nextAdds, _nextPulse, _phaseThreeSince, _castingUntil;
+        private float _nextSpecial = float.MaxValue, _chargeAt = -1f;
+        private Vector3 _chargeTo;
+
+        private string BossName => _self != null && _self.Data != null ? _self.Data.DisplayName : "보스";
         private bool _enrageAnnounced;
 
         public BossPhase Phase { get; private set; } = BossPhase.One;
@@ -64,6 +78,7 @@ namespace ProjectJ.Gameplay
             float now = Time.time;
             _nextSlam = now + 5f;
             _nextPools = _nextAdds = _nextPulse = float.MaxValue;
+            _nextSpecial = Special == RaidSpecial.None ? float.MaxValue : now + SpecialFirstDelay(Special);
         }
 
         private void OnDestroy()
@@ -97,7 +112,16 @@ namespace ProjectJ.Gameplay
             }
 
             CollectParty();
-            Target = _threat.Top(c => c != null && !c.IsDead && _party.Contains(c)) ?? NearestPartyMember();
+            float time = Time.time;
+            if (_chargeAt > 0f && time >= _chargeAt) FinishCharge();
+            Func<Combatant, bool> valid = c => c != null && !c.IsDead && _party.Contains(c);
+            var taunter = _self.Status.Source(StatusKind.Taunt, time) as Combatant;
+            if (valid(taunter))
+            {
+                _threat.RaiseTo(taunter, _threat.TopThreat(valid) * TauntThreatRatio);
+                Target = taunter;
+            }
+            else Target = _threat.PickTarget(Target, valid, SwitchRatio) ?? NearestPartyMember();
             if (Target == null)
             {
                 Stop();
@@ -140,7 +164,7 @@ namespace ProjectJ.Gameplay
                 {
                     _nextPools = now + 3f;
                     _nextAdds = now + 1f;
-                    Announce?.Invoke("2페이즈 — 균열이 번진다! 분열체를 먼저 처치하세요", new Color(0.85f, 0.55f, 1f));
+                    Announce?.Invoke($"2페이즈 — 장판이 번진다! {(AddData != null ? AddData.DisplayName : "소환수")}를 먼저 처치하세요", new Color(0.85f, 0.55f, 1f));
                 }
                 else if (Phase == BossPhase.Three)
                 {
@@ -153,7 +177,7 @@ namespace ProjectJ.Gameplay
             if (IsEnraged && !_enrageAnnounced)
             {
                 _enrageAnnounced = true;
-                Announce?.Invoke("모르겐이 광폭화했습니다! 피해 ×1.5", new Color(1f, 0.3f, 0.25f));
+                Announce?.Invoke($"{BossName}이(가) 광폭화했습니다! 피해 ×1.5", new Color(1f, 0.3f, 0.25f));
             }
         }
 
@@ -166,6 +190,13 @@ namespace ProjectJ.Gameplay
                 _nextSlam = now + SlamEvery;
                 RaidHazard.Burst(_self, Target.transform.position, 3f, 1.5f, 1.8f * DamageMultiplier);
                 _castingUntil = now + 1.5f;
+                return;
+            }
+
+            if (Special != RaidSpecial.None && now >= _nextSpecial && (Special != RaidSpecial.VoidCollapse || Phase >= BossPhase.Two))
+            {
+                _nextSpecial = now + SpecialEvery(Special);
+                DoSpecial(now);
                 return;
             }
 
@@ -196,6 +227,117 @@ namespace ProjectJ.Gameplay
             }
         }
 
+        public static float SpecialEvery(RaidSpecial special)
+        {
+            switch (special)
+            {
+                case RaidSpecial.PoisonMist: return 16f;
+                case RaidSpecial.IceFall: return 15f;
+                case RaidSpecial.Charge: return 14f;
+                case RaidSpecial.VoidCollapse: return 20f;
+                default: return float.MaxValue;
+            }
+        }
+
+        private static float SpecialFirstDelay(RaidSpecial special) => special == RaidSpecial.VoidCollapse ? 4f : 7f;
+
+        /// <summary>Last special the boss used (tests and the HUD can read it).</summary>
+        public int SpecialsUsed { get; private set; }
+
+        private void DoSpecial(float now)
+        {
+            SpecialsUsed++;
+            switch (Special)
+            {
+                case RaidSpecial.PoisonMist:
+                    // 독안개 확산: six poison pools scattered over the arena.
+                    for (int i = 0; i < 6; i++)
+                    {
+                        var p = ArenaCenter + RandomInCircle(ArenaRadius - 2f);
+                        RaidHazard.Linger(_self, p, 2.5f, 1.2f, 8f, 0.5f, 0.3f * DamageMultiplier);
+                    }
+                    Announce?.Invoke("독안개 확산! 초록 장판을 피하세요", new Color(0.5f, 0.9f, 0.6f));
+                    break;
+                case RaidSpecial.IceFall:
+                    // 빙염 낙하: a spike under every party member at once — standing together stacks the hits.
+                    foreach (var member in _party)
+                        if (!member.IsDead) RaidHazard.Burst(_self, member.transform.position, 2.2f, 1.8f, 1.2f * DamageMultiplier);
+                    _castingUntil = now + 1.2f;
+                    Announce?.Invoke("빙염 낙하! 흩어지세요", new Color(0.65f, 0.85f, 1f));
+                    break;
+                case RaidSpecial.Charge:
+                {
+                    // 수호자의 돌진: telegraphed line to the farthest member, then the boss lands at its end.
+                    Combatant far = null;
+                    float best = -1f;
+                    foreach (var member in _party)
+                    {
+                        if (member.IsDead) continue;
+                        float d = CombatantRegistry.FlatDistance(transform.position, member.transform.position);
+                        if (d > best)
+                        {
+                            best = d;
+                            far = member;
+                        }
+                    }
+                    if (far == null) break;
+                    _chargeTo = ClampToArena(far.transform.position);
+                    Vector3 from = transform.position;
+                    float length = CombatantRegistry.FlatDistance(from, _chargeTo);
+                    int steps = Mathf.Max(1, Mathf.CeilToInt(length / 2.5f));
+                    for (int i = 1; i <= steps; i++)
+                        RaidHazard.Burst(_self, Vector3.Lerp(from, _chargeTo, i / (float)steps), 1.8f, 1.5f, 1.5f * DamageMultiplier);
+                    _chargeAt = now + 1.5f;
+                    _castingUntil = now + 1.7f;
+                    Announce?.Invoke($"{BossName}의 돌진! 표시된 길에서 비키세요", new Color(1f, 0.8f, 0.4f));
+                    break;
+                }
+                case RaidSpecial.VoidCollapse:
+                {
+                    // 심연 붕괴: everything collapses except one bright safe circle.
+                    Vector3 safe = ArenaCenter + RandomInCircle(ArenaRadius * 0.55f);
+                    const float safeRadius = 4.5f, step = 4f;
+                    for (float x = -ArenaRadius; x <= ArenaRadius; x += step)
+                        for (float z = -ArenaRadius; z <= ArenaRadius; z += step)
+                        {
+                            var p = ArenaCenter + new Vector3(x, 0f, z);
+                            if (CombatantRegistry.FlatDistance(p, ArenaCenter) > ArenaRadius + 1f) continue;
+                            if (CombatantRegistry.FlatDistance(p, safe) < safeRadius) continue;
+                            RaidHazard.Burst(_self, p, 2.7f, 2.8f, 1.6f * DamageMultiplier);
+                        }
+                    var marker = new GameObject("Safe Circle");
+                    GroundDecal.Disc(marker.transform, safe, safeRadius * 2f, new Color(1f, 0.95f, 0.6f, 0.55f), PlaceholderSprites.Ring);
+                    Destroy(marker, 3f);
+                    _castingUntil = now + 2.8f;
+                    Announce?.Invoke("심연 붕괴! 빛나는 원 안으로!", new Color(0.8f, 0.6f, 1f));
+                    break;
+                }
+            }
+        }
+
+        private void FinishCharge()
+        {
+            _chargeAt = -1f;
+            if (_self.IsDead) return;
+            _body.enabled = false;
+            transform.position = new Vector3(_chargeTo.x, transform.position.y, _chargeTo.z);
+            _body.enabled = true;
+        }
+
+        private Vector3 ClampToArena(Vector3 p)
+        {
+            var offset = new Vector3(p.x - ArenaCenter.x, 0f, p.z - ArenaCenter.z);
+            float max = ArenaRadius - 1.5f;
+            if (offset.magnitude > max) offset = offset.normalized * max;
+            return ArenaCenter + offset;
+        }
+
+        private static Vector3 RandomInCircle(float radius)
+        {
+            var v = UnityEngine.Random.insideUnitCircle * radius;
+            return new Vector3(v.x, 0f, v.y);
+        }
+
         private void SpawnAdds(int count)
         {
             _adds.RemoveAll(a => a == null);
@@ -210,7 +352,7 @@ namespace ProjectJ.Gameplay
                 add.gameObject.AddComponent<MonsterController>().Home = ArenaCenter;
                 _adds.Add(add);
             }
-            Announce?.Invoke("분열체가 나타났습니다!", new Color(0.85f, 0.55f, 1f));
+            Announce?.Invoke($"{AddData.DisplayName}이(가) 나타났습니다!", new Color(0.85f, 0.55f, 1f));
         }
 
         private void CollectParty()

@@ -1,0 +1,67 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1388a97dc413f44fd8a7815442ee2529, type: 3}
+  m_Name: loot_region5
+  m_EditorClassIdentifier: ProjectJ.Gameplay::ProjectJ.Gameplay.LootTableData
+  ItemRolls: 1
+  ItemChance: 0.55
+  Entries:
+  - Item: {fileID: 11400000, guid: 49f003fe236014352a533ec551d78c8f, type: 2}
+    Weight: 1
+  - Item: {fileID: 11400000, guid: f290bf7a7449643b890eb087d4cadfd2, type: 2}
+    Weight: 1
+  - Item: {fileID: 11400000, guid: 3e678c1e8dac4475da5e91a1bd6a11ee, type: 2}
+    Weight: 1
+  - Item: {fileID: 11400000, guid: 057c22dd664214241b483bf3c1acaa1d, type: 2}
+    Weight: 1
+  - Item: {fileID: 11400000, guid: cf21b463ac4754a3cb813df8a745c8f9, type: 2}
+    Weight: 1
+  - Item: {fileID: 11400000, guid: b01341edc9f264c50868ea6d8a59cd17, type: 2}
+    Weight: 1
+  - Item: {fileID: 11400000, guid: cc0e597f359d94110ae26cf7cd0277bc, type: 2}
+    Weight: 1
+  - Item: {fileID: 11400000, guid: a0d5b7b7b6d844fd2869ed92d53f4019, type: 2}
+    Weight: 1
+  - Item: {fileID: 11400000, guid: 2101e3e2046294f7dadfa8fc8e0f7146, type: 2}
+    Weight: 1
+  - Item: {fileID: 11400000, guid: 8883b73657a7d401f9fad9c34481ad16, type: 2}
+    Weight: 1
+  - Item: {fileID: 11400000, guid: 3402e8674c7404f278d7dbfc712e5bbe, type: 2}
+    Weight: 1
+  - Item: {fileID: 11400000, guid: 3758f368673ac447ca181c69143016ab, type: 2}
+    Weight: 1
+  - Item: {fileID: 11400000, guid: 342dd630effbd4c4ab4d83c399105577, type: 2}
+    Weight: 1
+  - Item: {fileID: 11400000, guid: 647f0ba65ec734a7abfdc03d042387ec, type: 2}
+    Weight: 1
+  - Item: {fileID: 11400000, guid: 1b1bc1da8061344268bae40d1c405ca0, type: 2}
+    Weight: 1
+  - Item: {fileID: 11400000, guid: 27baad85c03034f209a62fd3589d439d, type: 2}
+    Weight: 1
+  - Item: {fileID: 11400000, guid: a5595de09848b43f5a6a88ad7e07b1ac, type: 2}
+    Weight: 1
+  - Item: {fileID: 11400000, guid: 47f14faf2ad5e47a3b7f93814b960d7c, type: 2}
+    Weight: 1
+  - Item: {fileID: 11400000, guid: 8d944223f375c4a52950086ee9c45c82, type: 2}
+    Weight: 1
+  GradeWeights:
+  - 18
+  - 33
+  - 32
+  - 12
+  - 5
+  - 0
+  GoldMin: 85
+  GoldMax: 140
+  ShardChance: 0.85
+  ShardMin: 5
+  ShardMax: 9

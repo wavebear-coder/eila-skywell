@@ -12,7 +12,7 @@ using static ProjectJ.UI.HudKit;
 namespace ProjectJ.UI
 {
     /// <summary>
-    /// Hold an item icon for <see cref="HoldSeconds"/> to show its description; releasing hides it.
+    /// Hold an item icon for <see cref="HoldSeconds"/> to show its description; it stays until the next tap anywhere.
     /// A hold never also "clicks" (the button on the same object is skipped for that press), and dragging
     /// is passed through to a parent ScrollRect so lists still scroll.
     /// </summary>
@@ -361,6 +361,61 @@ namespace ProjectJ.UI
             return sb.ToString();
         }
 
+        /// <summary>Bag items: the description plus the comparison with what the current character wears.</summary>
+        public static string EquipmentWithComparison(ItemInstance item, PlayerProgression progression)
+        {
+            if (item == null) return null;
+            var sb = new StringBuilder(Equipment(item, progression != null ? progression.Equipment : null));
+            sb.Append('\n');
+            AppendComparison(sb, item, progression);
+            return sb.ToString();
+        }
+
+        /// <summary>
+        /// 장비 비교: 전투력 as numbers (before → after, ±N) and every stat that changes against the item in the slot it would
+        /// replace (rings: the ring slot it improves most).
+        /// </summary>
+        public static void AppendComparison(StringBuilder sb, ItemInstance item, PlayerProgression progression, bool compact = false)
+        {
+            if (item == null || progression == null || progression.Class == null) return;
+            bool wearable = item.CanBeWornBy((int)progression.Class.Id) && item.RequiredLevel <= progression.Level;
+            GearBalance.Compare(progression, item, out var slot, out int before, out int after);
+            var current = progression.Equipment[slot];
+            string target = current != null ? current.DisplayName : "빈 칸";
+            if (compact)
+            {
+                // Bag detail column: two lines; the stat-by-stat list is in the hold tooltip.
+                sb.Append($"<color=#AAAAAA>비교: {target}</color>\n");
+                sb.Append(wearable ? $"전투력 {before:N0} → {after:N0} {SignedInt(after - before)}\n" : "<color=#FF7766>착용 불가</color>\n");
+                return;
+            }
+            sb.Append("<color=#AAAAAA>— 착용 중인 장비와 비교 —</color>\n");
+            sb.Append($"<color=#AAAAAA>대상: {target}</color>\n");
+            if (wearable) sb.Append($"전투력 {before:N0} → {after:N0} {SignedInt(after - before)}\n");
+            else sb.Append("<color=#FF7766>착용할 수 없어 전투력은 비교하지 않습니다</color>\n");
+
+            var mine = new StatBonus();
+            item.AddTo(ref mine);
+            var theirs = new StatBonus();
+            current?.AddTo(ref theirs);
+            for (int i = 0; i < ItemStats.Count; i++)
+            {
+                var stat = (ItemStat)i;
+                float diff = mine[stat] - theirs[stat];
+                if (Mathf.Abs(diff) < 0.005f) continue;
+                string value = ItemStats.IsPercent(stat) ? $"{Mathf.Abs(diff):0.#}%" : $"{Mathf.Abs(diff):0.#}";
+                sb.Append(diff > 0f
+                    ? $"{ItemStats.DisplayName(stat)} <color=#7CFF9A>+{value}</color>\n"
+                    : $"{ItemStats.DisplayName(stat)} <color=#FF7766>−{value}</color>\n");
+            }
+        }
+
+        /// <summary>"(+545)" green, "(−120)" red, "(±0)" grey.</summary>
+        public static string SignedInt(int delta) =>
+            delta > 0 ? $"<color=#7CFF9A>(+{delta:N0})</color>"
+            : delta < 0 ? $"<color=#FF7766>(−{-delta:N0})</color>"
+            : "<color=#AAAAAA>(±0)</color>";
+
         public static string SkillBook(SkillData skill, string className)
         {
             if (skill == null) return null;
@@ -431,7 +486,7 @@ namespace ProjectJ.UI
             switch (effect)
             {
                 case SetEffect.LowHealthGuard: return $"HP 50% 이하일 때 받는 피해 감소 +{P(SetEffectController.LowHealthGuard)}";
-                case SetEffect.ComboFury: return $"콤보 완성 후 4초간 일반 공격 피해 +{P(SetEffectController.ComboFuryBonus)}";
+                case SetEffect.ComboFury: return $"스킬 사용 후 4초간 일반 공격 피해 +{P(SetEffectController.ComboFuryBonus)}";
                 case SetEffect.StarAlignment: return $"별 3개 이상이 놓여 있으면 스킬 피해 +{P(SetEffectController.StarAlignmentBonus)}";
                 case SetEffect.TrapHunter: return $"내 약점 표식이 붙은 적에게 주는 피해 +{P(SetEffectController.TrapHunterBonus)}";
                 case SetEffect.Judgement:

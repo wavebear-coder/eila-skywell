@@ -8,7 +8,7 @@ using UnityEngine.TestTools;
 
 namespace ProjectJ.Tests.PlayMode
 {
-    /// <summary>GDD §6 사냥터 at runtime: 29 level spots, monsters at the spot level, teleports, location label, sleeping spots.</summary>
+    /// <summary>GDD §6 사냥터 at runtime: 90 level spots, monsters at the spot level, teleports, location label, sleeping spots.</summary>
     public class HuntingGroundsFlowTests
     {
         private HashSet<GameObject> _preexisting;
@@ -21,9 +21,10 @@ namespace ProjectJ.Tests.PlayMode
             _preexisting = new HashSet<GameObject>(SceneManager.GetActiveScene().GetRootGameObjects());
             _autoBefore = GameSettings.AutoCombat;
             GameSettings.AutoCombat = false;
+            var world = HuntingGrounds.WorldRect; // the whole Lv.1–90 continent
             var ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
-            ground.transform.localScale = new Vector3(10f, 1f, 19f);
-            ground.transform.position = new Vector3(0f, 0f, -15f);
+            ground.transform.localScale = new Vector3(world.width / 10f, 1f, world.height / 10f);
+            ground.transform.position = new Vector3(world.center.x, 0f, world.center.y);
         }
 
         [TearDown]
@@ -50,7 +51,7 @@ namespace ProjectJ.Tests.PlayMode
         {
             yield return Boot();
             Assert.IsTrue(_boot.HasHuntingGrounds);
-            Assert.AreEqual(29, _boot.SpotSpawners.Count);
+            Assert.AreEqual(90, _boot.SpotSpawners.Count);
             for (int i = 0; i < _boot.SpotSpawners.Count; i++)
             {
                 var spawner = _boot.SpotSpawners[i];
@@ -75,9 +76,13 @@ namespace ProjectJ.Tests.PlayMode
         {
             yield return Boot();
             var dests = _boot.TeleportDestinations();
-            Assert.AreEqual(3, dests.Count);
-            CollectionAssert.AreEqual(new[] { 1, 10, 20 }, dests.ConvertAll(d => d.RecommendedLevel));
+            Assert.AreEqual(9, dests.Count, "one per region (no world towns in this test)");
+            CollectionAssert.AreEqual(new[] { 1, 10, 20, 31, 41, 51, 61, 71, 81 }, dests.ConvertAll(d => d.RecommendedLevel));
             StringAssert.Contains("Lv.10~19", dests[1].Name);
+            StringAssert.Contains("균열의 심연", dests[8].Name);
+            foreach (var d in dests)
+                Assert.AreEqual(TownServices.InstantTravelCost(CombatantRegistry.FlatDistance(PrototypeBootstrap.Player.transform.position, d.Position)),
+                    d.Price, $"{d.Name}: distance × gold");
 
             Assert.AreEqual("가시 덤불 Lv.14", _boot.DescribeLocation(HuntingGrounds.PositionOf(14), out bool safe));
             Assert.IsFalse(safe);
@@ -91,11 +96,12 @@ namespace ProjectJ.Tests.PlayMode
                 labels++;
                 Assert.IsNotNull(a.Detail, $"{a.Name} is tappable");
             }
-            Assert.AreEqual(29, labels, "every spot is drawn on the map");
+            Assert.AreEqual(90, labels, "every spot is drawn on the map");
+            StringAssert.StartsWith("심연의 감시자", _boot.SpotDetail(90).Split('—')[1].Trim());
             Assert.AreEqual("가시 덤불 Lv.14 — 덤불 늑대 Lv.14 ×2", _boot.SpotDetail(14), "tapping a spot names its monsters and level");
         }
 
-        /// <summary>Map "이동": leaves the town by the south gate, walks to the spot, stops on joystick input.</summary>
+        /// <summary>Map "이동": leaves the town by its gate (towards the zone lane), walks to the spot, stops on joystick input.</summary>
         [UnityTest]
         public IEnumerator MapTravel_WalksFromTownToTheSpot_AndJoystickCancels()
         {
@@ -116,7 +122,7 @@ namespace ProjectJ.Tests.PlayMode
             StringAssert.Contains("이끼 들판 Lv.3", message);
             Assert.IsTrue(player.IsTraveling);
             Assert.AreEqual(target.z, player.TravelDestination.z, 0.01f);
-            float until = Time.time + 12f;
+            float until = Time.time + 30f; // ~100 m on the wider map
             while (ended == null && Time.time < until) yield return null;
             Assert.AreEqual(true, ended, "arrived");
             Assert.Less(CombatantRegistry.FlatDistance(player.transform.position, target), 1.5f);

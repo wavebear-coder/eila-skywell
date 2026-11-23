@@ -6,60 +6,102 @@ using UnityEngine;
 
 namespace ProjectJ.Tests.EditMode
 {
-    /// <summary>GDD §6 사냥터: one spot per level (Lv.1–29) in three regions, species per third, monster level curve.</summary>
+    /// <summary>
+    /// GDD §6 사냥터: one spot per level (Lv.1–90) in nine regions over four zones (1~30 / 31~50 / 51~70 / 71~90) with
+    /// three towns each, lane routing across the continent, species per third, monster level curve.
+    /// </summary>
     public class HuntingGroundsTests
     {
         [Test]
-        public void OneSpotPerLevel_InThreeRegions_1to9_10to19_20to29()
+        public void OneSpotPerLevel_NineRegions_FourZones()
         {
             var spots = HuntingGrounds.Spots;
-            Assert.AreEqual(29, spots.Count);
+            Assert.AreEqual(90, spots.Count);
+            Assert.AreEqual(90, LevelCurve.MaxLevel);
             var levels = new HashSet<int>();
             foreach (var s in spots) Assert.IsTrue(levels.Add(s.Level));
-            Assert.AreEqual(3, HuntingGrounds.Regions.Length);
+            Assert.AreEqual(9, HuntingGrounds.Regions.Length);
             Assert.AreEqual((1, 9), (HuntingGrounds.Regions[0].MinLevel, HuntingGrounds.Regions[0].MaxLevel));
-            Assert.AreEqual((10, 19), (HuntingGrounds.Regions[1].MinLevel, HuntingGrounds.Regions[1].MaxLevel));
-            Assert.AreEqual((20, 29), (HuntingGrounds.Regions[2].MinLevel, HuntingGrounds.Regions[2].MaxLevel));
+            Assert.AreEqual((20, 30), (HuntingGrounds.Regions[2].MinLevel, HuntingGrounds.Regions[2].MaxLevel));
+            Assert.AreEqual((81, 90), (HuntingGrounds.Regions[8].MinLevel, HuntingGrounds.Regions[8].MaxLevel));
+            int[,] zones = { { 1, 30 }, { 31, 50 }, { 51, 70 }, { 71, 90 } };
+            for (int z = 0; z < 4; z++)
+                Assert.AreEqual((zones[z, 0], zones[z, 1]), (HuntingGrounds.Zones[z].MinLevel, HuntingGrounds.Zones[z].MaxLevel));
+            for (int r = 1; r < HuntingGrounds.Regions.Length; r++)
+                Assert.AreEqual(HuntingGrounds.Regions[r - 1].MaxLevel + 1, HuntingGrounds.Regions[r].MinLevel, "regions are contiguous");
             foreach (var s in spots)
             {
                 var r = HuntingGrounds.Regions[s.Region];
+                var zone = HuntingGrounds.Zones[r.Zone];
                 Assert.That(s.Level, Is.InRange(r.MinLevel, r.MaxLevel));
+                Assert.That(s.Level, Is.InRange(zone.MinLevel, zone.MaxLevel), $"Lv.{s.Level} in its zone");
                 Assert.AreEqual(s.Region, HuntingGrounds.RegionAt(s.Position), $"Lv.{s.Level} lies in its region band");
+                Assert.AreEqual(r.Zone, HuntingGrounds.ZoneAt(s.Position), $"Lv.{s.Level} lies in its zone strip");
             }
         }
 
         [Test]
-        public void Spots_DoNotOverlap_StayInsideTheWorld_AndSouthOfTown()
+        public void ThreeTownsPerZone_AwayFromSpots_InsideTheWorld()
+        {
+            var towns = HuntingGrounds.Towns;
+            Assert.AreEqual(12, towns.Count);
+            Assert.AreEqual("해오름 마을", towns[0].Name);
+            var names = new HashSet<string>();
+            for (int z = 0; z < 4; z++)
+            {
+                int count = 0;
+                foreach (var t in towns) if (t.Zone == z) count++;
+                Assert.AreEqual(3, count, $"zone {z + 1}");
+            }
+            var world = HuntingGrounds.WorldRect;
+            foreach (var t in towns)
+            {
+                Assert.IsTrue(names.Add(t.Name));
+                Assert.IsTrue(world.Contains(new Vector2(t.Position.x, t.Position.z)), t.Name);
+                foreach (var s in HuntingGrounds.Spots)
+                    Assert.Greater(CombatantRegistry.FlatDistance(t.Position, s.Position), HuntingGrounds.TownRadius + HuntingGrounds.SpotRadius + 12f,
+                        $"{t.Name} vs Lv.{s.Level}");
+                var gate = HuntingGrounds.GateOf(t.Position, HuntingGrounds.TownRadius);
+                Assert.Greater(gate.x, t.Position.x, $"{t.Name}: the gate faces the zone lane (east)");
+            }
+        }
+
+        [Test]
+        public void Spots_DoNotOverlap_StayInsideTheWorld_AndAreWiderApart()
         {
             var spots = HuntingGrounds.Spots;
             float r = HuntingGrounds.SpotRadius;
+            var world = HuntingGrounds.WorldRect;
+            Assert.GreaterOrEqual(HuntingGrounds.SpotSpacing, 30f, "a wider map than the old 18 m spacing");
             for (int i = 0; i < spots.Count; i++)
             {
                 var p = spots[i].Position;
-                Assert.LessOrEqual(Mathf.Abs(p.x) + r, 50f, $"Lv.{spots[i].Level} x");
-                Assert.Greater(p.z - r, -110f, $"Lv.{spots[i].Level} z");
-                Assert.Less(p.z + r, 52f - 12f, "south of the town fence");
+                Assert.IsTrue(world.Contains(new Vector2(p.x - r, p.z - r)) && world.Contains(new Vector2(p.x + r, p.z + r)), $"Lv.{spots[i].Level}");
                 for (int j = i + 1; j < spots.Count; j++)
-                    Assert.GreaterOrEqual(Vector3.Distance(p, spots[j].Position), r * 2f + 2f, $"Lv.{spots[i].Level} vs Lv.{spots[j].Level}");
+                    Assert.GreaterOrEqual(Vector3.Distance(p, spots[j].Position), r * 2f + 10f, $"Lv.{spots[i].Level} vs Lv.{spots[j].Level}");
             }
-            // Next level is always close (snake layout): a neighbour in the row, or the next row / region (≤ 31 m).
-            for (int lv = 1; lv < 29; lv++)
+            // Next level is close inside a region (snake layout); zone ends meet across the highway.
+            for (int lv = 1; lv < 90; lv++)
+            {
+                if (HuntingGrounds.RegionOf(lv) != HuntingGrounds.RegionOf(lv + 1)) continue;
                 Assert.LessOrEqual(Vector3.Distance(HuntingGrounds.PositionOf(lv), HuntingGrounds.PositionOf(lv + 1)), 31f, $"Lv.{lv} → {lv + 1}");
+            }
+            Assert.Less(Vector3.Distance(HuntingGrounds.PositionOf(30), HuntingGrounds.PositionOf(31)), 260f, "zone 1 ends next to zone 2's start");
         }
 
-        /// <summary>Map travel never walks through another level's spot: town ↔ every spot, and spot → spot.</summary>
+        /// <summary>Map travel never walks through another level's spot or a town: town ↔ spots, spot → spot, across zones.</summary>
         [Test]
         public void TravelRoutes_UseLanes_AndNeverCrossOtherSpots()
         {
-            var gate = new Vector3(0f, 0f, 52f - 12f - 1.5f);
-            var town = new Vector3(0f, 0f, 48f);
+            var towns = new List<HuntingGrounds.RouteTown>();
+            foreach (var t in HuntingGrounds.Towns) towns.Add(new HuntingGrounds.RouteTown(t.Position, HuntingGrounds.TownRadius));
             void Check(Vector3 from, Vector3 to, string what)
             {
                 var points = new List<Vector3> { from };
-                points.AddRange(HuntingGrounds.Route(from, to, gate));
+                points.AddRange(HuntingGrounds.Route(from, to, towns));
                 Assert.Less(Vector3.Distance(points[points.Count - 1], to), 0.01f, $"{what} ends at the target");
                 for (int i = 1; i < points.Count; i++)
-                    for (float t = 0f; t <= 1f; t += 0.02f)
+                    for (float t = 0f; t <= 1f; t += 0.01f)
                     {
                         var p = Vector3.Lerp(points[i - 1], points[i], t);
                         foreach (var s in HuntingGrounds.Spots)
@@ -68,48 +110,73 @@ namespace ProjectJ.Tests.EditMode
                             if (endpoint) continue;
                             Assert.GreaterOrEqual(Vector3.Distance(p, s.Position), HuntingGrounds.SpotRadius, $"{what}: crosses Lv.{s.Level}");
                         }
+                        foreach (var town in HuntingGrounds.Towns)
+                        {
+                            bool endpoint = Vector3.Distance(town.Position, from) < HuntingGrounds.TownRadius
+                                            || Vector3.Distance(town.Position, to) < HuntingGrounds.TownRadius;
+                            if (endpoint) continue;
+                            Assert.GreaterOrEqual(Vector3.Distance(p, town.Position), HuntingGrounds.TownRadius, $"{what}: walks through {town.Name}");
+                        }
                     }
             }
+            var start = HuntingGrounds.Towns[0].Position + Vector3.right * 4f;
             foreach (var s in HuntingGrounds.Spots)
             {
-                Check(town, s.Position, $"town → Lv.{s.Level}");
-                Check(s.Position, town, $"Lv.{s.Level} → town");
+                Check(start, s.Position, $"해오름 마을 → Lv.{s.Level}");
+                Check(s.Position, start, $"Lv.{s.Level} → 해오름 마을");
             }
+            foreach (var t in HuntingGrounds.Towns)
+                Check(HuntingGrounds.PositionOf(45), t.Position + Vector3.right * 4f, $"Lv.45 → {t.Name}");
             Check(HuntingGrounds.PositionOf(5), HuntingGrounds.PositionOf(23), "Lv.5 → Lv.23");
-            Check(HuntingGrounds.PositionOf(29), HuntingGrounds.PositionOf(1), "Lv.29 → Lv.1");
-            Assert.IsTrue(HuntingGrounds.OnLane(new Vector3(HuntingGrounds.LaneX, 0f, -20f), 1f));
+            Check(HuntingGrounds.PositionOf(30), HuntingGrounds.PositionOf(31), "Lv.30 → Lv.31 (next zone)");
+            Check(HuntingGrounds.PositionOf(90), HuntingGrounds.PositionOf(1), "Lv.90 → Lv.1");
+            Check(HuntingGrounds.PositionOf(62), HuntingGrounds.PositionOf(77), "Lv.62 → Lv.77");
+            Assert.IsTrue(HuntingGrounds.OnLane(new Vector3(HuntingGrounds.LaneXOf(2), 0f, -20f), 1f));
+            Assert.IsTrue(HuntingGrounds.OnLane(new Vector3(250f, 0f, HuntingGrounds.SouthHighwayZ), 1f));
+        }
+
+        [Test]
+        public void InstantTravel_CostsOneGoldPerMetre()
+        {
+            Assert.AreEqual(1, TownServices.GoldPerMeter);
+            Assert.AreEqual(1, TownServices.InstantTravelCost(0f), "never free");
+            Assert.AreEqual(250, TownServices.InstantTravelCost(250f));
+            Assert.AreEqual(251, TownServices.InstantTravelCost(250.2f), "rounded up");
         }
 
         [Test]
         public void Species_ThirdsOfEachRegion_MatchTheirBaseLevel()
         {
-            int[] expected = { 0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 5, 5, 5, 6, 6, 6, 6, 7, 7, 7, 8, 8, 8 };
-            for (int lv = 1; lv <= 29; lv++) Assert.AreEqual(expected[lv - 1], HuntingGrounds.SpeciesIndex(lv), $"Lv.{lv}");
+            int[] expected = { 0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 5, 5, 5, 6, 6, 6, 6, 7, 7, 7, 7, 8, 8, 8 };
+            for (int lv = 1; lv <= 30; lv++) Assert.AreEqual(expected[lv - 1], HuntingGrounds.SpeciesIndex(lv), $"Lv.{lv}");
+            Assert.AreEqual(9, HuntingGrounds.SpeciesIndex(31));
+            Assert.AreEqual(26, HuntingGrounds.SpeciesIndex(90));
 
             var species = DefaultContent.CreateFieldSpecies();
+            Assert.AreEqual(27, species.Length);
             Assert.AreEqual(HuntingGrounds.SpeciesCount, species.Length);
             var names = new HashSet<string>();
             for (int i = 0; i < species.Length; i++)
             {
                 Assert.IsTrue(names.Add(species[i].DisplayName));
-                int firstLevel = System.Array.IndexOf(expected, i) + 1;
-                Assert.AreEqual(firstLevel, species[i].Level, species[i].DisplayName);
+                Assert.AreEqual(HuntingGrounds.SpeciesBaseLevel(i), species[i].Level, species[i].DisplayName);
                 Assert.IsNotNull(species[i].LootTable, species[i].DisplayName);
             }
+            Assert.Greater(species[26].LootTable.GoldMax, species[8].LootTable.GoldMax, "deeper regions drop more gold");
             foreach (var s in species) Object.DestroyImmediate(s);
         }
 
         [Test]
         public void MonsterCurve_GrowsWithLevel_AndAtLevelScalesSpecies()
         {
-            for (int lv = 2; lv <= 60; lv++)
+            for (int lv = 2; lv <= 90; lv++)
             {
                 Assert.Greater(MonsterCurve.Health(lv), MonsterCurve.Health(lv - 1));
                 Assert.Greater(MonsterCurve.Attack(lv), MonsterCurve.Attack(lv - 1));
                 Assert.Greater(MonsterCurve.Defense(lv), MonsterCurve.Defense(lv - 1));
-                if (lv < 60) Assert.Greater(MonsterCurve.Exp(lv), MonsterCurve.Exp(lv - 1));
+                if (lv < 90) Assert.Greater(MonsterCurve.Exp(lv), MonsterCurve.Exp(lv - 1));
             }
-            Assert.AreEqual(120f, MonsterCurve.Health(1));
+            Assert.AreEqual(100f, MonsterCurve.Health(1));
 
             var moss = DefaultContent.CreateMossBlob();
             var lv3 = HuntingGrounds.AtLevel(moss, 3);
@@ -124,7 +191,7 @@ namespace ProjectJ.Tests.EditMode
 
         /// <summary>
         /// Soft tuning bounds with 고급 field gear: a same-level monster dies in 1–8 s of basic attacks, the hunter survives
-        /// 40+ hits, and a level takes at most 20 same-level kills.
+        /// 40+ hits, and a level takes about <see cref="MonsterCurve.KillsPerLevel"/> same-level kills (5 at Lv.1 … ~50 at Lv.89).
         /// </summary>
         [Test]
         public void Balance_EverySpot_KillTime_Survival_AndPace()
@@ -136,7 +203,37 @@ namespace ProjectJ.Tests.EditMode
                 Assert.GreaterOrEqual(GearBalance.HitsToDie(ClassId.BladeDancer, lv), 40f, $"Lv.{lv} 칼날무희 생존");
                 Assert.That(GearBalance.SecondsToKill(ClassId.Bulwark, lv), Is.LessThan(20f), $"Lv.{lv} 방벽수 처치 시간");
                 var m = GearBalance.SpotMonster(lv);
-                Assert.LessOrEqual(LevelCurve.ExpToNext(lv) / (float)m.ExpReward, 20f, $"Lv.{lv} 처치 수");
+                Assert.LessOrEqual(LevelCurve.ExpToNext(lv) / (float)m.ExpReward, MonsterCurve.KillsPerLevel(lv) + 1f, $"Lv.{lv} 처치 수");
+            }
+        }
+
+        /// <summary>
+        /// 평타만 · 물약 없이 사냥 가능: two monsters at once cost under 40% HP for every class (매직 gear 2 levels behind);
+        /// four at once isn't certain death for the weapon classes (casters' basic attacks are weak by design).
+        /// </summary>
+        [Test]
+        public void BasicAttackHunting_TwoMonsterPacks_AreSurvivable_ForEveryClass()
+        {
+            foreach (ClassId cls in System.Enum.GetValues(typeof(ClassId)))
+                for (int lv = HuntingGrounds.MinLevel; lv <= HuntingGrounds.MaxLevel; lv++)
+                {
+                    var (_, two) = GearBalance.PackFight(cls, lv, lv, 2, ProjectJ.Core.Items.ItemGrade.Magic, 2);
+                    Assert.Less(two, 0.4f, $"{cls} Lv.{lv}: 2 monsters");
+                    if (cls == ClassId.Astromancer || cls == ClassId.Wellkeeper) continue;
+                    var (_, four) = GearBalance.PackFight(cls, lv, lv, 4, ProjectJ.Core.Items.ItemGrade.Magic, 2);
+                    Assert.Less(four, 1f, $"{cls} Lv.{lv}: even 4 at once is not a certain death");
+                }
+        }
+
+        /// <summary>휴식 자리 is out of reach of every spot: past spawn radius + 4 m aggro and the 12 m leash.</summary>
+        [Test]
+        public void RestPoints_AreFarFromEverySpot()
+        {
+            foreach (var spot in HuntingGrounds.Spots)
+            {
+                var rest = HuntingGrounds.RestPointNear(spot.Position + new Vector3(1f, 0f, 1f));
+                foreach (var other in HuntingGrounds.Spots)
+                    Assert.Greater(CombatantRegistry.FlatDistance(rest, other.Position), 12f, $"rest near Lv.{spot.Level} vs Lv.{other.Level}");
             }
         }
     }

@@ -15,7 +15,6 @@ MonoBehaviour:
   Id: tr_snare
   DisplayName: "\uAC00\uC2DC \uB36B"
   Shape: 8
-  Combo: 0
   UnlockLevel: 3
   Cooldown: 8
   ManaCost: -1

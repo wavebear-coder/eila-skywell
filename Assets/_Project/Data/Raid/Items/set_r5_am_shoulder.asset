@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0f7238e7913344c6db1f44cffdfcf0d5, type: 3}
+  m_Name: set_r5_am_shoulder
+  m_EditorClassIdentifier: ProjectJ.Gameplay::ProjectJ.Gameplay.ItemData
+  Id: set_r5_am_shoulder
+  DisplayName: "\uC2EC\uC5F0 \uBCC4\uBB34\uB9AC \uACAC\uB300"
+  ShortName: "\uACAC\uB300"
+  SlotType: 8
+  MainStat: 13
+  MainBase: 10
+  MainPerLevel: 0.4
+  SubStat: 2
+  SubBase: 15
+  SubPerLevel: 4
+  Tier: 0
+  TierMultiplier: 2.6
+  ClassExclusive: 1
+  RequiredClass: 2
+  IconKey: 
+  OptionPool: 020000000d000000300000003600000001000000i
+  SetId: set_astromancer_r5

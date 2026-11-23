@@ -35,7 +35,8 @@ namespace ProjectJ.UI
             Anchor(frame.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1180f, 760f));
 
             _title = NewText("Title", frame.transform, 38, TextAnchor.MiddleLeft);
-            Anchor(_title.rectTransform, new Vector2(0f, 1f), new Vector2(330f, -50f), new Vector2(600f, 60f));
+            Anchor(_title.rectTransform, new Vector2(0f, 1f), new Vector2(430f, -50f), new Vector2(800f, 60f));
+            _title.supportRichText = true;
 
             for (int i = 0; i < TabNames.Length; i++)
             {
@@ -83,7 +84,7 @@ namespace ProjectJ.UI
         {
             if (!IsOpen || _progression == null) return;
             var progress = _progression.Progress;
-            _title.text = $"{_progression.Class.DisplayName} Lv.{progress.Level}  능력치";
+            _title.text = $"{_progression.Class.DisplayName} Lv.{progress.Level}  능력치   <size=30><color=#FFD25A>전투력 {GearBalance.PowerScore(_progression):N0}</color></size>";
             for (int i = 0; i < _tabBg.Length; i++)
                 _tabBg[i].color = i == _tab ? new Color(0.25f, 0.55f, 0.95f, 0.95f) : new Color(0.22f, 0.24f, 0.3f, 0.95f);
 
@@ -130,6 +131,10 @@ namespace ProjectJ.UI
                     Row("관통", $"{s.Penetration:0}");
                     Row("일반공격 방어력 무시", Pct(s.BasicArmorIgnore));
                     Row("스킬 방어력 무시", Pct(s.SkillArmorIgnore));
+                    Row("일반공격 방어력 무시(수치)", $"{s.BasicPenetration:0}");
+                    Row("스킬 방어력 무시(수치)", $"{s.SkillPenetration:0}");
+                    Row("일반공격력 증가율", Plus(s.BasicPowerBonus));
+                    Row("스킬공격력 증가율", Plus(s.SkillPowerBonus));
                     Row("명중", Pct(s.Accuracy));
                     Row("일반공격 명중", Plus(s.BasicAccuracy));
                     Row("스킬 명중", Plus(s.SkillAccuracy));
@@ -146,6 +151,10 @@ namespace ProjectJ.UI
                     Row("방어력", $"{s.Defense:0.#} <size=20>(피해 -{(1f - DamageCalculator.DefenseFactor(s.Defense)) * 100f:0}%)</size>");
                     Row("일반공격 방어력", $"+{s.BasicDefense:0}");
                     Row("스킬 방어력", $"+{s.SkillDefense:0}");
+                    Row("일반공격 방어력 증가율", Plus(s.BasicDefenseBonus));
+                    Row("스킬 방어력 증가율", Plus(s.SkillDefenseBonus));
+                    Row("일반공격력 무시", $"{s.BasicAttackIgnore:0}");
+                    Row("스킬공격력 무시", $"{s.SkillAttackIgnore:0}");
                     Row("받는 피해 감소", Pct(s.DamageReduction));
                     Row("일반공격 받는 피해 감소", Pct(s.BasicDamageReduction));
                     Row("스킬 받는 피해 감소", Pct(s.SkillDamageReduction));
@@ -164,6 +173,8 @@ namespace ProjectJ.UI
                     Row("HP 재생", $"{s.HpRegen * 100f:0.##}%/5초");
                     Row("받는 회복량", Plus(s.HealingReceived));
                     Row("물약 회복량", Plus(s.PotionHeal));
+                    Row("HP 물약 회복량", $"+{s.PotionHealFlat:0}");
+                    Row("HP 자연 회복량", $"+{s.HpRegenFlat:0}/{Core.Growth.StatFormula.NaturalRegenInterval:0}초");
                     Row("최대 MP", $"{progression.MaxMana:0}");
                     Row("MP 자연 재생", $"{progression.ManaRegen:0}/{Core.Growth.StatFormula.ManaRegenInterval:0}초");
                     Row("MP 재생", $"{s.MpRegen * 100f:0.##}%/5초");

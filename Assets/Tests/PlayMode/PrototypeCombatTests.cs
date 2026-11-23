@@ -189,7 +189,6 @@ namespace ProjectJ.Tests.PlayMode
             Assert.AreEqual(CastResult.Success, caster.TryCast(1));
             Assert.Less(monster.Health, start);
             Assert.AreEqual(CastResult.OnCooldown, caster.TryCast(1));
-            Assert.AreEqual(1, caster.ComboStage);
         }
 
         [UnityTest]

@@ -14,8 +14,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: ProjectJ.Gameplay::ProjectJ.Gameplay.CharacterData
   DisplayName: "\uC218\uC815 \uAC11\uCDA9"
   Stats:
-    MaxHealth: 2400
-    Attack: 125
+    MaxHealth: 2050
+    Attack: 69
     Defense: 57.5
     CritChance: 0.05
     CritMultiplier: 1.5
@@ -58,6 +58,17 @@ MonoBehaviour:
     CritDamageReduction: 0
     StatusResist: 0
     StatusDurationReduction: 0
+    BasicPenetration: 0
+    SkillPenetration: 0
+    BasicPowerBonus: 0
+    SkillPowerBonus: 0
+    BasicDefenseBonus: 0
+    SkillDefenseBonus: 0
+    BasicAttackIgnore: 0
+    SkillAttackIgnore: 0
+    PotionHealFlat: 0
+    HpRegenFlat: 0
+    MpRegenFlat: 0
     HealingReceived: 0
     PotionHeal: 0
     ManaCostReduction: 0
@@ -67,7 +78,7 @@ MonoBehaviour:
   Level: 20
   ExpReward: 248
   LootTable: {fileID: 11400000, guid: 8c7e3df1dd20f4ad48387ea1e22c1803, type: 2}
-  AggroRange: 6
+  AggroRange: 4
   LeashRange: 12
   Evasion: -1
   Sprites: {fileID: 0}

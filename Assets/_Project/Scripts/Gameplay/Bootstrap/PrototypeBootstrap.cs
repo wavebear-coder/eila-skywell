@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using ProjectJ.Core.Growth;
 using ProjectJ.Core.Items;
+using ProjectJ.Core.Cosmetics;
 using ProjectJ.Core.Save;
 using UnityEngine.SceneManagement;
 using UnityEngine;
@@ -55,6 +56,8 @@ namespace ProjectJ.Gameplay
         [Min(0f)] public float TownRadius;
         public Vector3 TownCenter = new Vector3(0f, 0f, 52f);
         public string TownName = "해오름 마을";
+        [Tooltip("Build every town of the world layout (HuntingGrounds.Towns) instead of the single town above.")]
+        public bool UseWorldTowns;
         [Tooltip("Monster-free wedge in the field rings facing the town (degrees, 0 = none).")]
         [Range(0f, 180f)] public float TownRoadWidthDeg;
         [Min(0f)] public float RecallTime = 3f;
@@ -113,11 +116,38 @@ namespace ProjectJ.Gameplay
         /// <summary>Level spot spawners (index = level − 1); empty without <see cref="FieldSpecies"/>.</summary>
         public List<MonsterSpawner> SpotSpawners { get; } = new List<MonsterSpawner>();
         public bool HasHuntingGrounds => SpotSpawners.Count > 0;
-        public SafeZone Town { get; private set; }
+        private readonly List<SafeZone> _towns = new List<SafeZone>();
+        /// <summary>Every town (safe zone with NPCs). One with the single-town setup, twelve with the world layout.</summary>
+        public IReadOnlyList<SafeZone> Towns => _towns;
+        public bool HasTown => _towns.Count > 0;
+        /// <summary>The town nearest to the player (귀환 target, 자동 보급 town); null without towns.</summary>
+        public SafeZone Town => NearestTown(Player != null ? Player.transform.position : PlayerSpawn);
         /// <summary>창고 (account-wide, saved).</summary>
         public Storage Storage => SaveState.Storage ?? (SaveState.Storage = new Storage());
+        /// <summary>외형 보관함: costumes, mounts, pets, 샘결정, 뽑기권 (account-wide, saved).</summary>
+        public CosmeticCollection Cosmetics => SaveState.Cosmetics ?? (SaveState.Cosmetics = new CosmeticCollection());
+        /// <summary>Randomness for 뽑기 / 합성 (tests may swap it).</summary>
+        public Core.Combat.IRandomSource CosmeticRandom { get; set; } = new Core.Combat.SystemRandomSource();
         private float _nextAutoPotion;
         public ClassData CurrentClass { get; private set; }
+
+        /// <summary>HP 물약 warnings fire when the stack drops to one of these counts (0 = ran out).</summary>
+        public static readonly int[] PotionWarnCounts = { 10, 5, 3, 1, 0 };
+        /// <summary>Gameplay notices for the HUD toast (물약 부족, 자동 귀환 …).</summary>
+        public event Action<string, Color> Notice;
+        /// <summary>Level of the spot the player was last in (0 = none yet).</summary>
+        public int LastHuntingSpot => SaveState.LastHuntingSpot;
+        private float _nextSpotCheck, _nextAutoRecall, _nextBuffCheck;
+        private int _lastPotionCount = -1;
+        private bool _ranOutInField, _bagFullHandled;
+        /// <summary>The current recall was started automatically (물약 소진 / 가방 가득) — 보급 후 복귀 applies.</summary>
+        private bool _autoRecallPending;
+        private enum SupplyStep { None, ToShop, ToStorage }
+        private SupplyStep _supplyStep;
+        private bool _supplyReturn;
+
+        /// <summary>True while 자동 보급 is walking to the 잡화상 or the 창고지기.</summary>
+        public bool IsSupplying => _supplyStep != SupplyStep.None;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics()
@@ -188,6 +218,227 @@ namespace ProjectJ.Gameplay
                 _nextAutoPotion = Time.time + 0.2f;
                 ConsumableService.TickAuto(Player, Bag);
             }
+            TickFieldHelpers();
+        }
+
+        /// <summary>Remembers the current hunting spot, warns as HP 물약 run low, and auto-recalls when they run out.</summary>
+        private void TickFieldHelpers()
+        {
+            if (Player == null) return;
+            Player.RestAwayFromSpots = HasHuntingGrounds;
+            Vector3 pos = Player.transform.position;
+            bool alive = !Player.Self.IsDead;
+            if (HasHuntingGrounds && alive && Time.time >= _nextSpotCheck)
+            {
+                _nextSpotCheck = Time.time + 0.5f;
+                if (HuntingGrounds.TryFindSpot(pos, out var spot) && spot.Level != SaveState.LastHuntingSpot)
+                {
+                    SaveState.LastHuntingSpot = spot.Level;
+                    MarkDirty();
+                }
+            }
+
+            int count = Bag.CountOf(ConsumableCatalog.HpPotion);
+            var townHere = TownAt(pos);
+            bool inTown = townHere != null;
+            if (inTown && UseWorldTowns && alive)
+            {
+                int index = _towns.IndexOf(townHere);
+                if (index != SaveState.LastTown)
+                {
+                    SaveState.LastTown = index; // 마지막 마을: next start and respawn point
+                    MarkDirty();
+                }
+                Player.SpawnPoint = TownArrivalPoint(townHere);
+            }
+            if (_lastPotionCount >= 0 && count < _lastPotionCount && Array.IndexOf(PotionWarnCounts, count) >= 0)
+            {
+                if (count == 0)
+                {
+                    Notice?.Invoke("HP 물약이 모두 떨어졌습니다", new Color(1f, 0.45f, 0.4f));
+                    if (!inTown) _ranOutInField = true;
+                }
+                else Notice?.Invoke($"HP 물약이 {count}개 남았습니다", new Color(1f, 0.7f, 0.45f));
+            }
+            if (count > 0 || inTown) _ranOutInField = false;
+            _lastPotionCount = count;
+
+            // 물약 소진 시 자동 귀환 (설정): keep trying while out of potions in the field (taking damage interrupts a recall).
+            if (_ranOutInField && GameSettings.AutoRecallWhenOutOfPotions && alive && !Player.IsRecalling && !Player.IsTraveling &&
+                Time.time >= _nextAutoRecall)
+            {
+                _nextAutoRecall = Time.time + 2f;
+                if (BeginRecall(breaksOnDamage: false))
+                {
+                    _ranOutInField = false; // one automatic attempt; moving cancels it and leaves the player in charge
+                    _autoRecallPending = true;
+                    Notice?.Invoke("HP 물약이 없어 마을로 귀환합니다 (공격받아도 취소되지 않음)", new Color(0.6f, 0.9f, 0.7f));
+                }
+            }
+
+            // 가방 가득 시 자동 귀환 (설정): once per fill.
+            if (!Bag.IsFull) _bagFullHandled = false;
+            else if (!_bagFullHandled && GameSettings.AutoRecallWhenBagFull && alive && !inTown && !Player.IsRecalling && !Player.IsTraveling)
+            {
+                _bagFullHandled = true;
+                if (BeginRecall(breaksOnDamage: false))
+                {
+                    _autoRecallPending = true;
+                    Notice?.Invoke("가방이 가득 차 마을로 귀환합니다", new Color(0.6f, 0.9f, 0.7f));
+                }
+            }
+
+            TickBuffAutoKeep(alive, inTown);
+        }
+
+        private static readonly ConsumableKind[] BuffKinds =
+            { ConsumableKind.Strength, ConsumableKind.Accuracy, ConsumableKind.Evasion, ConsumableKind.Defense };
+
+        /// <summary>버프 자동 유지: in a fight outside town, re-drinks an expired buff family (best owned grade first).</summary>
+        private void TickBuffAutoKeep(bool alive, bool inTown)
+        {
+            if (!alive || inTown || Time.time < _nextBuffCheck) return;
+            _nextBuffCheck = Time.time + 0.5f;
+            bool fighting = Player.CurrentTarget != null || !Player.IsOutOfCombat;
+            if (!fighting) return;
+            foreach (var kind in BuffKinds)
+            {
+                if (!GameSettings.BuffAutoKeep(kind)) continue;
+                if (Player.Self.Status.Remaining(ConsumableService.StatusFor(kind), Time.time) > 0f) continue;
+                for (int grade = 1; grade <= 5; grade++)
+                {
+                    string id = ConsumableCatalog.BuffId(kind, grade);
+                    if (Bag.CountOf(id) <= 0) continue;
+                    if (ConsumableService.Use(id, Player, Bag) == UseResult.Used)
+                        Notice?.Invoke($"자동 유지: {ConsumableCatalog.Find(id).Name}", new Color(1f, 0.85f, 0.45f));
+                    break;
+                }
+            }
+        }
+
+        // ---------- 자동 보급 루프 ----------
+
+        private void OnPlayerRecallEnded(bool completed)
+        {
+            bool auto = _autoRecallPending;
+            _autoRecallPending = false;
+            if (!completed || !GameSettings.AutoSupply || !HasTown) return;
+            StartSupply(auto && GameSettings.ReturnAfterSupply);
+        }
+
+        /// <summary>
+        /// 자동 보급: walk to the 잡화상 (selling only happens there) → sell · buy → if the bag is still full and
+        /// <see cref="GameSettings.AutoStore"/> is on, walk to the 창고지기 and store → back to the hunting spot.
+        /// </summary>
+        public void StartSupply(bool returnAfter)
+        {
+            _supplyReturn = returnAfter;
+            if (WalkTo(NpcRole.Shop, SupplyStep.ToShop)) Notice?.Invoke("자동 보급: 잡화상 모라에게 갑니다", new Color(0.6f, 0.9f, 1f));
+            else AtShop(); // no shopkeeper on this map: trade on the spot
+        }
+
+        private bool WalkTo(NpcRole role, SupplyStep step)
+        {
+            _supplyStep = TravelToNpc(role, out _) ? step : SupplyStep.None;
+            return _supplyStep != SupplyStep.None;
+        }
+
+        private void OnPlayerTravelEnded(bool arrived)
+        {
+            var step = _supplyStep;
+            if (step == SupplyStep.None) return;
+            _supplyStep = SupplyStep.None;
+            var want = step == SupplyStep.ToShop ? NpcRole.Shop : NpcRole.Storage;
+            if (!arrived || !IsNear(want, 4f))
+            {
+                _supplyReturn = false;
+                Notice?.Invoke("자동 보급을 멈췄습니다", new Color(1f, 0.75f, 0.5f));
+                return;
+            }
+            if (step == SupplyStep.ToShop) AtShop();
+            else AtStorage();
+        }
+
+        /// <summary>Is an NPC with <paramref name="role"/> within <paramref name="range"/> m of the player (others may stand closer)?</summary>
+        private bool IsNear(NpcRole role, float range)
+        {
+            if (Player == null) return false;
+            foreach (var npc in TownNpc.All)
+                if (npc != null && npc.Role == role && CombatantRegistry.FlatDistance(Player.transform.position, npc.transform.position) <= range)
+                    return true;
+            return false;
+        }
+
+        private void AtShop()
+        {
+            var progression = Player != null ? Player.GetComponent<PlayerProgression>() : null;
+            string report = TownServices.Supply(this, progression);
+            if (!string.IsNullOrEmpty(report)) Notice?.Invoke(report, new Color(1f, 0.85f, 0.45f));
+            if (Bag.IsFull && GameSettings.AutoStore && !Storage.IsFull)
+            {
+                if (WalkTo(NpcRole.Storage, SupplyStep.ToStorage))
+                {
+                    Notice?.Invoke("가방이 아직 가득 차 창고지기 구스타에게 갑니다", new Color(0.6f, 0.9f, 1f));
+                    return;
+                }
+                AtStorage();
+                return;
+            }
+            FinishSupply();
+        }
+
+        private void AtStorage()
+        {
+            var progression = Player != null ? Player.GetComponent<PlayerProgression>() : null;
+            int stored = TownServices.StoreAll(this, progression);
+            if (stored > 0) Notice?.Invoke($"창고에 {stored}개 보관 (창고 {Storage.Items.Count}/{Storage.Capacity})", new Color(1f, 0.85f, 0.45f));
+            if (Storage.IsFull) Notice?.Invoke("창고가 가득 찼습니다", new Color(1f, 0.6f, 0.5f));
+            FinishSupply();
+        }
+
+        /// <summary>Last step: back to the hunting spot when the run was automatic and there's room and potions.</summary>
+        private void FinishSupply()
+        {
+            if (!_supplyReturn) return;
+            _supplyReturn = false;
+            if (Bag.IsFull) Notice?.Invoke("가방이 가득 차 사냥터로 돌아가지 않습니다 — 가방을 정리해 주세요", new Color(1f, 0.6f, 0.5f));
+            else if (Bag.CountOf(ConsumableCatalog.HpPotion) <= 0)
+                Notice?.Invoke("HP 물약이 없어 사냥터로 돌아가지 않습니다", new Color(1f, 0.6f, 0.5f));
+            else if (TravelToLastSpot(out string message)) Notice?.Invoke($"보급 완료 — {message}", new Color(0.6f, 0.9f, 1f));
+        }
+
+        /// <summary>Walks to a town NPC (e.g. 스킬서 상인 after a skill unlock), stopping just in front of it.</summary>
+        public bool TravelToNpc(NpcRole role, out string message)
+        {
+            TownNpc best = null;
+            float bestSq = float.MaxValue;
+            Vector3 from = Player != null ? Player.transform.position : PlayerSpawn;
+            foreach (var npc in TownNpc.All)
+            {
+                if (npc == null || npc.Role != role) continue;
+                float sq = CombatantRegistry.FlatSqrDistance(from, npc.transform.position);
+                if (sq >= bestSq) continue;
+                bestSq = sq;
+                best = npc;
+            }
+            if (best != null) return BeginTravel(best.FrontPoint, $"{best.Title} {best.DisplayName}", out message);
+            message = "마을에 해당 상인이 없습니다";
+            return false;
+        }
+
+        /// <summary>
+        /// 사냥터 복귀 / 마지막 사냥터로 이동: walks back to the spot the player was last in (just inside it, like map travel).
+        /// </summary>
+        public bool TravelToLastSpot(out string message)
+        {
+            int level = SaveState.LastHuntingSpot;
+            if (!HasHuntingGrounds || level < HuntingGrounds.MinLevel || level > HuntingGrounds.MaxLevel)
+            {
+                message = "돌아갈 사냥터 기록이 없습니다";
+                return false;
+            }
+            var to = HuntingGrounds.PositionOf(level) + new Vector3(0f, 0f, HuntingGrounds.SpotRadius * 0.5f);
+            return BeginTravel(to, HuntingGrounds.SpotName(level), out message);
         }
 
         /// <summary>Something worth saving changed; written after <see cref="AutosaveDelay"/> (batched).</summary>
@@ -320,6 +571,8 @@ namespace ProjectJ.Gameplay
             if (MonsterData == null) MonsterData = DefaultContent.CreateMossBlob(Items);
             if (UseSaveFile) LoadSave();
             Bag.Changed += MarkDirty;
+            Cosmetics.Sanitize();
+            Cosmetics.Changed += MarkDirty;
             Loot = gameObject.AddComponent<LootDropper>();
             Loot.Bag = Bag;
 
@@ -330,11 +583,9 @@ namespace ProjectJ.Gameplay
             Raid.ArenaMaterial = RaidArenaMaterial;
             Raid.Setup(this, new SaveLockoutStore(SaveState, MarkDirty));
 
-            if (TownRadius > 0f)
-            {
-                Town = SafeZone.Create(TownName, TownCenter, TownRadius);
-                if (SpawnTownNpcs) CreateTownNpcs();
-            }
+            if (UseWorldTowns)
+                foreach (var site in HuntingGrounds.Towns) AddTown(site.Name, site.Position, HuntingGrounds.TownRadius);
+            else if (TownRadius > 0f) AddTown(TownName, TownCenter, TownRadius);
 
             if (HitFeedbackEnabled && FindAnyObjectByType<HitFeedback>() == null)
                 new GameObject("HitFeedback").AddComponent<HitFeedback>();
@@ -345,7 +596,7 @@ namespace ProjectJ.Gameplay
             var startId = StartingClass;
             if (UseSaveFile && Enum.IsDefined(typeof(ClassId), SaveState.LastClass)) startId = (ClassId)SaveState.LastClass;
             else if (RememberLastClass) startId = GameSettings.LastClass(StartingClass);
-            SpawnPlayer(FindClass(startId) ?? Classes[0], PlayerSpawn);
+            SpawnPlayer(FindClass(startId) ?? Classes[0], RespawnPoint);
 
             Spawner = CreateSpawner("Monsters", MonsterData, MonsterCount, 6f, 14f, seed: 7, center: FieldCenter);
             if (OuterMonsterData != null && OuterMonsterCount > 0)
@@ -372,29 +623,135 @@ namespace ProjectJ.Gameplay
             }
         }
 
-        /// <summary>Four NPCs around the well, in front of the houses (north half of the town).</summary>
-        private void CreateTownNpcs()
+        /// <summary>A town: safe zone plus (optionally) its four NPCs.</summary>
+        private SafeZone AddTown(string name, Vector3 center, float radius)
         {
-            var root = Town.transform;
-            Vector3 c = TownCenter;
-            float r = Mathf.Min(5.2f, TownRadius * 0.45f);
-            TownNpc.Spawn(NpcRole.Shop, "모라", "잡화상", c + new Vector3(-r, 0f, 0.5f), new Color(0.95f, 0.7f, 0.3f), root);
-            TownNpc.Spawn(NpcRole.SkillBooks, "에델", "스킬서 상인", c + new Vector3(r, 0f, 0.5f), new Color(0.55f, 0.45f, 0.95f), root);
-            TownNpc.Spawn(NpcRole.Storage, "구스타", "창고지기", c + new Vector3(-r * 0.6f, 0f, r * 0.85f), new Color(0.55f, 0.4f, 0.3f), root);
-            TownNpc.Spawn(NpcRole.Teleporter, "세린", "텔레포터", c + new Vector3(r * 0.6f, 0f, r * 0.85f), new Color(0.35f, 0.8f, 0.85f), root);
+            var zone = SafeZone.Create(name, center, radius);
+            _towns.Add(zone);
+            if (SpawnTownNpcs) CreateTownNpcs(zone);
+            return zone;
         }
 
-        /// <summary>Teleporter targets: the safe-ish entrance of each active hunting ground.</summary>
+        /// <summary>Gate side of a town: towards its zone lane in the world layout, south with the single test town.</summary>
+        public Vector3 TownGateDirection(SafeZone town) =>
+            UseWorldTowns && town != null ? HuntingGrounds.GateDirection(town.Center) : Vector3.back;
+
+        /// <summary>
+        /// Four NPCs around the well, in front of the houses (the half away from the gate). Laid out as if the gate were
+        /// south, then turned to face the town's real gate.
+        /// </summary>
+        private void CreateTownNpcs(SafeZone town)
+        {
+            var root = town.transform;
+            Vector3 c = town.Center;
+            float r = Mathf.Min(5.2f, town.Radius * 0.45f);
+            Vector3 gate = TownGateDirection(town);
+            var turn = Quaternion.LookRotation(-gate); // local south (−z) → gate
+            void Npc(NpcRole role, string npcName, string title, Vector3 offset, Color color) =>
+                TownNpc.Spawn(role, npcName, title, c + turn * offset, color, root).FrontDirection = gate;
+            Npc(NpcRole.Shop, "모라", "잡화상", new Vector3(-r, 0f, 0.5f), new Color(0.95f, 0.7f, 0.3f));
+            Npc(NpcRole.SkillBooks, "에델", "스킬서 상인", new Vector3(r, 0f, 0.5f), new Color(0.55f, 0.45f, 0.95f));
+            Npc(NpcRole.Storage, "구스타", "창고지기", new Vector3(-r * 0.6f, 0f, r * 0.85f), new Color(0.55f, 0.4f, 0.3f));
+            Npc(NpcRole.Teleporter, "세린", "텔레포터", new Vector3(r * 0.6f, 0f, r * 0.85f), new Color(0.35f, 0.8f, 0.85f));
+        }
+
+        /// <summary>The town containing <paramref name="p"/>, or null.</summary>
+        public SafeZone TownAt(Vector3 p)
+        {
+            foreach (var t in _towns)
+                if (t != null && t.Contains(p)) return t;
+            return null;
+        }
+
+        public SafeZone NearestTown(Vector3 p)
+        {
+            SafeZone best = null;
+            float bestSq = float.MaxValue;
+            foreach (var t in _towns)
+            {
+                if (t == null) continue;
+                float sq = CombatantRegistry.FlatSqrDistance(p, t.Center);
+                if (sq >= bestSq) continue;
+                bestSq = sq;
+                best = t;
+            }
+            return best;
+        }
+
+        /// <summary>Where you appear in a town (recall, respawn, map travel): a third of the way from the well to the gate.</summary>
+        public Vector3 TownArrivalPoint(SafeZone town)
+        {
+            if (town == null) return PlayerSpawn;
+            if (!UseWorldTowns) return PlayerSpawn;
+            return new Vector3(town.Center.x, PlayerSpawn.y, town.Center.z) + TownGateDirection(town) * (town.Radius * 0.33f);
+        }
+
+        /// <summary>Start / respawn point: the last town entered (world layout), else <see cref="PlayerSpawn"/>.</summary>
+        public Vector3 RespawnPoint =>
+            UseWorldTowns && SaveState.LastTown >= 0 && SaveState.LastTown < _towns.Count ? TownArrivalPoint(_towns[SaveState.LastTown]) : PlayerSpawn;
+
+        /// <summary>즉시 이동 price from where the player stands to <paramref name="destination"/> (distance × gold).</summary>
+        public int InstantTravelCost(Vector3 destination) =>
+            TownServices.InstantTravelCost(Player != null ? CombatantRegistry.FlatDistance(Player.transform.position, destination) : 0f);
+
+        /// <summary>
+        /// 즉시 이동: pay <see cref="InstantTravelCost"/> gold and appear at <paramref name="destination"/> at once
+        /// (cancels walking and 귀환). Not while dead or in a raid.
+        /// </summary>
+        public bool InstantTravel(Vector3 destination, string label, out string message)
+        {
+            message = null;
+            if (Player == null || Player.Self.IsDead) message = "지금은 이동할 수 없습니다";
+            else if (Raid != null && Raid.IsActive) message = "레이드 중에는 이동할 수 없습니다";
+            if (message != null) return false;
+            int cost = InstantTravelCost(destination);
+            if (!Bag.TrySpendGold(cost))
+            {
+                message = $"골드가 부족합니다 ({cost:N0} 필요)";
+                return false;
+            }
+            Player.CancelTravel();
+            Player.CancelRecall();
+            Player.Teleport(new Vector3(destination.x, Player.transform.position.y, destination.z));
+            var cam = Camera.main != null ? Camera.main.GetComponent<QuarterViewCamera>() : null;
+            if (cam != null) cam.SnapToTarget();
+            MarkDirty();
+            message = $"{label}(으)로 즉시 이동했습니다 (−{cost:N0} 골드)";
+            return true;
+        }
+
+        /// <summary>Where map travel / 즉시 이동 lands for a hunting spot: inside it, half-way from the centre to its north edge.</summary>
+        public static Vector3 SpotArrivalPoint(int level) =>
+            HuntingGrounds.PositionOf(level) + new Vector3(0f, 0f, HuntingGrounds.SpotRadius * 0.5f);
+
+        /// <summary>
+        /// Teleporter targets: every other town and the entrance (lane beside the first spot) of each hunting region —
+        /// priced like 즉시 이동 (distance × <see cref="TownServices.GoldPerMeter"/>).
+        /// </summary>
         public List<TeleportDestination> TeleportDestinations()
         {
             var list = new List<TeleportDestination>();
+            Vector3 here = Player != null ? Player.transform.position : PlayerSpawn;
+            var current = TownAt(here);
+            if (UseWorldTowns)
+                for (int i = 0; i < _towns.Count && i < HuntingGrounds.Towns.Count; i++)
+                {
+                    var t = _towns[i];
+                    if (t == current) continue;
+                    int zone = HuntingGrounds.Towns[i].Zone;
+                    Vector3 to = TownArrivalPoint(t);
+                    list.Add(new TeleportDestination($"{t.DisplayName} <size=20><color=#AAAAAA>{zone + 1}구역</color></size>", to,
+                        InstantTravelCost(to), HuntingGrounds.Zones[zone].MinLevel));
+                }
             if (HasHuntingGrounds)
             {
-                // Region entrance: just north of the region's first spot.
-                foreach (var region in HuntingGrounds.Regions)
-                    list.Add(new TeleportDestination(HuntingGrounds.RegionLabel(System.Array.IndexOf(HuntingGrounds.Regions, region)),
-                        HuntingGrounds.PositionOf(region.MinLevel) + new Vector3(0f, 0f, HuntingGrounds.SpotRadius + 2f),
-                        region.TeleportPrice, region.MinLevel));
+                for (int r = 0; r < HuntingGrounds.Regions.Length; r++)
+                {
+                    var region = HuntingGrounds.Regions[r];
+                    var first = HuntingGrounds.PositionOf(region.MinLevel);
+                    var to = new Vector3(first.x, 0f, HuntingGrounds.LaneZNorthOf(region.MinLevel));
+                    list.Add(new TeleportDestination(HuntingGrounds.RegionLabel(r), to, InstantTravelCost(to), region.MinLevel));
+                }
             }
             if (Spawner != null && MonsterCount > 0)
                 list.Add(new TeleportDestination(AreaName(MonsterData, "이끼 들판"), FieldCenter + new Vector3(0f, 0f, 2f), 20, MonsterData != null ? MonsterData.Level : 1));
@@ -407,7 +764,7 @@ namespace ProjectJ.Gameplay
 
         /// <summary>
         /// Map travel: the player walks to <paramref name="destination"/> along the lanes between spots
-        /// (<see cref="HuntingGrounds.Route"/>), leaving / entering the town by its south gate.
+        /// (<see cref="HuntingGrounds.Route"/>), leaving / entering towns by their gate.
         /// </summary>
         public bool BeginTravel(Vector3 destination, string label, out string message)
         {
@@ -417,10 +774,11 @@ namespace ProjectJ.Gameplay
             if (message != null) return false;
 
             Vector3 from = Player.transform.position;
-            Vector3? gate = Town != null ? TownCenter + new Vector3(0f, 0f, -(TownRadius + 1.5f)) : (Vector3?)null;
-            var route = HuntingGrounds.Route(from, destination, gate);
+            var towns = new List<HuntingGrounds.RouteTown>(_towns.Count);
+            foreach (var t in _towns) towns.Add(new HuntingGrounds.RouteTown(t.Center, t.Radius));
+            var route = HuntingGrounds.Route(from, destination, towns);
             for (int i = 0; i < route.Count; i++) route[i] = new Vector3(route[i].x, from.y, route[i].z);
-            if (!Player.BeginTravel(route))
+            if (!Player.BeginTravel(route, label))
             {
                 message = "지금은 이동할 수 없습니다";
                 return false;
@@ -429,33 +787,41 @@ namespace ProjectJ.Gameplay
             return true;
         }
 
-        /// <summary>Starts the channelled return to town. False if there is no town, in a raid, or already there.</summary>
-        public bool BeginRecall()
+        /// <summary>
+        /// Starts the channelled return to town. False if there is no town, in a raid, or already there.
+        /// <paramref name="breaksOnDamage"/> false = 자동 귀환 (only moving cancels it).
+        /// </summary>
+        public bool BeginRecall(bool breaksOnDamage = true)
         {
-            if (Player == null || Town == null || (Raid != null && Raid.IsActive)) return false;
-            if (Town.Contains(Player.transform.position)) return false;
-            return Player.BeginRecall(PlayerSpawn, RecallTime);
+            if (Player == null || !HasTown || (Raid != null && Raid.IsActive)) return false;
+            if (TownAt(Player.transform.position) != null) return false;
+            return Player.BeginRecall(TownArrivalPoint(Town), RecallTime, breaksOnDamage); // the nearest town
         }
 
         /// <summary>Named circles for the map: the town plus each active hunting ground (ring = inner radius > 0).</summary>
         public List<MapArea> MapAreas()
         {
             var list = new List<MapArea>();
-            if (Town != null)
-                list.Add(new MapArea(Town.DisplayName, Town.Center, Town.Radius, 0f, new Color(1f, 0.82f, 0.4f), true,
-                    $"{Town.DisplayName} — 안전 지대"));
+            foreach (var t in _towns)
+                list.Add(new MapArea(t.DisplayName, t.Center, t.Radius, 0f, new Color(1f, 0.82f, 0.4f), true,
+                    $"{t.DisplayName} — 안전 지대"));
             if (HasHuntingGrounds)
             {
                 foreach (var spot in HuntingGrounds.Spots)
                     list.Add(new MapArea($"Lv.{spot.Level}", spot.Position, HuntingGrounds.SpotRadius, 0f,
                         HuntingGrounds.Regions[spot.Region].Color, false, SpotDetail(spot.Level)));
-                // Region names between the two rows (label only).
+                // Region names just above their first row, east of the town in the band (label only).
                 for (int r = 0; r < HuntingGrounds.Regions.Length; r++)
                 {
                     var region = HuntingGrounds.Regions[r];
-                    Vector3 a = HuntingGrounds.PositionOf(region.MinLevel), b = HuntingGrounds.PositionOf(region.MaxLevel);
-                    list.Add(new MapArea(HuntingGrounds.RegionLabel(r), new Vector3(0f, 0f, (a.z + b.z) * 0.5f), 0f, 0f, region.Color, false));
+                    HuntingGrounds.RegionBounds(r, out float north, out _);
+                    float x = HuntingGrounds.Zones[region.Zone].X + 30f;
+                    list.Add(new MapArea(HuntingGrounds.RegionLabel(r), new Vector3(x, 0f, north + 6f), 0f, 0f, region.Color, false));
                 }
+                if (UseWorldTowns)
+                    for (int z = 0; z < HuntingGrounds.Zones.Length; z++)
+                        list.Add(new MapArea($"{z + 1}구역 {HuntingGrounds.Zones[z].Name}",
+                            new Vector3(HuntingGrounds.Zones[z].X, 0f, HuntingGrounds.NorthHighwayZ + 10f), 0f, 0f, new Color(1f, 0.95f, 0.8f), false));
             }
             if (Spawner != null && MonsterCount > 0)
                 list.Add(new MapArea(AreaName(MonsterData, "이끼 들판"), FieldCenter, 15f, 0f, new Color(0.45f, 0.85f, 0.4f), false));
@@ -486,7 +852,8 @@ namespace ProjectJ.Gameplay
             {
                 if (HuntingGrounds.TryFindSpot(p, out var spot)) return HuntingGrounds.SpotName(spot.Level);
                 int region = HuntingGrounds.RegionAt(p);
-                return region >= 0 ? HuntingGrounds.RegionLabel(region) : "거친 들판";
+                if (region >= 0) return HuntingGrounds.RegionLabel(region);
+                return UseWorldTowns ? $"{HuntingGrounds.Zones[HuntingGrounds.ZoneAt(p)].Name} 들길" : "거친 들판";
             }
             if (FarSpawner != null && CombatantRegistry.FlatDistance(p, FarZoneCenter) <= 20f) return AreaName(FarMonsterData, "수정 협곡");
             float d = CombatantRegistry.FlatDistance(p, FieldCenter);
@@ -524,7 +891,7 @@ namespace ProjectJ.Gameplay
             var data = FindClass(id);
             if (data == null || (CurrentClass != null && CurrentClass.Id == id && Player != null)) return;
             if (Raid != null && Raid.IsActive) return; // the party is built around the current class
-            Vector3 position = Player != null ? Player.transform.position : PlayerSpawn;
+            Vector3 position = Player != null ? Player.transform.position : RespawnPoint;
             if (Player != null)
             {
                 // Deactivate first: Destroy is deferred, and the old body must leave the registry now.
@@ -542,11 +909,13 @@ namespace ProjectJ.Gameplay
             var body = data.Body != null ? data.Body : DefaultContent.CreateClass(data.Id).Body;
             var player = CharacterFactory.Create(body, Team.Player, position, "Player");
             var progression = player.gameObject.AddComponent<PlayerProgression>();
+            progression.SetCosmetics(Cosmetics);
             progression.Setup(data, ProgressOf(data.Id), EquipmentOf(data.Id));
             progression.Changed += MarkDirty;
             var controller = player.gameObject.AddComponent<PlayerController>();
+            player.gameObject.AddComponent<CosmeticPresenter>();
             controller.Configure(data);
-            controller.SpawnPoint = PlayerSpawn; // class switch in the field still respawns in town
+            controller.SpawnPoint = RespawnPoint; // class switch in the field still respawns in town
             progression.RequireSkillBooks = RequireSkillBooks;
             var caster = player.gameObject.AddComponent<SkillCaster>();
             caster.Mechanic = data.Mechanic;
@@ -559,6 +928,8 @@ namespace ProjectJ.Gameplay
             cam.SnapToTarget();
 
             Player = controller;
+            controller.RecallEnded += OnPlayerRecallEnded;
+            controller.TravelEnded += OnPlayerTravelEnded;
             PlayerSpawned?.Invoke(controller);
         }
 

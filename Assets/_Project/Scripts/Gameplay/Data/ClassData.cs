@@ -18,6 +18,7 @@ namespace ProjectJ.Gameplay
     public enum ClassMechanic
     {
         None,
+        /// <summary>Removed (칼날무희 연계 콤보, 2026-11): kept so the saved enum numbers of later mechanics stay the same.</summary>
         Combo,
         Guard,
         Stars,

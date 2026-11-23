@@ -10,10 +10,11 @@ namespace ProjectJ.Core.Growth
     /// </summary>
     public static class MonsterCurve
     {
-        private static readonly int[] Anchors = { 1, 5, 12, 20, 29, 40, 60 };
-        private static readonly float[] HealthAt = { 120f, 420f, 1400f, 2400f, 3800f, 5600f, 9000f };
-        private static readonly float[] AttackAt = { 9f, 23f, 58f, 125f, 205f, 280f, 400f };
-        private static readonly float[] DefenseAt = { 5f, 18f, 35f, 50f, 65f, 80f, 105f };
+        private static readonly int[] Anchors = { 1, 5, 12, 20, 29, 40, 60, 75, 90 };
+        // Tuned for basic-attack hunting without MP 물약 (docs/BALANCE.md 무리 사냥): ~0.85× HP, ~0.55× 공격 of the first pass.
+        private static readonly float[] HealthAt = { 100f, 360f, 1200f, 2050f, 3250f, 4800f, 7700f, 9500f, 11400f };
+        private static readonly float[] AttackAt = { 5f, 12.5f, 32f, 69f, 113f, 155f, 220f, 265f, 310f };
+        private static readonly float[] DefenseAt = { 5f, 18f, 35f, 50f, 65f, 80f, 105f, 120f, 135f };
 
         public static float Health(int level) => Sample(HealthAt, level);
         public static float Attack(int level) => Sample(AttackAt, level);

@@ -59,10 +59,11 @@ namespace ProjectJ.Core.Items
             Changed?.Invoke();
         }
 
+        /// <summary>Sells one unlocked item (only the 잡화상 calls this — selling happens in town).</summary>
         public bool Sell(long uid)
         {
             var item = Find(uid);
-            if (item == null) return false;
+            if (item == null || item.Locked) return false;
             Items.Remove(item);
             Gold += item.SellPrice;
             Changed?.Invoke();
@@ -72,11 +73,84 @@ namespace ProjectJ.Core.Items
         public bool Dismantle(long uid)
         {
             var item = Find(uid);
-            if (item == null) return false;
+            if (item == null || item.Locked) return false;
             Items.Remove(item);
             Shards += item.DismantleShards;
             Changed?.Invoke();
             return true;
+        }
+
+        /// <summary>
+        /// Unlocked bag items whose grade is ticked in <paramref name="grades"/> (index = (int)ItemGrade), minus those
+        /// <paramref name="keep"/> protects (the game passes "better than what the character wears").
+        /// </summary>
+        public List<ItemInstance> BulkCandidates(bool[] grades, Predicate<ItemInstance> keep = null)
+        {
+            var list = new List<ItemInstance>();
+            if (grades == null) return list;
+            foreach (var item in Items)
+            {
+                int g = (int)item.Grade;
+                if (item.Locked || g < 0 || g >= grades.Length || !grades[g]) continue;
+                if (keep != null && keep(item)) continue;
+                list.Add(item);
+            }
+            return list;
+        }
+
+        /// <summary>일괄 판매: sells every candidate (see <see cref="BulkCandidates"/>). Returns (count, gold).</summary>
+        public (int count, int gold) SellAll(bool[] grades, Predicate<ItemInstance> keep = null)
+        {
+            var list = BulkCandidates(grades, keep);
+            int gold = 0;
+            foreach (var item in list)
+            {
+                Items.Remove(item);
+                gold += item.SellPrice;
+            }
+            Gold += gold;
+            if (list.Count > 0) Changed?.Invoke();
+            return (list.Count, gold);
+        }
+
+        /// <summary>일괄 분해: dismantles every candidate. Returns (count, shards).</summary>
+        public (int count, int shards) DismantleAll(bool[] grades, Predicate<ItemInstance> keep = null)
+        {
+            var list = BulkCandidates(grades, keep);
+            int shards = 0;
+            foreach (var item in list)
+            {
+                Items.Remove(item);
+                shards += item.DismantleShards;
+            }
+            Shards += shards;
+            if (list.Count > 0) Changed?.Invoke();
+            return (list.Count, shards);
+        }
+
+        /// <summary>정렬: grade (best first), slot type, item level (high first), enhancement, then pickup order.</summary>
+        public void SortItems()
+        {
+            Items.Sort(Compare);
+            Changed?.Invoke();
+        }
+
+        public static int Compare(ItemInstance a, ItemInstance b)
+        {
+            int c = b.Grade.CompareTo(a.Grade);
+            if (c == 0) c = a.SlotType.CompareTo(b.SlotType);
+            if (c == 0) c = b.ItemLevel.CompareTo(a.ItemLevel);
+            if (c == 0) c = b.Enhance.CompareTo(a.Enhance);
+            if (c == 0) c = a.Uid.CompareTo(b.Uid);
+            return c;
+        }
+
+        public void SetLocked(long uid, bool locked)
+        {
+            var item = Find(uid);
+            if (item == null || item.Locked == locked) return;
+            item.Locked = locked;
+            Changed?.Invoke();
         }
 
         public int CountOf(string consumableId)

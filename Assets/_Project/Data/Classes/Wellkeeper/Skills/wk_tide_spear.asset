@@ -15,7 +15,6 @@ MonoBehaviour:
   Id: wk_tide_spear
   DisplayName: "\uBB3C\uC0B4 \uCC3D"
   Shape: 4
-  Combo: 0
   UnlockLevel: 5
   Cooldown: 6
   ManaCost: -1

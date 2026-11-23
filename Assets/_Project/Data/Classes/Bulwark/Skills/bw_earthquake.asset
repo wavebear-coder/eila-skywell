@@ -15,7 +15,6 @@ MonoBehaviour:
   Id: bw_earthquake
   DisplayName: "\uB300\uC9C0 \uC6B8\uB9BC"
   Shape: 1
-  Combo: 0
   UnlockLevel: 8
   Cooldown: 10
   ManaCost: -1

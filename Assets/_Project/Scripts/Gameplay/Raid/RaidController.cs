@@ -26,6 +26,8 @@ namespace ProjectJ.Gameplay
         public ItemInstance Item;
         /// <summary>Grade 2/1 buff potions (raid-only grades).</summary>
         public List<ConsumableStack> Potions = new List<ConsumableStack>();
+        /// <summary>뽑기권 of each kind (코스튬 · 탈것 · 펫).</summary>
+        public int Tickets;
     }
 
     /// <summary>Weekly lockout persisted in PlayerPrefs until the Phase 6 save file exists.</summary>
@@ -54,11 +56,13 @@ namespace ProjectJ.Gameplay
 
     /// <summary>
     /// GDD §9 raid run: builds the arena away from the field, brings the player plus 4 AI companions (the other
-    /// classes, same level), spawns 모르겐, then resolves victory (rewards within the weekly limit) or defeat
-    /// (party wiped / time limit) and returns everyone to the field.
+    /// classes, same level), spawns the selected raid's boss (<see cref="RaidCatalog"/>: 모르겐 Lv.30 … 벨자르 Lv.90),
+    /// then resolves victory (rewards within the weekly limit shared by every raid) or defeat (party wiped / time
+    /// limit) and returns everyone to the field.
     /// </summary>
     public sealed class RaidController : MonoBehaviour
     {
+        [Tooltip("Lv.30 raid boss (모르겐) and add; later raids build theirs from DefaultContent.")]
         public CharacterData BossData;
         public CharacterData AddData;
         public ItemData[] SetItems;
@@ -67,17 +71,23 @@ namespace ProjectJ.Gameplay
         public float ArenaRadius = 16f;
         public float CountdownSeconds = 3f;
         public float TimeLimit = 300f;
-        [Tooltip("입장 최소 레벨 (첫 레이드는 Lv.30부터). 세트 장비 아이템 레벨의 최솟값으로도 쓴다.")]
-        [Min(1)] public int RequiredLevel = 30;
+        /// <summary>Selected raid (index into <see cref="RaidCatalog.All"/>).</summary>
+        public int Selected { get; private set; }
+        public RaidDef Current => RaidCatalog.All[Selected];
+
+        /// <summary>입장 최소 레벨 of the selected raid (30, 45, 60, 75, 90); also the set items' minimum item level.</summary>
+        public int RequiredLevel => Current.Level;
         public int RecommendedLevel => RequiredLevel;
 
+        // Rewards per rewarded clear of the selected raid.
+        public int RewardGold => Current.Gold;
+        public int RewardShards => Current.Shards;
+        public int RewardCores => Current.Cores;
+        public int RewardExp => Current.Exp;
+        /// <summary>Set item grade weights: 노말, 매직, 고급, 영웅, 전설, 신화.</summary>
+        public float[] SetGradeWeights => Current.SetGradeWeights;
+
         [Header("Rewards (per rewarded clear)")]
-        public int RewardGold = 1500;
-        public int RewardShards = 25;
-        public int RewardCores = 3;
-        public int RewardExp = 3000;
-        [Tooltip("Set item grade weights: 노말, 매직, 고급, 영웅, 전설, 신화")]
-        public float[] SetGradeWeights = { 0f, 0f, 55f, 30f, 13f, 2f };
         [Tooltip("Chance a set drop is from the player's class set (else the common set 균열의 눈).")]
         [Range(0f, 1f)] public float ClassSetChance = 0.7f;
         [Tooltip("2등급 버프 물약 개수 (힘·명중·회피·방어 중 무작위). 2·1등급은 레이드에서만 얻는다.")]
@@ -110,6 +120,30 @@ namespace ProjectJ.Gameplay
             Lockout = new WeeklyLockout(store ?? new PlayerPrefsLockoutStore(), clock ?? (() => DateTime.Now));
         }
 
+        /// <summary>Chooses which raid <see cref="Begin"/> enters. Ignored during a raid.</summary>
+        public void Select(int index)
+        {
+            if (IsActive) return;
+            Selected = Mathf.Clamp(index, 0, RaidCatalog.Count - 1);
+        }
+
+        private CharacterData[] _bosses, _adds;
+
+        /// <summary>Boss of raid <paramref name="index"/> (raid 0 uses <see cref="BossData"/>).</summary>
+        public CharacterData BossOf(int index)
+        {
+            if (index <= 0) return BossData;
+            _bosses = _bosses ?? new CharacterData[RaidCatalog.Count];
+            return _bosses[index] != null ? _bosses[index] : _bosses[index] = DefaultContent.CreateRaidBoss(index);
+        }
+
+        public CharacterData AddOf(int index)
+        {
+            if (index <= 0) return AddData;
+            _adds = _adds ?? new CharacterData[RaidCatalog.Count];
+            return _adds[index] != null ? _adds[index] : _adds[index] = DefaultContent.CreateRaidAdd(index);
+        }
+
         private static int PlayerLevel
         {
             get
@@ -123,7 +157,7 @@ namespace ProjectJ.Gameplay
         {
             reason = null;
             if (IsActive) reason = "이미 레이드 중입니다";
-            else if (_boot == null || PrototypeBootstrap.Player == null || BossData == null) reason = "레이드를 준비할 수 없습니다";
+            else if (_boot == null || PrototypeBootstrap.Player == null || BossOf(Selected) == null) reason = "레이드를 준비할 수 없습니다";
             else if (PlayerLevel < RequiredLevel) reason = $"Lv.{RequiredLevel}부터 입장할 수 있습니다";
             else if (Lockout.Remaining <= 0) reason = "이번 주 보상 횟수를 모두 사용했습니다";
             return reason == null;
@@ -148,22 +182,27 @@ namespace ProjectJ.Gameplay
 
             SpawnCompanions(player);
 
-            Boss = CharacterFactory.Create(BossData, Team.Monster, ArenaCenter + new Vector3(0f, 0f, 4f), BossData.DisplayName);
+            var bossData = BossOf(Selected);
+            Boss = CharacterFactory.Create(bossData, Team.Monster, ArenaCenter + new Vector3(0f, 0f, 4f), bossData.DisplayName);
             Boss.GetComponent<WorldHealthBar>().AlwaysVisible = true;
             Boss.IsBoss = true;
             Boss.Facing = Vector3.back;
             BossAI = Boss.gameObject.AddComponent<RaidBossController>();
-            BossAI.AddData = AddData;
+            BossAI.AddData = AddOf(Selected);
+            BossAI.Special = Current.Special;
             BossAI.ArenaCenter = ArenaCenter;
             BossAI.ArenaRadius = ArenaRadius;
             BossAI.Announce += Relay;
             foreach (var c in _companions)
-                if (c.GetComponent<CompanionController>().Role == CompanionRole.Tank) BossAI.SeedThreat(c, 500f); // tank opens
+                if (c.GetComponent<CompanionController>().Role == CompanionRole.Tank) BossAI.SeedThreat(c, RaidBossController.TankOpeningThreat); // tank opens
+            var playerTank = PrototypeBootstrap.Player;
+            if (playerTank != null && _boot != null && _boot.CurrentClass != null && _boot.CurrentClass.Id == ClassId.Bulwark)
+                BossAI.SeedThreat(playerTank.Self, RaidBossController.TankOpeningThreat); // the player is the 방벽수
 
             SetActors(false);
             LastRewards = null;
             SetState(RaidState.Countdown);
-            Announce?.Invoke($"{BossData.DisplayName} 토벌 시작!", new Color(1f, 0.85f, 0.4f));
+            Announce?.Invoke($"{bossData.DisplayName} 토벌 시작!", new Color(1f, 0.85f, 0.4f));
             return true;
         }
 
@@ -189,9 +228,9 @@ namespace ProjectJ.Gameplay
             if (player != null)
             {
                 player.RespawnEnabled = true;
-                if (_playerChaseRangeBefore > 0f) player.AutoChaseRange = _playerChaseRangeBefore;
+                player.AutoChaseRange = _playerChaseRangeBefore;
                 player.ReviveNow();
-                player.Teleport(_boot != null ? _boot.PlayerSpawn : Vector3.zero);
+                player.Teleport(_boot != null ? _boot.RespawnPoint : Vector3.zero); // the last town entered
                 SnapCamera(player.transform);
             }
             SetState(RaidState.Idle);
@@ -266,6 +305,9 @@ namespace ProjectJ.Gameplay
                 }
                 rewards.Potions = ConsumableCatalog.RollRaidPotions(Random, RewardGrade2Potions, RewardGrade1Chance);
                 foreach (var p in rewards.Potions) _boot.Bag.AddConsumable(p.Id, p.Count);
+                rewards.Tickets = Core.Cosmetics.CosmeticRules.RaidTicketReward;
+                foreach (Core.Cosmetics.GachaBanner b in System.Enum.GetValues(typeof(Core.Cosmetics.GachaBanner)))
+                    _boot.Cosmetics.AddTickets(b, rewards.Tickets);
                 var progression = PrototypeBootstrap.Player != null ? PrototypeBootstrap.Player.GetComponent<PlayerProgression>() : null;
                 if (progression != null) progression.GainExp(RewardExp);
             }
@@ -280,23 +322,25 @@ namespace ProjectJ.Gameplay
         }
 
         /// <summary>
-        /// One set piece: ClassSetChance for the player's class set, otherwise the common set. Legacy sets never
-        /// drop. Falls back to any droppable piece if a pool is empty.
+        /// One set piece of the selected raid's sets: ClassSetChance for the player's class set, otherwise its accessory
+        /// set. Legacy sets never drop. Falls back to any piece of this raid if a pool is empty.
         /// </summary>
         private ItemInstance RollSetItem()
         {
             if (SetItems == null || SetItems.Length == 0) return null;
             var progression = PrototypeBootstrap.Player.GetComponent<PlayerProgression>();
             int classId = progression != null && progression.Class != null ? (int)progression.Class.Id : -1;
-            string classSet = classId >= 0 && classId < ItemSets.ClassSets.Length ? ItemSets.ClassSets[classId] : null;
+            var classSets = ItemSets.ClassSetsOf(Selected);
+            string accessorySet = ItemSets.AccessorySetOf(Selected);
+            string classSet = classId >= 0 && classId < classSets.Length ? classSets[classId] : null;
             bool wantClass = Random.NextFloat() < ClassSetChance;
 
             var pool = new List<ItemData>();
             foreach (var d in SetItems)
-                if (d != null && d.SetId == (wantClass ? classSet : ItemSets.RiftEye)) pool.Add(d);
+                if (d != null && d.SetId == (wantClass ? classSet : accessorySet)) pool.Add(d);
             if (pool.Count == 0)
                 foreach (var d in SetItems)
-                    if (d != null && !string.IsNullOrEmpty(d.SetId) && d.SetId != ItemSets.RiftLord) pool.Add(d);
+                    if (d != null && (d.SetId == accessorySet || System.Array.IndexOf(classSets, d.SetId) >= 0)) pool.Add(d);
             if (pool.Count == 0) return null;
 
             var pick = pool[Mathf.Min(pool.Count - 1, (int)(Random.NextFloat() * pool.Count))];
@@ -369,7 +413,8 @@ namespace ProjectJ.Gameplay
             ground.transform.localScale = new Vector3(size, 1f, size);
             if (ArenaMaterial != null) ground.GetComponent<MeshRenderer>().sharedMaterial = ArenaMaterial;
 
-            GroundDecal.Disc(_arena.transform, ArenaCenter, ArenaRadius * 2f, new Color(0.6f, 0.3f, 0.9f, 0.25f), PlaceholderSprites.Ring);
+            var tint = Current.Color;
+            GroundDecal.Disc(_arena.transform, ArenaCenter, ArenaRadius * 2f, new Color(tint.r, tint.g, tint.b, 0.3f), PlaceholderSprites.Ring);
 
             // Invisible wall: overlapping boxes around the edge so nobody can walk (or be pushed) out.
             const int wallSegments = 40;

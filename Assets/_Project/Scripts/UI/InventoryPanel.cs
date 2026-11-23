@@ -10,8 +10,9 @@ using static ProjectJ.UI.HudKit;
 namespace ProjectJ.UI
 {
     /// <summary>
-    /// Modal bag window: 9 equipment slots (left), shared bag grid (middle), selected item detail with
-    /// equip/unequip, sell and dismantle (right). Rebuilt from data on every change; placeholder visuals.
+    /// Modal bag window: equipment slots (left), shared bag grid (middle) with ▲ on upgrades and 잠금 badges, selected item
+    /// detail with equip/unequip, lock and dismantle (right), plus 정렬 · 일괄 분해. Selling only happens at the 잡화상
+    /// (town NPC). Rebuilt from data on every change; placeholder visuals.
     /// </summary>
     internal sealed class InventoryPanel
     {
@@ -34,9 +35,11 @@ namespace ProjectJ.UI
         private readonly RectTransform _bagRoot;
         private readonly Text _header, _detail;
         private readonly (Image bg, Text text)[] _equipCells = new (Image, Text)[EquipmentSet.SlotCount];
-        private readonly Button _primary, _sell, _dismantle, _enhance;
-        private readonly Text _primaryLabel;
-        private (Image bg, Text text, Image frame)[] _bagCells = Array.Empty<(Image, Text, Image)>();
+        private readonly Button _primary, _lock, _dismantle, _enhance;
+        private readonly Text _primaryLabel, _lockLabel;
+        private readonly BulkActionPopup _bulk;
+        private (Image bg, Text text, Image frame, Text upgrade, GameObject locked)[] _bagCells =
+            Array.Empty<(Image, Text, Image, Text, GameObject)>();
 
         private Inventory _bag;
         private PlayerProgression _progression;
@@ -98,7 +101,7 @@ namespace ProjectJ.UI
             _bagRoot.sizeDelta = new Vector2(Columns * (Cell + Gap), 5 * (Cell + Gap));
 
             // Detail column on the right.
-            _detail = NewText("Detail", frame, 26, TextAnchor.UpperLeft);
+            _detail = NewText("Detail", frame, 24, TextAnchor.UpperLeft);
             _detail.rectTransform.anchorMin = _detail.rectTransform.anchorMax = new Vector2(1f, 1f);
             _detail.rectTransform.pivot = new Vector2(0f, 1f);
             _detail.rectTransform.anchoredPosition = new Vector2(-370f, -120f);
@@ -114,12 +117,28 @@ namespace ProjectJ.UI
             Anchor(primary.background.rectTransform, new Vector2(1f, 0f), new Vector2(-200f, 190f), new Vector2(320f, 64f));
             _primary = primary.button;
             _primaryLabel = primary.label;
-            var sell = NewButton(frame, "Sell", "판매", 28, new Color(0.55f, 0.45f, 0.2f), OnSell);
-            Anchor(sell.background.rectTransform, new Vector2(1f, 0f), new Vector2(-285f, 105f), new Vector2(150f, 60f));
-            _sell = sell.button;
+            var lockButton = NewButton(frame, "Lock", "잠금", 28, new Color(0.45f, 0.42f, 0.3f), OnLock);
+            Anchor(lockButton.background.rectTransform, new Vector2(1f, 0f), new Vector2(-285f, 105f), new Vector2(150f, 60f));
+            _lock = lockButton.button;
+            _lockLabel = lockButton.label;
             var dismantle = NewButton(frame, "Dismantle", "분해", 28, new Color(0.3f, 0.45f, 0.6f), OnDismantle);
             Anchor(dismantle.background.rectTransform, new Vector2(1f, 0f), new Vector2(-115f, 105f), new Vector2(150f, 60f));
             _dismantle = dismantle.button;
+
+            // Under the bag grid: 정렬 · 일괄 분해 (selling is at the 잡화상 only).
+            var sort = NewButton(frame, "Sort", "정렬", 28, new Color(0.3f, 0.34f, 0.42f), OnSort);
+            Anchor(sort.background.rectTransform, new Vector2(0f, 1f), new Vector2(600f, -710f), new Vector2(160f, 60f));
+            var bulk = NewButton(frame, "BulkDismantle", "일괄 분해", 28, new Color(0.3f, 0.45f, 0.6f), OnBulkDismantle);
+            Anchor(bulk.background.rectTransform, new Vector2(0f, 1f), new Vector2(790f, -710f), new Vector2(190f, 60f));
+            var best = NewButton(frame, "EquipBest", "최적 장착", 28, new Color(0.25f, 0.55f, 0.95f), OnEquipBest);
+            Anchor(best.background.rectTransform, new Vector2(0f, 1f), new Vector2(990f, -710f), new Vector2(190f, 60f));
+            var hint = NewText("SellHint", frame, 20, TextAnchor.MiddleLeft);
+            Anchor(hint.rectTransform, new Vector2(0f, 1f), new Vector2(1240f, -710f), new Vector2(280f, 60f));
+            hint.text = "판매는 마을 잡화상 모라에게서";
+            hint.color = new Color(1f, 1f, 1f, 0.5f);
+
+            _bulk = new BulkActionPopup(frame);
+            _bulk.Message += (m, c) => Message?.Invoke(m, c);
 
             _root.SetActive(false);
         }
@@ -138,6 +157,7 @@ namespace ProjectJ.UI
         {
             _root.SetActive(open);
             if (open) Refresh();
+            else _bulk.Close();
         }
 
         public void Refresh()
@@ -164,13 +184,17 @@ namespace ProjectJ.UI
             RebuildBagCells(_bag.Capacity);
             for (int i = 0; i < _bagCells.Length; i++)
             {
-                var (bg, text, frame) = _bagCells[i];
+                var (bg, text, frame, upgrade, locked) = _bagCells[i];
                 var item = i < _bag.Items.Count ? _bag.Items[i] : null;
                 bool selected = item != null && item.Uid == _selectedUid;
                 bg.color = item != null ? CellColor(item.Grade, selected) : new Color(0.15f, 0.16f, 0.2f, 0.8f);
                 frame.enabled = selected;
                 text.text = "";
                 ItemSlot.Decorate(bg, item != null ? ItemIcons.For(item) : null, EnhanceTag(item), LevelTag(item));
+                upgrade.enabled = item != null && IsUpgrade(item, _progression);
+                upgrade.transform.SetAsLastSibling();
+                locked.SetActive(item != null && item.Locked);
+                locked.transform.SetAsLastSibling();
             }
 
             RefreshDetail(equipment);
@@ -182,7 +206,7 @@ namespace ProjectJ.UI
             bool equipped = _selectedSlot.HasValue;
             _primary.gameObject.SetActive(item != null);
             _enhance.gameObject.SetActive(item != null);
-            _sell.gameObject.SetActive(item != null && !equipped);
+            _lock.gameObject.SetActive(item != null && !equipped);
             _dismantle.gameObject.SetActive(item != null && !equipped);
             if (item == null)
             {
@@ -192,6 +216,8 @@ namespace ProjectJ.UI
             }
 
             _primaryLabel.text = equipped ? "해제" : "장착";
+            _lockLabel.text = item.Locked ? "잠금 해제" : "잠금";
+            _dismantle.interactable = !item.Locked;
             bool levelOk = _progression.Level >= item.RequiredLevel;
             int classId = _progression.Class != null ? (int)_progression.Class.Id : -1;
             bool classOk = item.CanBeWornBy(classId);
@@ -218,15 +244,11 @@ namespace ProjectJ.UI
 
             if (!equipped)
             {
-                var current = equipment[EquipmentSet.TargetSlot(item.SlotType, equipment)];
-                if (current != null)
-                {
-                    float diff = item.EffectiveMainValue - (current.MainStat == item.MainStat ? current.EffectiveMainValue : 0f);
-                    string sign = diff >= 0f ? "<color=#7CFF9A>▲" : "<color=#FF7766>▼";
-                    sb.Append($"\n<color=#AAAAAA>착용 중: {current.DisplayName}</color>\n");
-                    sb.Append($"{ItemStats.DisplayName(item.MainStat)} {sign} {Mathf.Abs(diff):0.#}</color>\n");
-                }
-                sb.Append($"\n<color=#AAAAAA>판매 {item.SellPrice}골드 · 분해 파편 조각 {item.DismantleShards}</color>");
+                sb.Append('\n');
+                ItemTooltips.AppendComparison(sb, item, _progression, compact: true);
+                sb.Append(item.Locked
+                    ? "<color=#FFD25A>잠금 — 판매·분해 안 됨</color>"
+                    : $"<color=#AAAAAA>분해 시 파편 조각 {item.DismantleShards}</color>");
             }
             _detail.text = sb.ToString();
         }
@@ -235,7 +257,7 @@ namespace ProjectJ.UI
         {
             if (_bagCells.Length == capacity) return;
             foreach (var c in _bagCells) UnityEngine.Object.Destroy(c.bg.gameObject);
-            _bagCells = new (Image, Text, Image)[capacity];
+            _bagCells = new (Image, Text, Image, Text, GameObject)[capacity];
             for (int i = 0; i < capacity; i++)
             {
                 int index = i;
@@ -250,9 +272,29 @@ namespace ProjectJ.UI
                 Stretch(frame.rectTransform, -6f);
                 frame.raycastTarget = false;
                 frame.enabled = false;
+                // ▲ = stronger than what the current character wears (green, top-right).
+                var up = NewText("Upgrade", rt, 30, TextAnchor.UpperRight);
+                Stretch(up.rectTransform, 4f);
+                up.text = "▲";
+                up.color = new Color(0.45f, 1f, 0.55f);
+                AddOutline(up);
+                up.enabled = false;
+                // 잠금 badge (bottom-left).
+                var lockBadge = NewImage("Locked", rt, new Color(0.1f, 0.1f, 0.12f, 0.85f));
+                var lrt = lockBadge.rectTransform;
+                lrt.anchorMin = lrt.anchorMax = new Vector2(0f, 0f);
+                lrt.pivot = new Vector2(0f, 0f);
+                lrt.anchoredPosition = new Vector2(3f, 3f);
+                lrt.sizeDelta = new Vector2(44f, 24f);
+                lockBadge.raycastTarget = false;
+                var lockText = NewText("Text", lrt, 16, TextAnchor.MiddleCenter);
+                Stretch(lockText.rectTransform);
+                lockText.text = "잠금";
+                lockText.color = new Color(1f, 0.85f, 0.4f);
+                lockBadge.gameObject.SetActive(false);
                 LongPressTooltip.Attach(b.background.gameObject, () =>
-                    _bag != null && index < _bag.Items.Count ? ItemTooltips.Equipment(_bag.Items[index], _progression?.Equipment) : null);
-                _bagCells[i] = (b.background, b.label, frame);
+                    _bag != null && index < _bag.Items.Count ? ItemTooltips.EquipmentWithComparison(_bag.Items[index], _progression) : null);
+                _bagCells[i] = (b.background, b.label, frame, up, lockBadge.gameObject);
             }
         }
 
@@ -314,20 +356,69 @@ namespace ProjectJ.UI
             if (item != null) EnhanceRequested?.Invoke(item, _progression.Equipment);
         }
 
-        private void OnSell()
+        /// <summary>True if wearing <paramref name="item"/> would raise the current character's 전투력.</summary>
+        internal static bool IsUpgrade(ItemInstance item, PlayerProgression progression) =>
+            GearBalance.UpgradeGain(progression, item, out _) >= GearBalance.MinUpgradeGain;
+
+        /// <summary>일괄 판매/분해 never touch items better than what the current character wears (▲).</summary>
+        internal static Predicate<ItemInstance> KeepUpgradesFor(PlayerProgression progression) => item => IsUpgrade(item, progression);
+
+        private bool KeepUpgrade(ItemInstance item) => IsUpgrade(item, _progression);
+
+        private void OnLock()
         {
             var item = _bag?.Find(_selectedUid);
             if (item == null) return;
-            int price = item.SellPrice;
-            if (_bag.Sell(item.Uid)) Message?.Invoke($"판매: 골드 +{price}", new Color(1f, 0.82f, 0.3f));
+            _bag.SetLocked(item.Uid, !item.Locked);
+            Message?.Invoke(item.Locked ? $"잠금: {item.DisplayName}" : $"잠금 해제: {item.DisplayName}", new Color(1f, 0.85f, 0.45f));
+            Refresh();
+        }
+
+        /// <summary>최적 장착: wears every ▲ item that raises 전투력, best first.</summary>
+        private void OnEquipBest()
+        {
+            if (_bag == null || _progression == null) return;
+            int n = GearBalance.EquipBest(_progression, _bag, out int before, out int after);
+            Message?.Invoke(n > 0 ? $"최적 장착 {n}개 · 전투력 {before:N0} → {after:N0} (+{after - before:N0})" : "지금보다 좋은 장비가 없습니다",
+                n > 0 ? new Color(0.55f, 1f, 0.65f) : new Color(0.8f, 0.85f, 0.9f));
             ClearSelection();
             Refresh();
+        }
+
+        private void OnSort()
+        {
+            if (_bag == null) return;
+            _bag.SortItems();
+            Refresh();
+        }
+
+        private void OnBulkDismantle()
+        {
+            if (_bag == null) return;
+            _bulk.Open("일괄 분해", "분해", grades =>
+            {
+                var list = _bag.BulkCandidates(grades, KeepUpgrade);
+                int shards = 0;
+                foreach (var i in list) shards += i.DismantleShards;
+                return (list.Count, $"<color=#8CD8FF>파편 조각 +{shards:N0}</color>");
+            }, grades =>
+            {
+                var (count, shards) = _bag.DismantleAll(grades, KeepUpgrade);
+                ClearSelection();
+                Refresh();
+                return count > 0 ? $"{count}개 분해: 파편 조각 +{shards:N0}" : null;
+            });
         }
 
         private void OnDismantle()
         {
             var item = _bag?.Find(_selectedUid);
             if (item == null) return;
+            if (item.Locked)
+            {
+                Message?.Invoke("잠긴 아이템은 분해할 수 없습니다", new Color(1f, 0.5f, 0.4f));
+                return;
+            }
             int shards = item.DismantleShards;
             if (_bag.Dismantle(item.Uid)) Message?.Invoke($"분해: 파편 조각 +{shards}", new Color(0.55f, 0.85f, 1f));
             ClearSelection();

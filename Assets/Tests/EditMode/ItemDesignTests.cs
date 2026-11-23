@@ -457,13 +457,17 @@ namespace ProjectJ.Tests.EditMode
         public void Content_EachTierHasEveryClassWeaponAndOffhand_PlusEightCommonPieces()
         {
             var items = DefaultContent.CreateItems();
-            Assert.AreEqual(3 * (5 * 2 + 9), items.Length);
+            Assert.AreEqual(9 * (5 * 2 + 9), items.Length);
             Assert.AreEqual(items.Length, items.Select(i => i.Id).Distinct().Count(), "unique ids");
             foreach (var oldId in new[] { "wpn_shard_blade", "wpn_star_rod", "off_tide_shield", "hlm_moss_hood", "arm_pilgrim_coat",
                          "glv_wind_gloves", "bts_trail_boots", "nck_spring_drop", "rng_ember_ring" })
                 Assert.IsTrue(items.Any(i => i.Id == oldId), $"old id {oldId} kept for saves");
 
-            for (int tier = 1; tier <= 3; tier++)
+            Assert.AreEqual(9, DefaultContent.FieldItemTiers, "one item tier per hunting region");
+            Assert.AreEqual(9 * 19, items.Count(i => i.Tier > 0));
+            Assert.AreEqual(9 * 19, items.Select(i => i.Id).Distinct().Count(), "unique ids");
+            Assert.AreEqual(9 * 19, items.Select(i => i.DisplayName).Distinct().Count(), "unique names");
+            for (int tier = 1; tier <= 9; tier++)
             {
                 var t = DefaultContent.ByTier(items, tier);
                 Assert.AreEqual(19, t.Length, $"tier {tier}");
@@ -519,8 +523,9 @@ namespace ProjectJ.Tests.EditMode
         public void Content_LootTablesDropOnlyTheirOwnTier()
         {
             var items = DefaultContent.CreateItems();
-            var tables = new[] { DefaultContent.CreateMossLoot(items), DefaultContent.CreateThornshellLoot(items), DefaultContent.CreateGolemLoot(items) };
-            for (int t = 0; t < 3; t++)
+            var tables = DefaultContent.CreateRegionLoots(items);
+            Assert.AreEqual(HuntingGrounds.Regions.Length, tables.Length);
+            for (int t = 0; t < tables.Length; t++)
             {
                 Assert.AreEqual(19, tables[t].Entries.Length);
                 foreach (var e in tables[t].Entries) Assert.AreEqual(t + 1, e.Item.Tier, $"{tables[t].name}: {e.Item.Id}");

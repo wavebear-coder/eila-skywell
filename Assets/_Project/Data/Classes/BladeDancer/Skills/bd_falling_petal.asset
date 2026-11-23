@@ -15,7 +15,6 @@ MonoBehaviour:
   Id: bd_falling_petal
   DisplayName: "\uB099\uD654\uC77C\uC12C"
   Shape: 2
-  Combo: 2
   UnlockLevel: 5
   Cooldown: 8
   ManaCost: -1

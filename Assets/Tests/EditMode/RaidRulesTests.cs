@@ -30,6 +30,33 @@ namespace ProjectJ.Tests.EditMode
             Assert.IsNull(new ThreatTable<Unit>().Top(null));
         }
 
+        [Test]
+        public void Threat_TargetSwitchesOnlyPast30PercentMore()
+        {
+            var t = new ThreatTable<Unit>();
+            Unit tank = new Unit(), dps = new Unit();
+            t.Add(tank, 1000f);
+            t.Add(dps, 1200f); // top, but only 20% more
+            Assert.AreSame(tank, t.PickTarget(tank, u => u.Alive, 1.3f), "keeps the current target");
+            t.Add(dps, 150f); // 1350 = 35% more
+            Assert.AreSame(dps, t.PickTarget(tank, u => u.Alive, 1.3f), "pulled");
+            tank.Alive = false;
+            Assert.AreSame(dps, t.PickTarget(tank, u => u.Alive, 1.3f), "dead target: straight to the top");
+            Assert.AreSame(dps, t.PickTarget(null, u => u.Alive, 1.3f));
+        }
+
+        [Test]
+        public void Threat_RaiseToOnlyGoesUp()
+        {
+            var t = new ThreatTable<Unit>();
+            Unit tank = new Unit(), dps = new Unit();
+            t.Add(dps, 1000f);
+            t.RaiseTo(tank, t.TopThreat(u => u.Alive) * 1.3f);
+            Assert.AreEqual(1300f, t[tank], 1e-3);
+            t.RaiseTo(tank, 10f);
+            Assert.AreEqual(1300f, t[tank], 1e-3);
+        }
+
         // ---------- phases ----------
 
         [TestCase(1.0f, BossPhase.One)]
@@ -157,5 +184,84 @@ namespace ProjectJ.Tests.EditMode
             set.Equip(bag, b.Uid, 1);
             Assert.AreEqual(50f, set.ComputeBonus()[ItemStat.Crit]);
         }
-    }
+    
+        [Test]
+        public void Raids_EveryFifteenLevelsFrom30_WithOwnBossPatternAndRewards()
+        {
+            var raids = ProjectJ.Gameplay.RaidCatalog.All;
+            Assert.AreEqual(5, raids.Length);
+            for (int i = 0; i < raids.Length; i++)
+            {
+                Assert.AreEqual(i, raids[i].Index);
+                Assert.AreEqual(30 + 15 * i, raids[i].Level);
+                Assert.AreEqual(raids[i].Level, ProjectJ.Gameplay.DefaultContent.RaidLevel(i));
+                var boss = ProjectJ.Gameplay.DefaultContent.CreateRaidBoss(i);
+                var add = ProjectJ.Gameplay.DefaultContent.CreateRaidAdd(i);
+                Assert.AreEqual(raids[i].Level, boss.Level, boss.DisplayName);
+                Assert.AreEqual(raids[i].Level, add.Level, add.DisplayName);
+                if (i > 0)
+                {
+                    var prev = ProjectJ.Gameplay.DefaultContent.CreateRaidBoss(i - 1);
+                    Assert.Greater(boss.Stats.MaxHealth, prev.Stats.MaxHealth, $"{boss.DisplayName} is tougher");
+                    Assert.Greater(boss.Stats.Attack, prev.Stats.Attack);
+                    Assert.Greater(raids[i].Gold, raids[i - 1].Gold);
+                    Assert.Greater(raids[i].Exp, raids[i - 1].Exp);
+                    Assert.Greater(raids[i].SetGradeWeights[5], raids[i - 1].SetGradeWeights[5], "better 신화 odds");
+                    Assert.AreNotEqual(ProjectJ.Gameplay.RaidSpecial.None, raids[i].Special, "each new boss has its own pattern");
+                    Assert.IsFalse(string.IsNullOrEmpty(raids[i].SpecialName));
+                    UnityEngine.Object.DestroyImmediate(prev);
+                }
+                UnityEngine.Object.DestroyImmediate(boss);
+                UnityEngine.Object.DestroyImmediate(add);
+            }
+            var specials = new System.Collections.Generic.HashSet<ProjectJ.Gameplay.RaidSpecial>();
+            for (int i = 1; i < raids.Length; i++) Assert.IsTrue(specials.Add(raids[i].Special), "patterns differ");
+            Assert.AreEqual(0, ProjectJ.Gameplay.RaidCatalog.HighestFor(44));
+            Assert.AreEqual(4, ProjectJ.Gameplay.RaidCatalog.HighestFor(90));
+            Assert.AreEqual(-1, ProjectJ.Gameplay.RaidCatalog.HighestFor(29));
+        }
+
+        [Test]
+        public void EveryRaid_HasItsOwnClassSetsAndAccessorySet_StrongerEachTime()
+        {
+            var items = ProjectJ.Gameplay.DefaultContent.CreateRaidSetItems();
+            var ids = new System.Collections.Generic.HashSet<string>();
+            foreach (var i in items) Assert.IsTrue(ids.Add(i.Id), $"unique id {i.Id}");
+            for (int raid = 0; raid < ItemSets.RaidCount; raid++)
+            {
+                var classSets = ItemSets.ClassSetsOf(raid);
+                for (int c = 0; c < classSets.Length; c++)
+                {
+                    var def = ItemSets.Find(classSets[c]);
+                    Assert.IsNotNull(def, classSets[c]);
+                    Assert.AreEqual(6, def.PieceCount);
+                    int pieces = 0;
+                    foreach (var i in items)
+                    {
+                        if (i.SetId != classSets[c]) continue;
+                        pieces++;
+                        Assert.IsTrue(i.ClassExclusive);
+                        Assert.AreEqual(c, (int)i.RequiredClass, i.Id);
+                        Assert.AreEqual(ProjectJ.Gameplay.DefaultContent.RaidTierMultipliers[raid], i.TierMultiplier, 1e-5, i.Id);
+                    }
+                    Assert.AreEqual(6, pieces, classSets[c]);
+                    if (raid > 0)
+                    {
+                        var older = ItemSets.Find(ItemSets.ClassSetsOf(raid - 1)[c]);
+                        Assert.Greater(def.Tiers[0].Bonuses[0].Value, older.Tiers[0].Bonuses[0].Value, $"{def.Name} 2세트 > {older.Name}");
+                        Assert.AreEqual(older.Tiers[2].Effect, def.Tiers[2].Effect, "same 6-piece effect");
+                        Assert.Greater(ProjectJ.Gameplay.DefaultContent.RaidTierMultipliers[raid], ProjectJ.Gameplay.DefaultContent.RaidTierMultipliers[raid - 1]);
+                    }
+                }
+                string acc = ItemSets.AccessorySetOf(raid);
+                Assert.IsNotNull(ItemSets.Find(acc), acc);
+                int accPieces = 0;
+                foreach (var i in items) if (i.SetId == acc) accPieces++;
+                Assert.AreEqual(3, accPieces, acc);
+            }
+            Assert.AreEqual("늪지 방벽", ItemSets.SetNamesOf(1)[0]);
+            Assert.AreEqual("군주의 왕관석", ItemSets.SetNamesOf(4)[5]);
+            Assert.AreEqual(4 + 5 * (5 * 6 + 3), items.Length, "legacy 4 + five raids × (5 class sets × 6 + 3 accessories)");
+        }
+}
 }

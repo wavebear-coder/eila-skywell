@@ -24,9 +24,8 @@ namespace ProjectJ.EditorTools
         private const string RaidDir = "Assets/_Project/Data/Raid";
         private const string MaterialsDir = "Assets/_Project/Art/Environment";
 
-        // Town (safe zone) north of the first hunting ground.
-        private static readonly Vector3 TownCenter = new Vector3(0f, 0f, 52f);
-        private const float TownRadius = 12f;
+        // Towns (safe zones) come from HuntingGrounds.Towns; all share this radius.
+        private const float TownRadius = HuntingGrounds.TownRadius;
 
         [MenuItem("ProjectJ/Build Prototype Scene", priority = 1)]
         public static void BuildFromMenu()
@@ -52,17 +51,16 @@ namespace ProjectJ.EditorTools
                 items[i] = Sync($"{ItemsDir}/{item.Id}.asset", item);
             }
             // Item and loot data are owned by DefaultContent: existing assets are overwritten (GUIDs kept).
-            var mossLoot = Sync($"{LootDir}/loot_moss_blob.asset", DefaultContent.CreateMossLoot(items));
-            var thornLoot = Sync($"{LootDir}/loot_thornshell.asset", DefaultContent.CreateThornshellLoot(items));
-            var golemLoot = Sync($"{LootDir}/loot_crystal_golem.asset", DefaultContent.CreateGolemLoot(items));
+            var defaultLoots = DefaultContent.CreateRegionLoots(items);
+            var regionLoots = new LootTableData[defaultLoots.Length];
+            for (int r = 0; r < regionLoots.Length; r++) regionLoots[r] = Sync($"{LootDir}/{defaultLoots[r].name}.asset", defaultLoots[r]);
             // Field species are code-owned too (GDD §6 level curve): synced, with the region loot assets.
             var defaultSpecies = DefaultContent.CreateFieldSpecies(items);
             var species = new CharacterData[defaultSpecies.Length];
             for (int i = 0; i < species.Length; i++)
             {
                 var d = defaultSpecies[i];
-                int region = HuntingGrounds.RegionOf(d.Level);
-                d.LootTable = region == 0 ? mossLoot : region == 1 ? thornLoot : golemLoot;
+                d.LootTable = regionLoots[HuntingGrounds.RegionOf(d.Level)];
                 species[i] = Sync($"{MonstersDir}/{d.name}.asset", d);
             }
 
@@ -106,23 +104,30 @@ namespace ProjectJ.EditorTools
             var qv = camGo.AddComponent<QuarterViewCamera>();
             camGo.transform.SetPositionAndRotation(new Vector3(-8f, 13f, -8f), Quaternion.Euler(qv.Pitch, qv.Yaw, 0f));
 
-            // Field
+            // Field: one continent of four zones (GDD §6), ground sized to the layout.
             var env = new GameObject("Environment").transform;
+            var world = HuntingGrounds.WorldRect;
+            var worldCenter = new Vector3(world.center.x, 0f, world.center.y);
             var ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
             ground.name = "Ground";
             ground.transform.SetParent(env, false);
-            ground.transform.localScale = new Vector3(10f, 1f, 19f); // 100 × 190 m (town + three hunting regions)
-            ground.transform.localPosition = new Vector3(0f, 0f, -15f);
+            ground.transform.localScale = new Vector3(world.width / 10f, 1f, world.height / 10f);
+            ground.transform.localPosition = worldCenter;
             ground.GetComponent<MeshRenderer>().sharedMaterial = groundMat;
             ground.isStatic = true;
-            BuildBoundary(env, new Vector3(0f, 0f, -15f), new Vector2(100f, 190f));
+            BuildBoundary(env, worldCenter, world.size);
             BuildHuntingGrounds(env, rockMat, shardMat);
-            BuildTown(env,
+            BuildRoads(env, LoadOrCreateMaterial("Road", new Color(0.62f, 0.56f, 0.42f)));
+            var townMats = new[]
+            {
                 LoadOrCreateMaterial("TownStone", new Color(0.66f, 0.62f, 0.55f)),
                 LoadOrCreateMaterial("TownWall", new Color(0.86f, 0.8f, 0.68f)),
                 LoadOrCreateMaterial("TownRoof", new Color(0.62f, 0.3f, 0.24f)),
                 LoadOrCreateMaterial("TownWood", new Color(0.42f, 0.3f, 0.2f)),
-                LoadOrCreateMaterial("TownLamp", new Color(1f, 0.85f, 0.55f), emission: new Color(0.9f, 0.6f, 0.25f)));
+                LoadOrCreateMaterial("TownLamp", new Color(1f, 0.85f, 0.55f), emission: new Color(0.9f, 0.6f, 0.25f)),
+            };
+            foreach (var site in HuntingGrounds.Towns)
+                BuildTown(env, site.Name, site.Position, HuntingGrounds.GateDirection(site.Position), townMats[0], townMats[1], townMats[2], townMats[3], townMats[4]);
 
             // Game
             var boot = new GameObject("PrototypeBootstrap").AddComponent<PrototypeBootstrap>();
@@ -138,14 +143,17 @@ namespace ProjectJ.EditorTools
             boot.FieldSpecies = species;
             boot.MonstersPerSpot = 4;
             boot.FieldCenter = Vector3.zero;
+            var startTown = HuntingGrounds.Towns[0];
+            boot.UseWorldTowns = true;
             boot.TownRadius = TownRadius;
-            boot.TownCenter = TownCenter;
-            boot.PlayerSpawn = TownCenter + new Vector3(0f, 0f, -4f); // just south of the well
+            boot.TownCenter = startTown.Position;
+            boot.TownName = startTown.Name;
+            boot.PlayerSpawn = startTown.Position + HuntingGrounds.GateDirection(startTown.Position) * 4f; // between the well and the gate
             boot.HitFeedbackEnabled = true;
             boot.UseMana = true;
             boot.RequireSkillBooks = true;
             boot.SkillGlobalCooldown = 0.4f;
-            boot.WorldRect = new Rect(-50f, -110f, 100f, 190f); // matches the ground plane above
+            boot.WorldRect = world; // matches the ground plane above
             boot.RaidBossData = raidBoss;
             boot.RaidAddData = raidAdd;
             boot.RaidSetItems = raidSet;
@@ -219,11 +227,12 @@ namespace ProjectJ.EditorTools
             {
                 var region = HuntingGrounds.Regions[r];
                 HuntingGrounds.RegionBounds(r, out float north, out float south);
+                HuntingGrounds.RegionSides(r, out float west, out float east);
                 var band = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 band.name = $"Region {region.Name}";
                 band.transform.SetParent(root, false);
-                band.transform.localPosition = new Vector3(0f, 0.004f, (north + south) * 0.5f);
-                band.transform.localScale = new Vector3(98f, 0.002f, north - south);
+                band.transform.localPosition = new Vector3((west + east) * 0.5f, 0.004f, (north + south) * 0.5f);
+                band.transform.localScale = new Vector3(east - west, 0.002f, north - south);
                 Object.DestroyImmediate(band.GetComponent<Collider>());
                 band.GetComponent<MeshRenderer>().sharedMaterial =
                     LoadOrCreateMaterial($"Region{r + 1}", Color.Lerp(new Color(0.46f, 0.55f, 0.36f), region.Color, 0.22f));
@@ -246,19 +255,25 @@ namespace ProjectJ.EditorTools
                 disc.isStatic = true;
             }
 
+            // Rocks / shards between the spots (never inside one, on a road or in a town). Crystal, frost and abyss
+            // regions get mostly shards.
+            var world = HuntingGrounds.WorldRect;
             var rng = new System.Random(42);
             float R(float min, float max) => Mathf.Lerp(min, max, (float)rng.NextDouble());
             int placed = 0;
-            for (int attempt = 0; attempt < 600 && placed < 70; attempt++)
+            for (int attempt = 0; attempt < 6000 && placed < 900; attempt++)
             {
-                var pos = new Vector3(R(-46f, 46f), 0f, R(-95f, 36f));
+                var pos = new Vector3(R(world.xMin + 4f, world.xMax - 4f), 0f, R(world.yMin + 4f, world.yMax - 4f));
                 bool blocked = false;
                 foreach (var spot in HuntingGrounds.Spots)
                     if (CombatantRegistry.FlatDistance(pos, spot.Position) < HuntingGrounds.SpotRadius + 1.5f) { blocked = true; break; }
-                if (blocked || Mathf.Abs(pos.x) < 3f || HuntingGrounds.OnLane(pos, 2.5f)) continue; // gate path and travel lanes stay clear
+                foreach (var town in HuntingGrounds.Towns)
+                    if (CombatantRegistry.FlatDistance(pos, town.Position) < HuntingGrounds.TownRadius + 5f) { blocked = true; break; }
+                if (blocked || HuntingGrounds.OnLane(pos, 3f)) continue; // roads and town paths stay clear
                 placed++;
                 int region = HuntingGrounds.RegionAt(pos);
-                bool shard = region == 2 ? placed % 3 != 0 : placed % 5 == 0;
+                bool crystalRegion = region == 2 || region == 5 || region == 8;
+                bool shard = crystalRegion ? placed % 3 != 0 : placed % 5 == 0;
                 var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 go.transform.SetParent(root, false);
                 go.isStatic = true;
@@ -280,6 +295,44 @@ namespace ProjectJ.EditorTools
                     go.transform.localRotation = Quaternion.Euler(R(-8f, 8f), R(0f, 360f), R(-8f, 8f));
                     go.GetComponent<MeshRenderer>().sharedMaterial = rockMat;
                 }
+            }
+        }
+
+        /// <summary>
+        /// Dirt roads along the travel lanes (pure decoration, no colliders): each zone's north–south lane, the north and
+        /// south highways joining the zones, and the short path from every town gate to its lane.
+        /// </summary>
+        private static void BuildRoads(Transform parent, Material road)
+        {
+            var root = new GameObject("Roads").transform;
+            root.SetParent(parent, false);
+            void Strip(string name, Vector3 a, Vector3 b, float width)
+            {
+                var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                go.name = name;
+                go.transform.SetParent(root, false);
+                Vector3 mid = (a + b) * 0.5f;
+                float length = Vector3.Distance(a, b) + width;
+                bool alongX = Mathf.Abs(b.x - a.x) > Mathf.Abs(b.z - a.z);
+                go.transform.localPosition = new Vector3(mid.x, 0.008f, mid.z);
+                go.transform.localScale = alongX ? new Vector3(length, 0.002f, width) : new Vector3(width, 0.002f, length);
+                Object.DestroyImmediate(go.GetComponent<Collider>());
+                go.GetComponent<MeshRenderer>().sharedMaterial = road;
+                go.isStatic = true;
+            }
+            float north = HuntingGrounds.NorthHighwayZ, south = HuntingGrounds.SouthHighwayZ;
+            float west = HuntingGrounds.LaneXOf(0), east = HuntingGrounds.LaneXOf(HuntingGrounds.Zones.Length - 1);
+            Strip("North Highway", new Vector3(west, 0f, north), new Vector3(east, 0f, north), 4f);
+            Strip("South Highway", new Vector3(west, 0f, south), new Vector3(east, 0f, south), 4f);
+            for (int z = 0; z < HuntingGrounds.Zones.Length; z++)
+            {
+                float x = HuntingGrounds.LaneXOf(z);
+                Strip($"Zone {z + 1} Lane", new Vector3(x, 0f, north), new Vector3(x, 0f, south), 3f);
+            }
+            foreach (var town in HuntingGrounds.Towns)
+            {
+                var gate = HuntingGrounds.GateOf(town.Position, HuntingGrounds.TownRadius);
+                Strip($"Path {town.Name}", gate, new Vector3(HuntingGrounds.LaneXOf(town.Zone), 0f, gate.z), 3f);
             }
         }
 
@@ -305,14 +358,17 @@ namespace ProjectJ.EditorTools
         }
 
         /// <summary>
-        /// 해오름 마을: stone plaza, a well in the middle, houses around the north half, a fence ring with a gate
-        /// facing the field (south) and two lamps at the gate. Pure set dressing; the safe zone itself is runtime.
+        /// A town: stone plaza, a well in the middle, houses around the half away from the gate, a fence ring with a gate
+        /// facing the zone lane (<paramref name="gate"/>) and two lamps at the gate. Built as if the gate were south, then
+        /// turned. Pure set dressing; the safe zone itself is runtime.
         /// </summary>
-        private static void BuildTown(Transform parent, Material stone, Material wall, Material roof, Material wood, Material lamp)
+        private static void BuildTown(Transform parent, string name, Vector3 center, Vector3 gate, Material stone, Material wall, Material roof,
+            Material wood, Material lamp)
         {
-            var town = new GameObject("Town").transform;
+            var town = new GameObject($"Town {name}").transform;
             town.SetParent(parent, false);
-            town.localPosition = TownCenter;
+            town.localPosition = center;
+            town.localRotation = Quaternion.LookRotation(-gate); // local south (−z) → gate
 
             GameObject Part(PrimitiveType type, string name, Vector3 local, Vector3 scale, Material mat, Vector3 euler = default,
                 bool collider = true)

@@ -166,7 +166,7 @@ namespace ProjectJ.Tests.EditMode
             Assert.AreEqual(90f, StatFormula.MaxMana(profile, 1, bonus), 1e-4);
             Assert.AreEqual(30f, StatFormula.ManaRegen(1), 1e-4, "자연 재생: fixed by level, no % of max MP");
             Assert.AreEqual(30f + 29 * 5f, StatFormula.ManaRegen(30), 1e-4);
-            Assert.AreEqual(30f, StatFormula.ManaRegenInterval);
+            Assert.AreEqual(15f, StatFormula.ManaRegenInterval);
         }
 
         [Test]
@@ -240,6 +240,79 @@ namespace ProjectJ.Tests.EditMode
             Assert.AreEqual(2, data.Storage.Items[0].Uid);
             Assert.AreEqual(Storage.DefaultCapacity, data.Storage.Capacity);
             CollectionAssert.AreEqual(new[] { "a" }, data.FindClass(0).Progress.LearnedSkills);
+        }
+
+        private static ItemInstance Graded(long uid, ItemGrade grade, ItemSlotType slot = ItemSlotType.Weapon, int level = 1) => new ItemInstance
+        {
+            Uid = uid, TemplateId = "t", Name = "x", SlotType = slot, Grade = grade, ItemLevel = level, MainStat = ItemStat.Attack, MainValue = 5f,
+        };
+
+        [Test]
+        public void LockedItems_CantBeSoldOrDismantled_AndBulkSkipsThem()
+        {
+            var bag = new Inventory();
+            var normal = Graded(1, ItemGrade.Normal);
+            var lockedNormal = Graded(2, ItemGrade.Normal);
+            var magic = Graded(3, ItemGrade.Magic);
+            var rare = Graded(4, ItemGrade.Rare);
+            foreach (var i in new[] { normal, lockedNormal, magic, rare }) bag.TryAdd(i);
+            bag.SetLocked(2, true);
+            Assert.IsFalse(bag.Sell(2), "locked: no single sale");
+            Assert.IsFalse(bag.Dismantle(2), "locked: no single dismantle");
+
+            var grades = new bool[6];
+            grades[(int)ItemGrade.Normal] = grades[(int)ItemGrade.Magic] = true;
+            CollectionAssert.AreEquivalent(new[] { normal, magic }, bag.BulkCandidates(grades));
+            var (count, gold) = bag.SellAll(grades);
+            Assert.AreEqual(2, count);
+            Assert.AreEqual(normal.SellPrice + magic.SellPrice, gold);
+            Assert.AreEqual(gold, bag.Gold);
+            CollectionAssert.AreEquivalent(new[] { lockedNormal, rare }, bag.Items);
+
+            grades[(int)ItemGrade.Rare] = true;
+            var (n, shards) = bag.DismantleAll(grades);
+            Assert.AreEqual(1, n, "the locked 일반 stays");
+            Assert.AreEqual(rare.DismantleShards, shards);
+            CollectionAssert.AreEqual(new[] { lockedNormal }, bag.Items);
+        }
+
+        [Test]
+        public void Bulk_SkipsWhatTheKeepRuleProtects()
+        {
+            var bag = new Inventory();
+            var plain = Graded(1, ItemGrade.Normal);
+            var better = Graded(2, ItemGrade.Normal);
+            bag.TryAdd(plain);
+            bag.TryAdd(better);
+            var grades = new bool[6];
+            grades[(int)ItemGrade.Normal] = true;
+            System.Predicate<ItemInstance> keep = i => i.Uid == 2; // "▲ better than what is worn"
+            CollectionAssert.AreEqual(new[] { plain }, bag.BulkCandidates(grades, keep));
+            Assert.AreEqual(1, bag.SellAll(grades, keep).count);
+            CollectionAssert.AreEqual(new[] { better }, bag.Items);
+            Assert.AreEqual(0, bag.DismantleAll(grades, keep).count);
+        }
+
+        [Test]
+        public void Sort_BestGradeFirst_ThenSlot_ThenHigherLevel()
+        {
+            var bag = new Inventory();
+            bag.TryAdd(Graded(1, ItemGrade.Normal, ItemSlotType.Helmet, 5));
+            bag.TryAdd(Graded(2, ItemGrade.Heroic, ItemSlotType.Ring, 3));
+            bag.TryAdd(Graded(3, ItemGrade.Normal, ItemSlotType.Weapon, 2));
+            bag.TryAdd(Graded(4, ItemGrade.Normal, ItemSlotType.Weapon, 9));
+            bag.SortItems();
+            CollectionAssert.AreEqual(new long[] { 2, 4, 3, 1 }, bag.Items.ConvertAll(i => i.Uid));
+        }
+
+        [Test]
+        public void ChaseRange_StepsThroughTheList_AndSnaps()
+        {
+            Assert.AreEqual(10, ProjectJ.Gameplay.GameSettings.StepChaseRange(7, 1));
+            Assert.AreEqual(5, ProjectJ.Gameplay.GameSettings.StepChaseRange(7, -1));
+            Assert.AreEqual(5, ProjectJ.Gameplay.GameSettings.StepChaseRange(5, -1), "clamped at the shortest");
+            Assert.AreEqual(20, ProjectJ.Gameplay.GameSettings.StepChaseRange(20, 1), "clamped at the longest");
+            Assert.AreEqual(10, ProjectJ.Gameplay.GameSettings.StepChaseRange(12, 0), "odd values snap to the nearest step");
         }
     }
 }

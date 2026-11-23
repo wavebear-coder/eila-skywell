@@ -15,7 +15,6 @@ MonoBehaviour:
   Id: bw_retribution
   DisplayName: "\uC751\uC9D5"
   Shape: 6
-  Combo: 0
   UnlockLevel: 5
   Cooldown: 9
   ManaCost: -1

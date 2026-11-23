@@ -23,6 +23,8 @@ namespace ProjectJ.Core.Combat
         EvasionUp,
         /// <summary>방어의 물약: Defense × (1 + magnitude).</summary>
         DefenseUp,
+        /// <summary>도발: must attack <see cref="StatusSet.Source"/> (방벽수 도발의 함성). Not a control effect — never resisted.</summary>
+        Taunt,
     }
 
     /// <summary>
@@ -31,7 +33,7 @@ namespace ProjectJ.Core.Combat
     /// </summary>
     public sealed class StatusSet
     {
-        private const int KindCount = 10;
+        private static readonly int KindCount = Enum.GetValues(typeof(StatusKind)).Length;
         private readonly float[] _until = new float[KindCount];
         private readonly float[] _magnitude = new float[KindCount];
         private readonly object[] _source = new object[KindCount];

@@ -29,20 +29,12 @@ namespace ProjectJ.Gameplay
         Blessing,
     }
 
-    public enum ComboRole
-    {
-        None,
-        Builder,
-        Finisher,
-    }
-
     [CreateAssetMenu(menuName = "ProjectJ/Skill Data", fileName = "SkillData")]
     public sealed class SkillData : ScriptableObject
     {
         public string Id = "skill";
         public string DisplayName = "Skill";
         public SkillShape Shape = SkillShape.Circle;
-        public ComboRole Combo = ComboRole.None;
         [Min(1)] public int UnlockLevel = 1;
         [Min(0f)] public float Cooldown = 5f;
         [Tooltip("MP per cast. -1 = automatic: 4 + 1.6 × cooldown (rounded).")]
