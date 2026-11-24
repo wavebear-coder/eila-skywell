@@ -111,7 +111,7 @@ namespace ProjectJ.UI
                 int mine = GearBalance.PowerScore(me);
                 float scale = GearBalance.RaidHazardScale(me, raid.RequiredLevel);
                 string mineColor = mine >= mastery ? "#8CFF8C" : mine >= entry ? "#FFFFFF" : "#FF8C78";
-                sb.Append($"권장 전투력 <b>{entry:N0}</b> <size=20><color=#AAAAAA>(전설 2 + 영웅 +8)</color></size>  ·  압도 <b>{mastery:N0}</b> <size=20><color=#AAAAAA>(전부 신화 +8)</color></size>  ·  " +
+                sb.Append($"권장 전투력 <b>{entry:N0}</b> <size=20><color=#AAAAAA>(전설 2 + 영웅 +8)</color></size>  ·  압도 <b>{mastery:N0}</b> <size=20><color=#AAAAAA>(신화 2 + 전설 +8)</color></size>  ·  " +
                           $"내 전투력 <color={mineColor}><b>{mine:N0}</b></color>  →  패턴 피해 <color={mineColor}>{Mathf.RoundToInt(scale * 100f)}%</color>\n");
             }
             sb.Append($"<color=#AAAAAA>쓰러지면 레이드가 끝날 때까지 부활하지 않습니다 · 패턴 피해는 최대 HP 비례 (압도하면 감소) · 제한 시간 {Mathf.RoundToInt(raid.TimeLimit / 60f)}분</color>\n\n");

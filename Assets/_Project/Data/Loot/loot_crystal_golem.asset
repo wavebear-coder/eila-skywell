@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: loot_crystal_golem
   m_EditorClassIdentifier: ProjectJ.Gameplay::ProjectJ.Gameplay.LootTableData
   ItemRolls: 1
-  ItemChance: 0.5
+  ItemChance: 0.05
   Entries:
   - Item: {fileID: 11400000, guid: 4d4b558ae52e14182bcc19b2f4ba93e3, type: 2}
     Weight: 1
@@ -54,12 +54,12 @@ MonoBehaviour:
   - Item: {fileID: 11400000, guid: ea86d02f100bc4b0f93276dcdd357af4, type: 2}
     Weight: 1
   GradeWeights:
-  - 25
-  - 35
-  - 27
+  - 50.5
+  - 30
   - 10
+  - 5
   - 3
-  - 0
+  - 1.5
   GoldMin: 2000
   GoldMax: 3500
   ShardChance: 0.006666667

@@ -271,7 +271,7 @@ namespace ProjectJ.UI
                 var it = item;
                 ScrollList.Icon(row, 14f, 88f, ItemIcons.For(item), ItemSlot.EquipmentFrame(item),
                     () => ItemTooltips.EquipmentWithComparison(it, progression),
-                    item.Enhance > 0 ? $"<color=#FFD25A>+{item.Enhance}</color>" : null, $"<size=17>Lv.{item.ItemLevel}</size>");
+                    item.Enhance > 0 ? $"<color=#FFD25A>+{item.Enhance}</color>" : null);
                 string grade = $"<color=#{Hex(ItemCatalog.GradeColor(item.Grade))}>{item.DisplayName}</color>";
                 ScrollList.Label(row, item.Locked ? $"{grade}  <color=#FFD25A><size=22>잠금</size></color>" : grade, 120f, 520f, 26);
                 ScrollList.Label(row, $"<color=#FFD25A>{item.SellPrice:N0}</color> 골드", 660f, 200f, 26);
@@ -453,7 +453,7 @@ namespace ProjectJ.UI
             var row = list.AddRow(96f);
             var it = item;
             ScrollList.Icon(row, 12f, 84f, ItemIcons.For(item), ItemSlot.EquipmentFrame(item), () => ItemTooltips.Equipment(it),
-                item.Enhance > 0 ? $"<color=#FFD25A>+{item.Enhance}</color>" : null, $"<size=18>Lv.{item.ItemLevel}</size>");
+                item.Enhance > 0 ? $"<color=#FFD25A>+{item.Enhance}</color>" : null);
             ScrollList.Label(row, $"<color=#{Hex(ItemCatalog.GradeColor(item.Grade))}>{ItemGrades.DisplayName(item.Grade)}</color> " +
                                   $"<color=#CCCCCC>{ItemTooltips.TypeName(item.SlotType)}</color>", 112f, 300f, 24);
             long uid = item.Uid;

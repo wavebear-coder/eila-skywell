@@ -33,8 +33,12 @@ namespace ProjectJ.Gameplay
         [Tooltip("Raid set id (ItemSets), empty for none.")]
         public string SetId;
 
+        [Tooltip("Fixed item level (필드 = 구간 시작 레벨, 레이드 = 입장 레벨); stats are evaluated here. 0 = generator's level.")]
+        [Min(0)] public int ItemLevel;
+
         public ItemTemplate ToTemplate() => new ItemTemplate
         {
+            Level = ItemLevel,
             Id = Id,
             Name = DisplayName,
             SlotType = SlotType,

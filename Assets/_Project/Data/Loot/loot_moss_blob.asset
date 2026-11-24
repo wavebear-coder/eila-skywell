@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: loot_moss_blob
   m_EditorClassIdentifier: ProjectJ.Gameplay::ProjectJ.Gameplay.LootTableData
   ItemRolls: 1
-  ItemChance: 0.22
+  ItemChance: 0.05
   Entries:
   - Item: {fileID: 11400000, guid: 3eb38d12af1344b3e8f136b0b5aebf4a, type: 2}
     Weight: 1
@@ -54,12 +54,12 @@ MonoBehaviour:
   - Item: {fileID: 11400000, guid: f65349c4ac2064f2a90585501ce5c088, type: 2}
     Weight: 1
   GradeWeights:
-  - 70
-  - 22
-  - 7
-  - 1
-  - 0
-  - 0
+  - 50.5
+  - 30
+  - 10
+  - 5
+  - 3
+  - 1.5
   GoldMin: 150
   GoldMax: 400
   ShardChance: 0.006666667

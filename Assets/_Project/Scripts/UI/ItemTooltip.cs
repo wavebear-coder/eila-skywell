@@ -350,7 +350,7 @@ namespace ProjectJ.UI
             var sb = new StringBuilder();
             sb.Append($"<size=32><color=#{Hex(ItemCatalog.GradeColor(item.Grade))}>{item.DisplayName}</color></size>\n");
             sb.Append($"<color=#{Hex(ItemCatalog.GradeColor(item.Grade))}>{ItemGrades.DisplayName(item.Grade)}</color> " +
-                      $"<color=#AAAAAA>{TypeName(item.SlotType)} · 아이템 Lv.{item.ItemLevel} · 착용 Lv.{item.RequiredLevel}</color>\n\n");
+                      $"<color=#AAAAAA>{TypeName(item.SlotType)}</color>\n\n");
             string cls = ClassLine(item);
             if (cls != null) sb.Append($"<color=#FFB27A>{cls}</color>\n");
             sb.Append($"<b>{ItemStats.Format(item.MainStat, item.EffectiveMainValue)}</b>\n");
@@ -378,7 +378,7 @@ namespace ProjectJ.UI
         public static void AppendComparison(StringBuilder sb, ItemInstance item, PlayerProgression progression, bool compact = false)
         {
             if (item == null || progression == null || progression.Class == null) return;
-            bool wearable = item.CanBeWornBy((int)progression.Class.Id) && item.RequiredLevel <= progression.Level;
+            bool wearable = item.CanBeWornBy((int)progression.Class.Id);
             GearBalance.Compare(progression, item, out var slot, out int before, out int after);
             var current = progression.Equipment[slot];
             string target = current != null ? current.DisplayName : "빈 칸";

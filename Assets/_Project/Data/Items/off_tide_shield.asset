@@ -29,3 +29,4 @@ MonoBehaviour:
   IconKey: tower_shield
   OptionPool: 01000000020000002b0000002c0000003400000038000000i
   SetId: 
+  ItemLevel: 1

@@ -236,13 +236,14 @@ namespace ProjectJ.Tests.EditMode
         }
 
         [Test]
-        public void Dismantle_HalfChance_OfOneShard_AnyGradeOrLevel()
+        public void Dismantle_TenPercentChance_OfOneShard_AnyGradeOrLevel()
         {
             foreach (ItemGrade g in System.Enum.GetValues(typeof(ItemGrade)))
                 foreach (int lv in new[] { 1, 30, 90 })
                     Assert.AreEqual(1, new ItemInstance { Grade = g, ItemLevel = lv }.DismantleShards, $"{g} Lv.{lv}");
-            Assert.AreEqual(1, ItemInstance.RollDismantleShards(new FixedRandom(0.49f)));
-            Assert.AreEqual(0, ItemInstance.RollDismantleShards(new FixedRandom(0.5f)));
+            Assert.AreEqual(1, ItemInstance.RollDismantleShards(new FixedRandom(0.09f)));
+            Assert.AreEqual(0, ItemInstance.RollDismantleShards(new FixedRandom(0.1f)));
+            Assert.AreEqual(0.1f, ItemInstance.DismantleChance, 1e-6f);
 
             var bag = new Inventory { Capacity = 2000 };
             for (int i = 0; i < 2000; i++) bag.TryAdd(new ItemInstance { Uid = ItemUid.Next(), Name = "x", SlotType = ItemSlotType.Boots, ItemLevel = 30 });
@@ -250,7 +251,25 @@ namespace ProjectJ.Tests.EditMode
             for (int i = 0; i < all.Length; i++) all[i] = true;
             var (n, shards) = bag.DismantleAll(all, null, new SystemRandomSource(7));
             Assert.AreEqual(2000, n);
-            Assert.AreEqual(1000f, shards, 80f, "about half the items give 1 파편");
+            Assert.AreEqual(200f, shards, 45f, "about one item in ten gives 1 파편");
+        }
+
+        [Test]
+        public void RiftCores_FullSetToPlus15_TakesAboutSixMonths_OnBasicPlay()
+        {
+            double cores = 0;
+            for (int lv = 0; lv < 15; lv++)
+            {
+                var step = Enhancement.StepFor(lv, 30);
+                cores += ProjectJ.Core.Balance.BalanceMath.ExpectedAttempts(step) * step.Cores;
+            }
+            double needed = cores * 12; // 12 equipment slots
+            foreach (var raid in ProjectJ.Gameplay.RaidCatalog.All)
+            {
+                double perDay = raid.Cores * ProjectJ.Core.Raid.WeeklyLockout.DefaultClearsPerWeek / 7.0;
+                double days = needed / perDay;
+                Assert.That(days, Is.InRange(150.0, 200.0), $"Lv.{raid.Level} raid: 12칸 +15 in {days:0} days");
+            }
         }
     }
 }

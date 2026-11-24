@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: loot_region4
   m_EditorClassIdentifier: ProjectJ.Gameplay::ProjectJ.Gameplay.LootTableData
   ItemRolls: 1
-  ItemChance: 0.55
+  ItemChance: 0.05
   Entries:
   - Item: {fileID: 11400000, guid: d65cf3b5a5d004891b5322ea61bed26c, type: 2}
     Weight: 1
@@ -54,12 +54,12 @@ MonoBehaviour:
   - Item: {fileID: 11400000, guid: e3cacf38d23c44dfa99c92db09983512, type: 2}
     Weight: 1
   GradeWeights:
-  - 20
-  - 35
+  - 50.5
   - 30
-  - 11
-  - 4
-  - 0
+  - 10
+  - 5
+  - 3
+  - 1.5
   GoldMin: 3000
   GoldMax: 5000
   ShardChance: 0.006666667

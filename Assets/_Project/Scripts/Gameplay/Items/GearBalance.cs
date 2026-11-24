@@ -190,11 +190,13 @@ namespace ProjectJ.Gameplay
         public static EquipmentSet RaidEntryLoadout(ClassId cls, int level) =>
             FieldLoadout(cls, level, slot => Array.IndexOf(RaidEntryLegendarySlots, slot) >= 0 ? ItemGrade.Legendary : ItemGrade.Heroic, level, RaidEntryEnhance);
 
-        /// <summary>레이드 압도 기준 장비: 그 레벨 사냥터 장비 전부 신화 +8.</summary>
+        /// <summary>레이드 압도 기준 장비: 무기 · 갑옷 신화, 나머지 전설 (그 레벨 사냥터 장비, 전부 +8) — 이 정도면 자동 전투로 클리어.</summary>
+        public static readonly ItemSlotType[] RaidMasteryMythicSlots = { ItemSlotType.Weapon, ItemSlotType.Armor };
+
         public const int RaidMasteryEnhance = 8;
 
         public static EquipmentSet RaidMasteryLoadout(ClassId cls, int level) =>
-            FieldLoadout(cls, level, _ => ItemGrade.Mythic, level, RaidMasteryEnhance);
+            FieldLoadout(cls, level, slot => Array.IndexOf(RaidMasteryMythicSlots, slot) >= 0 ? ItemGrade.Mythic : ItemGrade.Legendary, level, RaidMasteryEnhance);
 
         /// <summary>Max-HP pattern damage left at (or above) mastery power: 압도하면 패턴을 맞아도 자동 전투로 버틴다.</summary>
         public const float MasteredHazardScale = 0.1f;
@@ -215,7 +217,7 @@ namespace ProjectJ.Gameplay
         /// <summary>
         /// 레이드 압도: pattern damage multiplier for a character of <paramref name="power"/> (CombatPower) in a raid of
         /// <paramref name="raidLevel"/>. 1 at or below the raid-entry gear's power, <see cref="MasteredHazardScale"/> at or
-        /// above full 신화 +8, linear in between.
+        /// above the mastery gear (신화 2 + 전설, +8), linear in between.
         /// </summary>
         public static float RaidHazardScale(ClassId cls, int raidLevel, float power)
         {
@@ -422,7 +424,7 @@ namespace ProjectJ.Gameplay
             if (progression == null || item == null || progression.Class == null) return 0f;
             if (item.SlotType == ItemSlotType.Ring) slot = EquipSlot.Ring1;
             else slot = ItemStats.DefaultSlot(item.SlotType);
-            if (!item.CanBeWornBy((int)progression.Class.Id) || item.RequiredLevel > progression.Level) return 0f;
+            if (!item.CanBeWornBy((int)progression.Class.Id)) return 0f;
             var current = progression.Equipment.Slots;
             foreach (var worn in current) if (worn != null && worn.Uid == item.Uid) return 0f; // already worn
             var profile = progression.Profile;

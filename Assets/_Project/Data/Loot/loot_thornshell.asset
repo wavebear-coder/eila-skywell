@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: loot_thornshell
   m_EditorClassIdentifier: ProjectJ.Gameplay::ProjectJ.Gameplay.LootTableData
   ItemRolls: 1
-  ItemChance: 0.4
+  ItemChance: 0.05
   Entries:
   - Item: {fileID: 11400000, guid: 1e876be2ff785420eb427830f3c2f294, type: 2}
     Weight: 1
@@ -54,12 +54,12 @@ MonoBehaviour:
   - Item: {fileID: 11400000, guid: 38956ccc1122945fcb948dbe79de3510, type: 2}
     Weight: 1
   GradeWeights:
-  - 45
-  - 32
-  - 17
+  - 50.5
+  - 30
+  - 10
   - 5
-  - 1
-  - 0
+  - 3
+  - 1.5
   GoldMin: 600
   GoldMax: 1250
   ShardChance: 0.006666667

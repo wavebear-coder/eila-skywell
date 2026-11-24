@@ -239,8 +239,8 @@ namespace ProjectJ.Gameplay
         }
 
         /// <summary>
-        /// One loot table per region (index = region) dropping that region's item tier: 이끼 들판 / 가시 덤불 / 수정 협곡 keep
-        /// their tables; from 안개 늪 on, better grades and more gold the deeper the region.
+        /// One loot table per region (index = region) dropping that region's item tier. Every hunting ground uses the same
+        /// item chance and grade odds (<see cref="FieldItemChance"/>, <see cref="FieldGradeWeights"/>); only the items differ.
         /// </summary>
         public static LootTableData[] CreateRegionLoots(ItemData[] items)
         {
@@ -249,19 +249,10 @@ namespace ProjectJ.Gameplay
             loots[0] = CreateMossLoot(items);
             loots[1] = CreateThornshellLoot(items);
             loots[2] = CreateGolemLoot(items);
-            float[][] grades =
-            {
-                new[] { 20f, 35f, 30f, 11f, 4f, 0f },
-                new[] { 18f, 33f, 32f, 12f, 5f, 0f },
-                new[] { 15f, 32f, 33f, 14f, 5.7f, 0.3f },
-                new[] { 12f, 30f, 35f, 16f, 6.5f, 0.5f },
-                new[] { 10f, 28f, 36f, 18f, 7.3f, 0.7f },
-                new[] { 8f, 26f, 37f, 20f, 8f, 1f },
-            };
             for (int r = 3; r < loots.Length; r++)
             {
                 int k = r - 3;
-                loots[r] = Loot($"loot_region{r + 1}", ByTier(items, r + 1), itemChance: 0.55f, grades: grades[Mathf.Min(k, grades.Length - 1)],
+                loots[r] = Loot($"loot_region{r + 1}", ByTier(items, r + 1), itemChance: FieldItemChance, grades: FieldGradeWeights,
                     goldMin: 3000 + 1250 * k, goldMax: 5000 + 2000 * k, shardChance: FieldShardChance, shardMin: 1, shardMax: 1);
             }
             return loots;
@@ -282,9 +273,9 @@ namespace ProjectJ.Gameplay
             return d;
         }
 
-        /// <summary>수정 협곡 (Lv.20~29): 50% item chance, best field grades, most currency.</summary>
+        /// <summary>수정 협곡 (Lv.20~30).</summary>
         public static LootTableData CreateGolemLoot(ItemData[] items) =>
-            Loot("loot_crystal_golem", ByTier(items, 3), itemChance: 0.5f, grades: new[] { 25f, 35f, 27f, 10f, 3f, 0f },
+            Loot("loot_crystal_golem", ByTier(items, 3), itemChance: FieldItemChance, grades: FieldGradeWeights,
                 goldMin: 2000, goldMax: 3500, shardChance: FieldShardChance, shardMin: 1, shardMax: 1);
 
         // ---------- raid (GDD §9) ----------
@@ -421,6 +412,7 @@ namespace ProjectJ.Gameplay
                     };
                     foreach (var p in pieces)
                     {
+                        p.ItemLevel = RaidLevel(raid);
                         p.SetId = sets[c];
                         p.ClassExclusive = true;
                         p.RequiredClass = (ClassId)c;
@@ -435,6 +427,7 @@ namespace ProjectJ.Gameplay
                     Bracelet($"set_r{raid + 1}_eye_bracelet", $"{acc} 팔찌", 0, mult),
                 })
                 {
+                    p.ItemLevel = RaidLevel(raid);
                     p.SetId = ItemSets.AccessorySetOf(raid);
                     list.Add(p);
                 }
@@ -616,6 +609,10 @@ namespace ProjectJ.Gameplay
             $"nck_t{tier}", necklace, $"rng_t{tier}", ring, $"brc_t{tier}", bracelet, $"pnt_t{tier}", pants,
         };
 
+        /// <summary>Fixed level of a field tier's items: the region's first level (이끼 들판 1, 가시 덤불 10, 수정 협곡 20 …).</summary>
+        public static int FieldItemLevel(int tier) =>
+            HuntingGrounds.Regions[Mathf.Clamp(tier, 1, HuntingGrounds.Regions.Length) - 1].MinLevel;
+
         /// <summary>Field item tiers: one per hunting region (1 이끼 들판 … 9 균열의 심연).</summary>
         public static int FieldItemTiers => TierMultipliers.Length;
 
@@ -661,6 +658,7 @@ namespace ProjectJ.Gameplay
             d.SubPerLevel = subPer;
             d.Tier = tier;
             d.TierMultiplier = mult;
+            d.ItemLevel = tier > 0 ? FieldItemLevel(tier) : RaidLevel(0);
             return d;
         }
 
@@ -742,14 +740,19 @@ namespace ProjectJ.Gameplay
             return result.Count > 0 ? result.ToArray() : items; // older/custom lists without tiers: everything
         }
 
-        /// <summary>Lv.1 field: 22% item chance, mostly 노말/매직.</summary>
+        /// <summary>필드 장비 드롭: 처치당 5%, 모든 사냥터 동일.</summary>
+        public const float FieldItemChance = 0.05f;
+        /// <summary>필드 장비 등급 (노말 50.5 · 매직 30 · 고급 10 · 영웅 5 · 전설 3 · 신화 1.5), 모든 사냥터 동일.</summary>
+        public static float[] FieldGradeWeights => new[] { 50.5f, 30f, 10f, 5f, 3f, 1.5f };
+
+        /// <summary>이끼 들판 (Lv.1~9).</summary>
         public static LootTableData CreateMossLoot(ItemData[] items) =>
-            Loot("loot_moss_blob", ByTier(items, 1), itemChance: 0.22f, grades: new[] { 70f, 22f, 7f, 1f, 0f, 0f },
+            Loot("loot_moss_blob", ByTier(items, 1), itemChance: FieldItemChance, grades: FieldGradeWeights,
                 goldMin: 150, goldMax: 400, shardChance: FieldShardChance, shardMin: 1, shardMax: 1);
 
-        /// <summary>Lv.5 outer ring: 40% item chance, better grades, more currency.</summary>
+        /// <summary>가시 덤불 (Lv.10~19).</summary>
         public static LootTableData CreateThornshellLoot(ItemData[] items) =>
-            Loot("loot_thornshell", ByTier(items, 2), itemChance: 0.4f, grades: new[] { 45f, 32f, 17f, 5f, 1f, 0f },
+            Loot("loot_thornshell", ByTier(items, 2), itemChance: FieldItemChance, grades: FieldGradeWeights,
                 goldMin: 600, goldMax: 1250, shardChance: FieldShardChance, shardMin: 1, shardMax: 1);
 
         private static ItemData Item(string id, string name, string shortName, ItemSlotType slot, ItemStat main,

@@ -210,21 +210,29 @@ namespace ProjectJ.Tests.EditMode
         }
 
         /// <summary>
-        /// 평타만 · 물약 없이 사냥 가능: two monsters at once cost under 40% HP for every class (매직 gear 2 levels behind);
-        /// four at once isn't certain death for the weapon classes (casters' basic attacks are weak by design).
+        /// 평타만 · 물약 없이 사냥 가능 with the region's 매직 gear (stats fixed at the region's first level, so the end of each
+        /// region is the hardest): two monsters at once cost under 40% HP for the weapon classes and under 55% for the casters
+        /// (별자리술사 · 샘지기, weak basic attacks by design — worst at the end of 이끼 들판 / 가시 덤불 / 수정 협곡); four at
+        /// once isn't certain death for the weapon classes.
         /// </summary>
         [Test]
         public void BasicAttackHunting_TwoMonsterPacks_AreSurvivable_ForEveryClass()
         {
+            var problems = new List<string>();
             foreach (ClassId cls in System.Enum.GetValues(typeof(ClassId)))
+            {
+                bool caster = cls == ClassId.Astromancer || cls == ClassId.Wellkeeper;
+                float limit = caster ? 0.55f : 0.4f;
                 for (int lv = HuntingGrounds.MinLevel; lv <= HuntingGrounds.MaxLevel; lv++)
                 {
                     var (_, two) = GearBalance.PackFight(cls, lv, lv, 2, ProjectJ.Core.Items.ItemGrade.Magic, 2);
-                    Assert.Less(two, 0.4f, $"{cls} Lv.{lv}: 2 monsters");
-                    if (cls == ClassId.Astromancer || cls == ClassId.Wellkeeper) continue;
+                    if (two >= limit) problems.Add($"{cls} Lv.{lv}: 2 monsters {two:P1} (≥ {limit:P0})");
+                    if (caster) continue;
                     var (_, four) = GearBalance.PackFight(cls, lv, lv, 4, ProjectJ.Core.Items.ItemGrade.Magic, 2);
-                    Assert.Less(four, 1f, $"{cls} Lv.{lv}: even 4 at once is not a certain death");
+                    if (four >= 1f) problems.Add($"{cls} Lv.{lv}: 4 monsters is a certain death");
                 }
+            }
+            Assert.IsEmpty(problems, string.Join("\n", problems));
         }
 
         /// <summary>휴식 자리 is out of reach of every spot: past spawn radius + 4 m aggro and the 12 m leash.</summary>

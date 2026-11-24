@@ -204,8 +204,8 @@ namespace ProjectJ.Tests.PlayMode
 
             var otherClass = ItemGenerator.Generate(ItemCatalog.FindTemplate("wpn_star_rod"), ItemGrade.Mythic, 1, new SystemRandomSource(7));
             Assert.AreEqual(0f, GearBalance.UpgradeGain(progression, otherClass, out _), "별자리술사 weapon can't be worn");
-            var tooHigh = ItemGenerator.Generate(ItemCatalog.FindTemplate("hlm_moss_hood"), ItemGrade.Mythic, 30, new SystemRandomSource(8));
-            Assert.AreEqual(0f, GearBalance.UpgradeGain(progression, tooHigh, out _), "level too low");
+            var deep = ItemGenerator.Generate(ItemCatalog.FindTemplate("hlm_t9"), ItemGrade.Mythic, 1, new SystemRandomSource(8));
+            Assert.Greater(GearBalance.UpgradeGain(progression, deep, out _), 0f, "no level limit: a 9구간 투구 is an upgrade at Lv.1");
         }
 
         [UnityTest]

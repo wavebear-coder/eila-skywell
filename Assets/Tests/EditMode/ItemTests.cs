@@ -59,8 +59,26 @@ namespace ProjectJ.Tests.EditMode
             var high = ItemGenerator.Generate(Sword(), ItemGrade.Legendary, 6, new SequenceRandom(0f));
             Assert.AreEqual(10f, worn.MainValue);
             Assert.AreEqual((10f + 2f * 5) * 2f, high.MainValue);
-            Assert.AreEqual(6, high.RequiredLevel);
+            Assert.AreEqual(1, high.RequiredLevel, "착용 레벨 제한 없음");
             Assert.AreNotEqual(worn.Uid, high.Uid);
+        }
+
+        [Test]
+        public void Generate_FixedTemplateLevel_IgnoresTheMonsterLevel_AndRegularLinesAreFixed()
+        {
+            var t = Sword();
+            t.Level = 20;
+            t.OptionPool = new[] { ItemStat.Attack, ItemStat.Crit, ItemStat.Accuracy, ItemStat.Penetration };
+            var a = ItemGenerator.Generate(t, ItemGrade.Heroic, 24, new SequenceRandom(0f));
+            var b = ItemGenerator.Generate(t, ItemGrade.Heroic, 29, new SequenceRandom(0.99f));
+            Assert.AreEqual(20, a.ItemLevel);
+            Assert.AreEqual(20, b.ItemLevel);
+            Assert.AreEqual(a.MainValue, b.MainValue, "main stat fixed");
+            CollectionAssert.AreEqual(a.Options, b.Options, "regular lines fixed (stat and value)");
+            // Higher grades keep the lower grade's lines and add one.
+            var magic = ItemGenerator.Generate(t, ItemGrade.Magic, 1, new SequenceRandom(0f));
+            Assert.AreEqual(magic.Options[0].Stat, a.Options[0].Stat);
+            Assert.Greater(a.Options[0].Value, magic.Options[0].Value, "grade raises the same line");
         }
 
         [Test]
@@ -223,16 +241,16 @@ namespace ProjectJ.Tests.EditMode
         }
 
         [Test]
-        public void Equip_RejectsLowLevel_AndWrongSlot()
+        public void Equip_HasNoLevelLimit_ButRejectsWrongSlot()
         {
             var bag = new Inventory();
             var set = new EquipmentSet();
             var item = MakeItem(ItemSlotType.Armor, level: 10);
             bag.TryAdd(item);
-            Assert.AreEqual(EquipResult.LevelTooLow, set.Equip(bag, item.Uid, 9));
             Assert.AreEqual(EquipResult.WrongSlot, set.Equip(bag, item.Uid, 10, EquipSlot.Boots));
             Assert.AreEqual(EquipResult.NotFound, set.Equip(bag, -5, 10));
             Assert.AreSame(item, bag.Find(item.Uid));
+            Assert.AreEqual(EquipResult.Success, set.Equip(bag, item.Uid, 1), "Lv.1 can wear an item level 10 piece");
         }
 
         [Test]

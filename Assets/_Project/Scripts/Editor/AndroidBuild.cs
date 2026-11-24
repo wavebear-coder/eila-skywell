@@ -23,7 +23,7 @@ namespace ProjectJ.EditorTools
             EditorUserBuildSettings.buildAppBundle = false;
             var options = new BuildPlayerOptions
             {
-                scenes = new[] { PrototypeSceneBuilder.ScenePath },
+                scenes = PrototypeSceneBuilder.BuildScenes,
                 locationPathName = OutputPath,
                 target = BuildTarget.Android,
                 targetGroup = BuildTargetGroup.Android,

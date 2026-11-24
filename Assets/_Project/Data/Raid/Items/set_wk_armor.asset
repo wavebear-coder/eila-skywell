@@ -29,3 +29,4 @@ MonoBehaviour:
   IconKey: 
   OptionPool: 02000000010000002b0000002c000000340000003a000000i
   SetId: set_wellkeeper
+  ItemLevel: 30

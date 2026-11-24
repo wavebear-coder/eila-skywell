@@ -178,7 +178,7 @@ namespace ProjectJ.UI
                 text.text = "";
                 // Empty slots show a faint silhouette of what goes there.
                 var type = ItemStats.TypeOf((EquipSlot)i);
-                ItemSlot.Decorate(bg, item != null ? ItemIcons.For(item) : ItemIcons.Equipment(type), EnhanceTag(item), LevelTag(item),
+                ItemSlot.Decorate(bg, item != null ? ItemIcons.For(item) : ItemIcons.Equipment(type), EnhanceTag(item), null,
                     item != null ? Color.white : new Color(0.22f, 0.24f, 0.3f, 0.6f));
             }
 
@@ -191,7 +191,7 @@ namespace ProjectJ.UI
                 bg.color = item != null ? CellColor(item.Grade, selected) : new Color(0.15f, 0.16f, 0.2f, 0.8f);
                 frame.enabled = selected;
                 text.text = "";
-                ItemSlot.Decorate(bg, item != null ? ItemIcons.For(item) : null, EnhanceTag(item), LevelTag(item));
+                ItemSlot.Decorate(bg, item != null ? ItemIcons.For(item) : null, EnhanceTag(item), null);
                 upgrade.enabled = item != null && IsUpgrade(item, _progression);
                 upgrade.transform.SetAsLastSibling();
                 locked.SetActive(item != null && item.Locked);
@@ -219,18 +219,17 @@ namespace ProjectJ.UI
             _primaryLabel.text = equipped ? "해제" : "장착";
             _lockLabel.text = item.Locked ? "잠금 해제" : "잠금";
             _dismantle.interactable = !item.Locked;
-            bool levelOk = _progression.Level >= item.RequiredLevel;
             int classId = _progression.Class != null ? (int)_progression.Class.Id : -1;
             bool classOk = item.CanBeWornBy(classId);
-            _primary.interactable = equipped || (levelOk && classOk);
+            _primary.interactable = equipped || classOk;
 
             var sb = new StringBuilder();
             sb.Append($"<size=32><color=#{ColorUtility.ToHtmlStringRGB(ItemCatalog.GradeColor(item.Grade))}>{item.DisplayName}</color></size>\n");
             sb.Append($"<color=#{ColorUtility.ToHtmlStringRGB(ItemCatalog.GradeColor(item.Grade))}>{ItemGrades.DisplayName(item.Grade)}</color> " +
-                      $"{ItemTooltips.TypeName(item.SlotType)} · 아이템 Lv.{item.ItemLevel}\n");
+                      $"{ItemTooltips.TypeName(item.SlotType)}\n");
             string cls = ItemTooltips.ClassLine(item);
             if (cls != null) sb.Append(classOk ? $"{cls}\n" : $"<color=#FF7766>{cls}</color>\n");
-            sb.Append(levelOk ? $"착용 가능 Lv.{item.RequiredLevel}\n\n" : $"<color=#FF7766>착용 Lv.{item.RequiredLevel} 필요</color>\n\n");
+            sb.Append("\n");
             sb.Append($"<b>{ItemStats.Format(item.MainStat, item.EffectiveMainValue)}</b>");
             if (item.HasSub) sb.Append($"\n<b>{ItemStats.Format(item.SubStat, item.EffectiveSubValue)}</b>");
             if (item.Enhance > 0) sb.Append($"\n<color=#AAAAAA>(강화 ×{Enhancement.MainMultiplier(item.Enhance):0.00} 적용)</color>");
@@ -305,7 +304,6 @@ namespace ProjectJ.UI
         private static string EnhanceTag(ItemInstance item) =>
             item != null && item.Enhance > 0 ? $"<color=#FFD25A>+{item.Enhance}</color>" : null;
 
-        private static string LevelTag(ItemInstance item) => item != null ? $"<size=17>Lv.{item.ItemLevel}</size>" : null;
 
         // ---------- selection & actions ----------
 

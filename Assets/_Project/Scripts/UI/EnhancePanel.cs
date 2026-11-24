@@ -223,7 +223,7 @@ namespace ProjectJ.UI
                 var row = _list.AddRow(96f, selected ? new Color(0.85f, 0.55f, 0.2f, 0.35f) : (Color?)null);
                 var it = item;
                 ScrollList.Icon(row, 10f, 84f, ItemIcons.For(item), ItemSlot.EquipmentFrame(item), () => ItemTooltips.Equipment(it, _wearer),
-                    item.Enhance > 0 ? $"<color=#FFD25A>+{item.Enhance}</color>" : null, $"<size=17>Lv.{item.ItemLevel}</size>");
+                    item.Enhance > 0 ? $"<color=#FFD25A>+{item.Enhance}</color>" : null);
                 string name = $"<color=#{ColorUtility.ToHtmlStringRGB(ItemCatalog.GradeColor(item.Grade))}>{item.DisplayName}</color>";
                 string worn = _wearer != null && _wearer.Contains(item) ? "  <size=20><color=#7CFF9A>착용</color></size>" : "";
                 ScrollList.Label(row, $"{name}{worn}", 104f, 330f, 24);
@@ -284,7 +284,7 @@ namespace ProjectJ.UI
                 return;
             }
             string gradeHex = ColorUtility.ToHtmlStringRGB(ItemCatalog.GradeColor(item.Grade));
-            _title.text = $"<color=#{gradeHex}>{item.DisplayName}</color>  <size=24><color=#AAAAAA>Lv.{item.ItemLevel}</color></size>";
+            _title.text = $"<color=#{gradeHex}>{item.DisplayName}</color>";
             _table.text = TableText(item);
 
             if (item.Enhance >= Enhancement.MaxLevel)

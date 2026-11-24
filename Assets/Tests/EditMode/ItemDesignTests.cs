@@ -73,7 +73,7 @@ namespace ProjectJ.Tests.EditMode
         }
 
         [Test]
-        public void ApplyTemplate_RederivesMainStats_KeepingOptionsGradeAndEnhancement()
+        public void ApplyTemplate_RederivesMainStatsAndRegularLines_KeepingGradeEnhancementAndSpecials()
         {
             // An old helmet: only HP, stale value, a rolled option and +3.
             var old = new ItemInstance
@@ -88,7 +88,19 @@ namespace ProjectJ.Tests.EditMode
             Assert.IsTrue(old.HasSub, "sub stat added to old items");
             Assert.AreEqual(3, old.Enhance);
             Assert.AreEqual(ItemGrade.Rare, old.Grade);
-            Assert.AreEqual(1, old.Options.Count);
+            CollectionAssert.AreEqual(ItemGenerator.FixedOptions(Helmet(), ItemGrade.Rare, 5), old.Options, "old rolled line → the fixed lines");
+
+            // A 전설 keeps its random special line (always last) while the regular lines are rebuilt.
+            var helm = Helmet();
+            helm.OptionPool = new[] { ItemStat.MaxHealth, ItemStat.Defense, ItemStat.SkillDefense, ItemStat.CritResist };
+            var legend = ItemGenerator.Generate(helm, ItemGrade.Legendary, 5, new FixedRandom(0.3f));
+            Assert.AreEqual(4, legend.Options.Count, "3 regular + 1 special");
+            var special = legend.Options[legend.Options.Count - 1];
+            legend.Options[0] = new ItemOption(legend.Options[0].Stat, 999f);
+            ItemGenerator.ApplyTemplate(legend, helm);
+            Assert.AreEqual(special, legend.Options[legend.Options.Count - 1]);
+            CollectionAssert.AreEqual(ItemGenerator.FixedOptions(helm, ItemGrade.Legendary, 5),
+                legend.Options.Take(legend.Options.Count - 1).ToList());
         }
 
         [Test]
@@ -236,7 +248,9 @@ namespace ProjectJ.Tests.EditMode
             t.OptionPool = new[] { ItemStat.Vitality };
             var mythic = ItemGenerator.Generate(t, ItemGrade.Mythic, 1, new FixedRandom(0f));
             var regular = mythic.Options.First(o => !ItemStats.IsSpecial(o.Stat));
-            Assert.AreEqual(ItemGenerator.Round(ItemStat.Vitality, 1f * 1.3f * 1.8f), regular.Value, "regular: tier × grade");
+            var (vMin, vMax, _) = ItemStats.OptionRange(ItemStat.Vitality);
+            Assert.AreEqual(ItemGenerator.RoundOption(ItemStat.Vitality, (vMin + vMax) * 0.5f * 1.3f * 1.8f), regular.Value,
+                "regular: fixed at the middle of the range × tier × grade");
             Assert.AreEqual(2, mythic.Options.Count(o => ItemStats.IsSpecial(o.Stat)), "신화: 특수 2줄");
             var special = mythic.Options.First(o => ItemStats.IsSpecial(o.Stat));
             float min = ItemStats.SpecialRange(special.Stat, ItemGrade.Mythic).min;
@@ -452,6 +466,27 @@ namespace ProjectJ.Tests.EditMode
             ItemSlotType.Helmet, ItemSlotType.Armor, ItemSlotType.Gloves, ItemSlotType.Boots,
             ItemSlotType.Shoulder, ItemSlotType.Necklace, ItemSlotType.Ring, ItemSlotType.Bracelet, ItemSlotType.Pants,
         };
+
+        [Test]
+        public void FieldLoot_EveryRegion_FivePercent_SameGradeOdds_OwnTierOnly_FixedLevels()
+        {
+            var items = DefaultContent.CreateItems();
+            var loots = DefaultContent.CreateRegionLoots(items);
+            Assert.AreEqual(HuntingGrounds.Regions.Length, loots.Length);
+            for (int r = 0; r < loots.Length; r++)
+            {
+                Assert.AreEqual(0.05f, loots[r].ItemChance, 1e-6, $"region {r + 1} item chance");
+                CollectionAssert.AreEqual(new[] { 50.5f, 30f, 10f, 5f, 3f, 1.5f }, loots[r].GradeWeights, $"region {r + 1} grades");
+                Assert.AreEqual(100f, loots[r].GradeWeights.Sum(), 1e-4);
+                foreach (var e in loots[r].Entries)
+                {
+                    Assert.AreEqual(r + 1, e.Item.Tier, $"region {r + 1} drops only its own tier");
+                    Assert.AreEqual(HuntingGrounds.Regions[r].MinLevel, e.Item.ItemLevel, $"{e.Item.Id}: fixed at the region's first level");
+                }
+            }
+            foreach (var d in DefaultContent.CreateRaidSetItems())
+                Assert.GreaterOrEqual(d.ItemLevel, 30, $"{d.Id}: raid items have a fixed raid level");
+        }
 
         [Test]
         public void Content_EachTierHasEveryClassWeaponAndOffhand_PlusEightCommonPieces()

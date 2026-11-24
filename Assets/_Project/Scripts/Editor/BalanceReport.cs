@@ -91,7 +91,8 @@ namespace ProjectJ.EditorTools
             sb.AppendLine(LootRow(moss.DisplayName, mossLoot));
             sb.AppendLine(LootRow(thorn.DisplayName, thornLoot));
             sb.AppendLine(LootRow(golem.DisplayName, golemLoot));
-            sb.AppendLine("| 레이드 클리어(주 3회, Lv.30부터) | 1,500 | 25 | 세트 1개 (균열 핵 3) |");
+            sb.AppendLine("| 레이드 클리어(주 3회, Lv.30부터) | 75,000~600,000 | 25~80 + 주문서 3장 | 세트 1개 (균열 핵 3~8) |");
+            sb.Append(EconomyReport.Report());
 
             Directory.CreateDirectory(Path.GetDirectoryName(OutputPath));
             sb.Append(GearBalance.Report());

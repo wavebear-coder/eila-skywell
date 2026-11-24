@@ -460,6 +460,7 @@ namespace ProjectJ.Gameplay
             try
             {
                 Saves.Write(CaptureSave());
+                SaveSessionAccount();
                 LastSavedAt = DateTime.Now;
                 Saved?.Invoke();
                 return true;
@@ -483,6 +484,39 @@ namespace ProjectJ.Gameplay
             return data;
         }
 
+        /// <summary>Character mode: the list entry (level, last played) and the shared 창고 · 외형 go to account.json.</summary>
+        private void SaveSessionAccount()
+        {
+            if (!GameSession.Active) return;
+            var entry = GameSession.Entry;
+            if (CurrentClass != null) entry.Level = ProgressOf(CurrentClass.Id).Level;
+            entry.LastPlayedUtc = DateTime.UtcNow.ToString("o");
+            GameSession.Account.LastCharacterId = entry.Id;
+            GameSession.Account.LastItemUid = Math.Max(GameSession.Account.LastItemUid, ItemUid.Last);
+            if (GameSession.Daily == null) GameSession.Daily = GameSession.Service.LoadDaily();
+            GameSession.Daily.ScrollDayKey = Bag.ScrollDailyKey;
+            GameSession.Daily.ScrollCrafted = Bag.ScrollDailyCrafted;
+            GameSession.Daily.PetDungeonDayKey = SaveState.PetDungeonDayKey;
+            GameSession.Daily.PetDungeonClears = SaveState.PetDungeonClears;
+            GameSession.SaveAccount();
+        }
+
+        /// <summary>
+        /// 캐릭터 선택: saves, leaves any instance and loads the title scene on the character list of this server.
+        /// False when not in character mode (no title scene to go back to).
+        /// </summary>
+        public bool ReturnToCharacterSelect()
+        {
+            if (!GameSession.Active) return false;
+            if (Raid != null && Raid.IsActive) Raid.Leave();
+            if (PetDungeon != null && PetDungeon.IsActive) PetDungeon.Leave();
+            SaveNow();
+            _suppressSave = true;
+            GameSession.ReturnToSelect = true;
+            SceneManager.LoadScene(GameSession.TitleScene);
+            return true;
+        }
+
         /// <summary>Moves the save file aside and restarts the scene as a brand-new account.</summary>
         public void ResetSave()
         {
@@ -495,9 +529,25 @@ namespace ProjectJ.Gameplay
 
         private void LoadSave()
         {
-            Saves = new SaveService(SavePathOverride);
+            Saves = new SaveService(GameSession.Active ? GameSession.CharacterSavePath : SavePathOverride);
             SaveState = Saves.Load(out var status);
             LoadStatus = status;
+            if (GameSession.Active)
+            {
+                // One character = one class; 외형 보관함 is shared by the server's characters (account.json),
+                // 오늘의 제작 · 펫 던전 daily limits by the whole account (daily.json). 창고 and the raid lockout are the character's.
+                var account = GameSession.Account;
+                SaveState.Cosmetics = account.Cosmetics;
+                GameSession.Daily = GameSession.Service.LoadDaily();
+                SaveState.Bag.ScrollDailyKey = GameSession.Daily.ScrollDayKey ?? "";
+                SaveState.Bag.ScrollDailyCrafted = GameSession.Daily.ScrollCrafted;
+                SaveState.PetDungeonDayKey = GameSession.Daily.PetDungeonDayKey ?? "";
+                SaveState.PetDungeonClears = GameSession.Daily.PetDungeonClears;
+                SaveState.LastClass = GameSession.Entry.ClassId;
+                SaveState.LastItemUid = Math.Max(SaveState.LastItemUid, account.LastItemUid);
+                SaveState.Classes.RemoveAll(c => c.ClassId != GameSession.Entry.ClassId);
+                SaveState.GetOrAddClass(GameSession.Entry.ClassId);
+            }
             ApplySave(SaveState);
             if (status == SaveLoadStatus.New) ImportLegacyLockout(SaveState);
             GrandfatherSkills();
@@ -602,7 +652,8 @@ namespace ProjectJ.Gameplay
                 new GameObject("DamageNumbers").AddComponent<DamageNumberSpawner>();
 
             var startId = StartingClass;
-            if (UseSaveFile && Enum.IsDefined(typeof(ClassId), SaveState.LastClass)) startId = (ClassId)SaveState.LastClass;
+            if (GameSession.Active && Enum.IsDefined(typeof(ClassId), GameSession.Entry.ClassId)) startId = (ClassId)GameSession.Entry.ClassId;
+            else if (UseSaveFile && Enum.IsDefined(typeof(ClassId), SaveState.LastClass)) startId = (ClassId)SaveState.LastClass;
             else if (RememberLastClass) startId = GameSettings.LastClass(StartingClass);
             SpawnPlayer(FindClass(startId) ?? Classes[0], RespawnPoint);
 
@@ -925,6 +976,7 @@ namespace ProjectJ.Gameplay
             var data = FindClass(id);
             if (data == null || (CurrentClass != null && CurrentClass.Id == id && Player != null)) return;
             if (InInstance) return; // the party / dungeon run is built around the current class
+            if (GameSession.Active && Player != null) return; // a character keeps the class it was created with
             Vector3 position = Player != null ? Player.transform.position : RespawnPoint;
             if (Player != null)
             {
@@ -942,6 +994,7 @@ namespace ProjectJ.Gameplay
             CurrentClass = data;
             var body = data.Body != null ? data.Body : DefaultContent.CreateClass(data.Id).Body;
             var player = CharacterFactory.Create(body, Team.Player, position, "Player");
+            if (GameSession.Active) CharacterLook.Apply(player, GameSession.Entry.Appearance, data.Id, data.Color, body.Scale);
             var progression = player.gameObject.AddComponent<PlayerProgression>();
             progression.SetCosmetics(Cosmetics);
             progression.Setup(data, ProgressOf(data.Id), EquipmentOf(data.Id));

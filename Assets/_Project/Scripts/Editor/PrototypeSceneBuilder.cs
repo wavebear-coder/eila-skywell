@@ -17,6 +17,9 @@ namespace ProjectJ.EditorTools
     public static class PrototypeSceneBuilder
     {
         public const string ScenePath = "Assets/_Project/Scenes/Prototype.unity";
+        public const string TitleScenePath = "Assets/_Project/Scenes/Title.unity";
+        /// <summary>Build order: the title (로그인 · 서버 · 캐릭터) starts the app, then the game scene.</summary>
+        public static readonly string[] BuildScenes = { TitleScenePath, ScenePath };
         private const string ClassesDir = "Assets/_Project/Data/Classes";
         private const string MonstersDir = "Assets/_Project/Data/Monsters";
         private const string ItemsDir = "Assets/_Project/Data/Items";
@@ -164,9 +167,40 @@ namespace ProjectJ.EditorTools
 
             EnsureFolder(Path.GetDirectoryName(ScenePath));
             EditorSceneManager.SaveScene(scene, ScenePath);
-            EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
+            ApplyBuildScenes();
             AssetDatabase.SaveAssets();
             Debug.Log($"[ProjectJ] Prototype scene built: {ScenePath}");
+        }
+
+        [MenuItem("ProjectJ/Build Title Scene", priority = 2)]
+        public static void BuildTitleFromMenu()
+        {
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            BuildTitle();
+        }
+
+        /// <summary>Title scene: camera + <see cref="TitleScreen"/> (code-built UI). Batch: -executeMethod ProjectJ.EditorTools.PrototypeSceneBuilder.BuildTitle</summary>
+        public static void BuildTitle()
+        {
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            var camGo = new GameObject("Main Camera") { tag = "MainCamera" };
+            var cam = camGo.AddComponent<Camera>();
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = new Color(0.09f, 0.08f, 0.15f);
+            new GameObject("Title").AddComponent<TitleScreen>();
+            EnsureFolder(Path.GetDirectoryName(TitleScenePath));
+            EditorSceneManager.SaveScene(scene, TitleScenePath);
+            ApplyBuildScenes();
+            AssetDatabase.SaveAssets();
+            Debug.Log($"[ProjectJ] Title scene built: {TitleScenePath}");
+        }
+
+        public static void ApplyBuildScenes()
+        {
+            var list = new System.Collections.Generic.List<EditorBuildSettingsScene>();
+            foreach (var path in BuildScenes)
+                if (File.Exists(path)) list.Add(new EditorBuildSettingsScene(path, true));
+            EditorBuildSettings.scenes = list.ToArray();
         }
 
         /// <summary>

@@ -972,6 +972,32 @@ namespace ProjectJ.UI
             return img;
         }
 
+        private GameObject _characterConfirm;
+
+        /// <summary>캐릭터 선택으로: saves and goes back to the title scene's character list.</summary>
+        private void BuildCharacterConfirm()
+        {
+            var dim = NewImage("CharacterConfirm", _canvas, new Color(0f, 0f, 0f, 0.55f));
+            Stretch(dim.rectTransform);
+            _characterConfirm = dim.gameObject;
+            var frame = NewImage("Frame", dim.transform, new Color(0.08f, 0.09f, 0.12f, 0.97f)).rectTransform;
+            Anchor(frame, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(900f, 380f));
+            var text = NewText("Text", frame, 32, TextAnchor.MiddleCenter);
+            Anchor(text.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -120f), new Vector2(840f, 160f));
+            text.supportRichText = true;
+            var entry = GameSession.Entry;
+            text.text = $"캐릭터 선택 화면으로 돌아갈까요?\n<size=24><color=#AAAAAA>{(entry != null ? $"{GameSession.ServerName} 서버 · {entry.Name}" : "")} · 지금 상태를 저장합니다</color></size>";
+            var yes = NewButton(frame, "ToCharacterSelect", "캐릭터 선택", 30, new Color(0.25f, 0.55f, 0.95f), () =>
+            {
+                var boot = PrototypeBootstrap.Instance;
+                if (boot != null) boot.ReturnToCharacterSelect();
+            });
+            Anchor(yes.background.rectTransform, new Vector2(0.5f, 0f), new Vector2(160f, 70f), new Vector2(280f, 80f));
+            var no = NewButton(frame, "CancelCharacterSelect", "취소", 30, new Color(0.3f, 0.3f, 0.35f), () => _characterConfirm.SetActive(false));
+            Anchor(no.background.rectTransform, new Vector2(0.5f, 0f), new Vector2(-160f, 70f), new Vector2(280f, 80f));
+            _characterConfirm.SetActive(false);
+        }
+
         private void BuildMenuButtons()
         {
             var stat = NewButton(_canvas, "StatButton", "능력치", 28, new Color(0.15f, 0.17f, 0.22f, 0.85f),
@@ -980,9 +1006,20 @@ namespace ProjectJ.UI
             stat.label.supportRichText = true;
             _statButtonText = stat.label;
 
-            var cls = NewButton(_canvas, "ClassButton", "직업", 28, new Color(0.15f, 0.17f, 0.22f, 0.85f),
-                () => _classPanel.SetOpen(!_classPanel.IsOpen));
+            // 캐릭터 모드 (title → character): one class per character, so this button returns to 캐릭터 선택 instead.
+            bool characterMode = GameSession.Active;
+            var cls = NewButton(_canvas, "ClassButton", characterMode ? "캐릭터" : "직업", 28, new Color(0.15f, 0.17f, 0.22f, 0.85f),
+                () =>
+                {
+                    if (GameSession.Active)
+                    {
+                        _characterConfirm.transform.SetAsLastSibling(); // above every panel built later
+                        _characterConfirm.SetActive(!_characterConfirm.activeSelf);
+                    }
+                    else _classPanel.SetOpen(!_classPanel.IsOpen);
+                });
             Anchor(cls.background.rectTransform, new Vector2(0f, 1f), new Vector2(MenuX(1), -150f), MenuSize);
+            BuildCharacterConfirm();
 
             var skillsButton = NewButton(_canvas, "SkillButton", "스킬", 28, new Color(0.15f, 0.17f, 0.22f, 0.85f),
                 () => _skillPanel.SetOpen(!_skillPanel.IsOpen));

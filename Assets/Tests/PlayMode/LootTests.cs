@@ -120,12 +120,12 @@ namespace ProjectJ.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator HighLevelItem_CannotBeEquippedAtLevelOne()
+        public IEnumerator AnyTierItem_CanBeEquippedAtLevelOne_NoLevelLimit()
         {
             yield return Boot();
-            var armor = AddToBag("arm_pilgrim_coat", level: 5);
-            Assert.AreEqual(EquipResult.LevelTooLow, Progression.Equipment.Equip(_boot.Bag, armor.Uid, Progression.Level));
-            Assert.AreSame(armor, _boot.Bag.Find(armor.Uid));
+            var armor = AddToBag("arm_t9", level: 1); // 균열의 심연 갑옷, dropped "at" Lv.1
+            Assert.AreEqual(EquipResult.Success, Progression.Equipment.Equip(_boot.Bag, armor.Uid, Progression.Level));
+            Assert.AreEqual(81, armor.ItemLevel, "fixed item level of its tier");
         }
 
         [UnityTest]

@@ -273,7 +273,7 @@ namespace ProjectJ.Tests.EditMode
             int shardsBefore = bag.Shards;
             var (n, shards) = bag.DismantleAll(grades);
             Assert.AreEqual(1, n, "the locked 일반 stays");
-            Assert.That(shards, Is.InRange(0, 1), "1 item: 0 or 1 파편 (50%)");
+            Assert.That(shards, Is.InRange(0, 1), "1 item: 0 or 1 파편 (10%)");
             Assert.AreEqual(shards, bag.Shards - shardsBefore);
             CollectionAssert.AreEqual(new[] { lockedNormal }, bag.Items);
         }

@@ -33,6 +33,11 @@ namespace ProjectJ.Core.Items
         public float SubPerLevel;
         /// <summary>Hunting-ground tier multiplier on both main stats (1구간 1.0, 2구간 1.15, 3구간 1.3).</summary>
         public float TierMultiplier = 1f;
+        /// <summary>
+        /// Fixed item level: every drop of this template has it (필드 = 구간 시작 레벨, 레이드 = 레이드 입장 레벨). Main stats
+        /// and regular options are evaluated at this level. 0 = use the level passed to the generator (tests, custom data).
+        /// </summary>
+        public int Level;
         /// <summary>Class allowed to wear it (Gameplay ClassId as int), or -1 for every class.</summary>
         public int RequiredClass = -1;
         public ItemStat[] OptionPool = Array.Empty<ItemStat>();
@@ -73,7 +78,8 @@ namespace ProjectJ.Core.Items
 
         public bool HasSub => SubValue > 0f;
 
-        public int RequiredLevel => ItemLevel;
+        /// <summary>착용 레벨 제한 없음: every item can be worn at any level (class restrictions still apply).</summary>
+        public int RequiredLevel => 1;
         /// <summary>"+N 이름" — the grade is shown by colour and the grade label, not in the name.</summary>
         public string DisplayName => Enhance > 0 ? $"+{Enhance} {Name}" : Name;
 
@@ -90,12 +96,12 @@ namespace ProjectJ.Core.Items
 
         /// <summary>분해: <see cref="DismantleChance"/> to get exactly 1 파편 조각, whatever the grade or level.</summary>
         public const int ShardsPerDismantle = 1;
-        public const float DismantleChance = 0.5f;
+        public const float DismantleChance = 0.1f;
         /// <summary>파편 조각 a successful dismantle gives (the roll itself: <see cref="RollDismantleShards"/>).</summary>
         public int DismantleShards => ShardsPerDismantle;
         public static int RollDismantleShards(Combat.IRandomSource random) =>
             random != null && random.NextFloat() < DismantleChance ? ShardsPerDismantle : 0;
-        /// <summary>Tooltip text: "파편 조각 1개 (50%)".</summary>
+        /// <summary>Tooltip text: "파편 조각 1개 (10% 확률)".</summary>
         public static string DismantleText => $"파편 조각 {ShardsPerDismantle}개 ({DismantleChance * 100f:0}% 확률)";
 
         public void AddTo(ref StatBonus bonus)

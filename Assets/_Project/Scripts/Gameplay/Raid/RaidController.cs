@@ -192,7 +192,7 @@ namespace ProjectJ.Gameplay
             SnapCamera(player.transform);
 
             SpawnCompanions(player);
-            // 레이드 압도: the stronger than the raid-entry gear (up to full 신화 +8), the less patterns hurt.
+            // 레이드 압도: the stronger than the raid-entry gear (up to 신화 2 + 전설 +8), the less patterns hurt.
             PlayerHazardScale = GearBalance.RaidHazardScale(player.GetComponent<PlayerProgression>(), RecommendedLevel);
             player.Self.HazardDamageScale = PlayerHazardScale;
             foreach (var c in _companions) c.HazardDamageScale = GearBalance.RaidHazardScale(c.GetComponent<PlayerProgression>(), RecommendedLevel);
