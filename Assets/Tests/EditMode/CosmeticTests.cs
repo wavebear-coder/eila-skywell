@@ -233,8 +233,12 @@ namespace ProjectJ.Tests.EditMode
         {
             Assert.AreEqual(100f, CosmeticRules.GachaRates.Sum(), 1e-3f);
             Assert.AreEqual(ItemGrade.Normal, Gacha.RollGrade(new FixedRandom(0f)));
-            Assert.AreEqual(ItemGrade.Magic, Gacha.RollGrade(new FixedRandom(0.6f)));
-            Assert.AreEqual(ItemGrade.Mythic, Gacha.RollGrade(new FixedRandom(0.9995f)));
+            Assert.AreEqual(ItemGrade.Normal, Gacha.RollGrade(new FixedRandom(0.6f)), "노말 64.948%");
+            Assert.AreEqual(ItemGrade.Magic, Gacha.RollGrade(new FixedRandom(0.7f)));
+            Assert.AreEqual(ItemGrade.Legendary, Gacha.RollGrade(new FixedRandom(0.9997f)));
+            Assert.AreEqual(ItemGrade.Mythic, Gacha.RollGrade(new FixedRandom(0.99999f)));
+            CollectionAssert.AreEqual(new[] { 64.948f, 20f, 14f, 1f, 0.05f, 0.002f }, CosmeticRules.GachaRates);
+            CollectionAssert.AreEqual(new[] { 0.3f, 0.15f, 0.11f, 0.1f, 0.05f }, CosmeticRules.MergeSuccess);
         }
 
         [Test]
@@ -257,16 +261,28 @@ namespace ProjectJ.Tests.EditMode
         }
 
         [Test]
-        public void BuyTickets_CostsCrystals_AndTheBundleGivesElevenForTen()
+        public void Draw_PaysCrystalsDirectly_200Each_2000ForTenPlusOne_TicketsFirst()
         {
+            Assert.AreEqual(200, CosmeticRules.TicketPrice);
+            Assert.AreEqual(2000, CosmeticRules.TicketCost(CosmeticRules.BundleDraws));
+            Assert.AreEqual(10000, CosmeticRules.TestChargeAmount);
             var c = new CosmeticCollection();
-            Assert.IsFalse(c.BuyTickets(GachaBanner.Mount, 1));
+            Assert.IsNull(Gacha.Draw(c, GachaBanner.Mount, 1, new FixedRandom(0f)), "no 샘결정");
             c.AddCrystals(CosmeticRules.TestChargeAmount);
-            Assert.IsTrue(c.BuyTickets(GachaBanner.Mount, 11));
-            Assert.AreEqual(11, c.Tickets(GachaBanner.Mount));
-            Assert.AreEqual(CosmeticRules.TestChargeAmount - 10 * CosmeticRules.TicketPrice, c.Crystals);
-            Assert.IsTrue(c.BuyTickets(GachaBanner.Mount, 1));
-            Assert.AreEqual(CosmeticRules.TestChargeAmount - 11 * CosmeticRules.TicketPrice, c.Crystals);
+            Assert.AreEqual(11, Gacha.Draw(c, GachaBanner.Mount, 11, new FixedRandom(0f)).Count);
+            Assert.AreEqual(8000, c.Crystals, "10+1 = 2,000");
+            Assert.AreEqual(1, Gacha.Draw(c, GachaBanner.Mount, 1, new FixedRandom(0f)).Count);
+            Assert.AreEqual(7800, c.Crystals, "1회 = 200");
+            Assert.AreEqual(0, c.Tickets(GachaBanner.Mount), "no 뽑기권 involved");
+
+            c.AddTickets(GachaBanner.Mount, 1);
+            Gacha.Draw(c, GachaBanner.Mount, 1, new FixedRandom(0f));
+            Assert.AreEqual(0, c.Tickets(GachaBanner.Mount), "a raid 뽑기권 is used first");
+            Assert.AreEqual(7800, c.Crystals);
+            c.AddTickets(GachaBanner.Mount, 3);
+            Gacha.Draw(c, GachaBanner.Mount, 11, new FixedRandom(0f));
+            Assert.AreEqual(3, c.Tickets(GachaBanner.Mount), "not enough tickets for 11: 샘결정 pays");
+            Assert.AreEqual(5800, c.Crystals);
         }
 
         [Test]
@@ -300,6 +316,37 @@ namespace ProjectJ.Tests.EditMode
 
             Assert.IsFalse(c.Merge(CosmeticKind.Pet, ItemGrade.Normal, new FixedRandom(0f)).Done, "pets use 초월");
             Assert.IsFalse(c.Merge(CosmeticKind.Mount, ItemGrade.Mythic, new FixedRandom(0f)).Done);
+        }
+
+        [Test]
+        public void MergePity_GuaranteesAfterTheFailStreak_PerKindAndGrade_AndResetsOnSuccess()
+        {
+            CollectionAssert.AreEqual(new[] { 0, 0, 15, 10, 8 }, CosmeticRules.MergePity);
+            var c = new CosmeticCollection();
+            string legendaryMount = CosmeticCatalog.Of(CosmeticKind.Mount, ItemGrade.Legendary)[0].Id;
+            var fail = new FixedRandom(0.99f);
+            for (int n = 0; n < 8; n++)
+            {
+                for (int i = 0; i < 4; i++) c.Add(legendaryMount);
+                var r = c.Merge(CosmeticKind.Mount, ItemGrade.Legendary, fail);
+                Assert.IsFalse(r.Upgraded, $"fail {n + 1}");
+            }
+            Assert.AreEqual(8, c.MergeFailCount(CosmeticKind.Mount, ItemGrade.Legendary));
+            Assert.IsTrue(c.MergePityReady(CosmeticKind.Mount, ItemGrade.Legendary));
+            Assert.IsFalse(c.MergePityReady(CosmeticKind.BodyCostume, ItemGrade.Legendary), "천장 is per kind");
+
+            for (int i = 0; i < 4; i++) c.Add(legendaryMount);
+            var pity = c.Merge(CosmeticKind.Mount, ItemGrade.Legendary, fail);
+            Assert.IsTrue(pity.Upgraded && pity.Pity, "9th 합성 after 8 fails: 신화 확정");
+            Assert.AreEqual(ItemGrade.Mythic, pity.Result.Def.Grade);
+            Assert.AreEqual(0, c.MergeFailCount(CosmeticKind.Mount, ItemGrade.Legendary), "reset on success");
+
+            // No 천장 below 고급.
+            for (int n = 0; n < 30; n++)
+            {
+                for (int i = 0; i < 4; i++) c.Add(CosmeticCatalog.Of(CosmeticKind.Mount, ItemGrade.Normal)[0].Id);
+                Assert.IsFalse(c.Merge(CosmeticKind.Mount, ItemGrade.Normal, fail).Upgraded);
+            }
         }
 
         [Test]

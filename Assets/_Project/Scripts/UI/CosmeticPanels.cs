@@ -93,7 +93,8 @@ namespace ProjectJ.UI
         private readonly GameObject _root;
         private readonly Text _crystals, _tickets, _odds;
         private readonly Image[] _tabBg = new Image[3];
-        private readonly Button _draw10;
+        private readonly Button _draw11;
+        private readonly Text _draw1Label, _draw11Label;
         private readonly ScrollList _results;
         private GachaBanner _banner = GachaBanner.Costume;
         private List<CosmeticInstance> _last = new List<CosmeticInstance>();
@@ -143,20 +144,16 @@ namespace ProjectJ.UI
             Anchor(_tickets.rectTransform, new Vector2(0f, 1f), new Vector2(330f, -205f), new Vector2(600f, 50f));
             _tickets.supportRichText = true;
 
-            var buy1 = NewButton(frame, "Buy1", $"뽑기권 1장\n<size=20>샘결정 {CosmeticRules.TicketPrice}</size>", 24, new Color(0.25f, 0.4f, 0.6f), () => Buy(1));
-            Anchor(buy1.background.rectTransform, new Vector2(0f, 1f), new Vector2(180f, -290f), new Vector2(270f, 84f));
-            buy1.label.supportRichText = true;
-            int bundle = CosmeticRules.BundleCount + CosmeticRules.BundleBonus;
-            var buy11 = NewButton(frame, "Buy11", $"뽑기권 {bundle}장 (10+1)\n<size=20>샘결정 {CosmeticRules.TicketCost(bundle):N0}</size>", 24,
-                new Color(0.25f, 0.4f, 0.6f), () => Buy(bundle));
-            Anchor(buy11.background.rectTransform, new Vector2(0f, 1f), new Vector2(480f, -290f), new Vector2(270f, 84f));
-            buy11.label.supportRichText = true;
-
+            int bundle = CosmeticRules.BundleDraws;
             var draw1 = NewButton(frame, "Draw1", "1회 뽑기", 30, new Color(0.75f, 0.5f, 0.2f), () => Draw(1));
-            Anchor(draw1.background.rectTransform, new Vector2(0f, 1f), new Vector2(180f, -395f), new Vector2(270f, 84f));
-            var draw10 = NewButton(frame, "Draw10", "10회 뽑기", 30, new Color(0.8f, 0.4f, 0.2f), () => Draw(10));
-            Anchor(draw10.background.rectTransform, new Vector2(0f, 1f), new Vector2(480f, -395f), new Vector2(270f, 84f));
-            _draw10 = draw10.button;
+            Anchor(draw1.background.rectTransform, new Vector2(0f, 1f), new Vector2(180f, -320f), new Vector2(270f, 110f));
+            draw1.label.supportRichText = true;
+            _draw1Label = draw1.label;
+            var draw11 = NewButton(frame, "Draw11", $"{bundle}회 뽑기 (10+1)", 30, new Color(0.8f, 0.4f, 0.2f), () => Draw(bundle));
+            Anchor(draw11.background.rectTransform, new Vector2(0f, 1f), new Vector2(480f, -320f), new Vector2(270f, 110f));
+            draw11.label.supportRichText = true;
+            _draw11Label = draw11.label;
+            _draw11 = draw11.button;
 
             _odds = NewText("Odds", frame, 24, TextAnchor.UpperLeft);
             Anchor(_odds.rectTransform, new Vector2(0f, 1f), new Vector2(335f, -640f), new Vector2(610f, 380f));
@@ -206,13 +203,15 @@ namespace ProjectJ.UI
                 _tabBg[i].color = i == (int)_banner ? new Color(0.45f, 0.4f, 0.75f) : new Color(0.2f, 0.21f, 0.26f);
             if (c == null) return;
             _crystals.text = $"<color=#8FD3FF>샘결정</color> {c.Crystals:N0}";
-            _tickets.text = $"{CosmeticCatalog.BannerName(_banner)} 뽑기권 <color=#FFD25A>{c.Tickets(_banner)}장</color>";
-            _draw10.interactable = c.Tickets(_banner) >= 10;
+            _tickets.text = $"{CosmeticCatalog.BannerName(_banner)} 뽑기권 <color=#FFD25A>{c.Tickets(_banner)}장</color> <size=20><color=#AAAAAA>(레이드 보상, 있으면 먼저 사용)</color></size>";
+            _draw1Label.text = $"1회 뽑기\n<size=22>{CostText(c, 1)}</size>";
+            _draw11Label.text = $"{CosmeticRules.BundleDraws}회 뽑기 (10+1)\n<size=22>{CostText(c, CosmeticRules.BundleDraws)}</size>";
+            _draw11.interactable = Gacha.CanDraw(c, _banner, CosmeticRules.BundleDraws);
 
             var sb = new StringBuilder();
             sb.Append("<b>등급 확률</b> <size=20><color=#AAAAAA>(뽑기 1회 기준)</color></size>\n");
             for (int g = 0; g < CosmeticRules.GachaRates.Length; g++)
-                sb.Append($"{CosmeticText.GradeTag((ItemGrade)g)} {CosmeticRules.GachaRates[g]:0.0#}%{(g == 2 ? "\n" : "      ")}");
+                sb.Append($"{CosmeticText.GradeTag((ItemGrade)g)} {CosmeticRules.GachaRates[g]:0.0##}%{(g == 2 ? "\n" : "      ")}");
             sb.Append("\n<size=20><color=#AAAAAA>같은 등급 안에서는 모든 외형이 같은 확률입니다.</color></size>\n\n");
             sb.Append(_banner == GachaBanner.Costume
                 ? "<size=20>무기: 공격력/일반/스킬 중 1 · 공속 · 치명타 · 관통 · 명중\n전신: 방어력/일반/스킬 중 1 · 경험치 · 회피 · 치명 저항 · 물약\n고급부터 심화 2줄, 전설부터 특수 (디자인마다 고정)</size>"
@@ -241,19 +240,8 @@ namespace ProjectJ.UI
             Refresh();
         }
 
-        public bool Buy(int count)
-        {
-            var c = Collection;
-            if (c == null) return false;
-            if (!c.BuyTickets(_banner, count))
-            {
-                Message?.Invoke($"샘결정이 부족합니다 (필요 {CosmeticRules.TicketCost(count):N0})", new Color(1f, 0.55f, 0.45f));
-                return false;
-            }
-            Message?.Invoke($"{CosmeticCatalog.BannerName(_banner)} 뽑기권 {count}장 구매", new Color(0.55f, 0.85f, 1f));
-            Refresh();
-            return true;
-        }
+        private string CostText(CosmeticCollection c, int count) =>
+            Gacha.UsesTickets(c, _banner, count) ? $"뽑기권 {count}장" : $"샘결정 {CosmeticRules.TicketCost(count):N0}";
 
         public bool Draw(int count)
         {
@@ -265,7 +253,7 @@ namespace ProjectJ.UI
             var results = Gacha.Draw(c, _banner, count, boot.CosmeticRandom);
             if (results == null)
             {
-                Message?.Invoke($"{CosmeticCatalog.BannerName(_banner)} 뽑기권이 부족합니다", new Color(1f, 0.55f, 0.45f));
+                Message?.Invoke($"샘결정이 부족합니다 (필요 {CosmeticRules.TicketCost(count):N0})", new Color(1f, 0.55f, 0.45f));
                 return false;
             }
             _last = results;
@@ -490,8 +478,12 @@ namespace ProjectJ.UI
                 return;
             }
             float rate = CosmeticRules.MergeSuccess[(int)_mergeGrade] * 100f;
+            int pityAt = (int)_mergeGrade < CosmeticRules.MergePity.Length ? CosmeticRules.MergePity[(int)_mergeGrade] : 0;
+            string pityText = pityAt <= 0 ? ""
+                : c.MergePityReady(_kind, _mergeGrade) ? "  <color=#8CFFA0>천장: 다음 합성 성공 확정</color>"
+                : $"  <color=#8FD3FF>천장 {c.MergeFailCount(_kind, _mergeGrade)}/{pityAt} (연속 실패 {pityAt}회 후 확정)</color>";
             _mergeInfo.text = $"<color=#FFD25A>합성</color>  같은 등급 {CosmeticCatalog.KindName(_kind)} {CosmeticRules.MergeCount}개 → " +
-                              $"{rate:0.#}% 확률로 한 등급 위, 실패 시 같은 등급 중 하나.  <color=#AAAAAA>착용 중인 것은 쓰지 않으며, 중복부터 사용합니다.</color>";
+                              $"{rate:0.#}% 확률로 한 등급 위, 실패 시 같은 등급 중 하나.{pityText}  <color=#AAAAAA>착용 중인 것은 쓰지 않으며, 중복부터 사용합니다.</color>";
             for (int g = 0; g < _gradeBg.Length; g++)
             {
                 int n = c.MergeCandidates(_kind, (ItemGrade)g).Count;
@@ -557,7 +549,7 @@ namespace ProjectJ.UI
                 return false;
             }
             var grade = r.Result.Def.Grade;
-            Message?.Invoke(r.Upgraded ? $"합성 성공! {ItemGrades.DisplayName(grade)} {r.Result.Def.Name}"
+            Message?.Invoke(r.Upgraded ? $"합성 성공{(r.Pity ? " (천장)" : "")}! {ItemGrades.DisplayName(grade)} {r.Result.Def.Name}"
                 : $"합성 실패 — {ItemGrades.DisplayName(grade)} {r.Result.Def.Name}", r.Upgraded ? ItemCatalog.GradeColor(grade) : new Color(0.8f, 0.8f, 0.8f));
             Refresh();
             return true;
@@ -705,7 +697,7 @@ namespace ProjectJ.UI
             {
                 float odds = CosmeticRules.GachaRates[(int)_grade.Value] / CosmeticCatalog.Pool(GachaBanner.Costume, _grade.Value).Count;
                 string rule = _grade >= ItemGrade.Legendary ? "기본 5줄 + 심화 2줄 + 특수" : _grade >= ItemGrade.Rare ? "기본 5줄 + 심화 2줄" : "기본 5줄 (심화는 고급부터)";
-                detail = $"{rule} · 코스튬 뽑기 1회에 각 {odds:0.####}%";
+                detail = $"{rule} · 코스튬 뽑기 1회에 각 {odds:0.#####}%";
             }
             else detail = "고급부터 심화 2줄, 전설부터 특수 · 등급 버튼으로 나눠 보기";
             _summary.text = $"{scope}{CosmeticCatalog.KindName(_kind)} {defs.Count}종 · <color=#8CFFA0>보유 {owned}종</color> · <color=#888888>미보유 {defs.Count - owned}종</color>" +

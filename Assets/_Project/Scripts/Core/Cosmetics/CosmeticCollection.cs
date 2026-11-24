@@ -9,12 +9,17 @@ namespace ProjectJ.Core.Cosmetics
     public static class CosmeticRules
     {
         /// <summary>뽑기 등급 확률 (%), index = grade 노말 … 신화. Shown in the shop (확률 공개).</summary>
-        public static readonly float[] GachaRates = { 50f, 30f, 14f, 5f, 0.9f, 0.1f };
+        public static readonly float[] GachaRates = { 64.948f, 20f, 14f, 1f, 0.05f, 0.002f };
 
         /// <summary>합성: this many of one kind and grade go in…</summary>
         public const int MergeCount = 4;
         /// <summary>…and come out one grade higher with this chance (index = input grade), else a random look of the same grade.</summary>
-        public static readonly float[] MergeSuccess = { 0.5f, 0.35f, 0.2f, 0.08f, 0.02f };
+        public static readonly float[] MergeSuccess = { 0.3f, 0.15f, 0.11f, 0.1f, 0.05f };
+        /// <summary>
+        /// 합성 천장 (index = input grade, 0 = none): after this many failures in a row for one kind and grade, the next
+        /// 합성 always succeeds (고급→영웅 15, 영웅→전설 10, 전설→신화 8).
+        /// </summary>
+        public static readonly int[] MergePity = { 0, 0, 15, 10, 8 };
 
         public const int PetMaxLevel = 30;
         /// <summary>Pet EXP from level <paramref name="level"/> to the next (from 펫 경험치 아이템 — kills give pets nothing).</summary>
@@ -28,12 +33,14 @@ namespace ProjectJ.Core.Cosmetics
         /// <summary>A pet's level-scaled 기본 options (the first lines); 심화 · 특화 after them are fixed by grade.</summary>
         public const int PetBaseLines = 2;
 
-        /// <summary>유료 재화 (샘결정) per 뽑기권.</summary>
-        public const int TicketPrice = 100;
-        /// <summary>10장 묶음: 1,000 샘결정에 11장.</summary>
+        /// <summary>샘결정 (유료 재화) per draw.</summary>
+        public const int TicketPrice = 200;
+        /// <summary>10+1 묶음: 2,000 샘결정에 11회.</summary>
         public const int BundleCount = 10, BundleBonus = 1;
+        /// <summary>11 = the 10+1 bundle.</summary>
+        public const int BundleDraws = BundleCount + BundleBonus;
         /// <summary>테스트 충전 amount (real payments come with the online build).</summary>
-        public const int TestChargeAmount = 3000;
+        public const int TestChargeAmount = 10000;
         /// <summary>뽑기권 per banner from a rewarded raid clear.</summary>
         public const int RaidTicketReward = 1;
 
@@ -57,6 +64,8 @@ namespace ProjectJ.Core.Cosmetics
     {
         public bool Done;
         public bool Upgraded;
+        /// <summary>This success came from the 천장.</summary>
+        public bool Pity;
         public CosmeticInstance Result;
         public string Error;
     }
@@ -75,6 +84,8 @@ namespace ProjectJ.Core.Cosmetics
         /// <summary>샘결정 (유료 재화).</summary>
         public int Crystals;
         public int CostumeTickets, MountTickets, PetTickets;
+        /// <summary>합성 failures in a row, index = kind × <see cref="CosmeticCatalog.GradeCount"/> + input grade (천장).</summary>
+        public int[] MergeFails = new int[0];
 
         [NonSerialized] private Action _changed;
         /// <summary>Raised after any change (owned, worn, currency, pet level).</summary>
@@ -335,12 +346,36 @@ namespace ProjectJ.Core.Cosmetics
             if (inputs.Count < CosmeticRules.MergeCount)
                 return new MergeResult { Error = $"장착하지 않은 {ItemGrades.DisplayName(grade)} {CosmeticCatalog.KindName(kind)}이(가) {CosmeticRules.MergeCount}개 필요합니다." };
             for (int n = 0; n < CosmeticRules.MergeCount; n++) Owned.Remove(inputs[n]);
-            bool up = random.NextFloat() < CosmeticRules.MergeSuccess[(int)grade];
+            bool pity = MergePityReady(kind, grade);
+            bool up = pity || random.NextFloat() < CosmeticRules.MergeSuccess[(int)grade];
+            SetMergeFails(kind, grade, up ? 0 : MergeFailCount(kind, grade) + 1);
             var pool = CosmeticCatalog.Of(kind, up ? grade + 1 : grade);
             var pick = pool[Math.Min(pool.Count - 1, (int)(random.NextFloat() * pool.Count))];
             var result = Add(pick.Id, notify: false);
             NotifyChanged();
-            return new MergeResult { Done = true, Upgraded = up, Result = result };
+            return new MergeResult { Done = true, Upgraded = up, Pity = pity, Result = result };
+        }
+
+        /// <summary>합성 failures in a row for <paramref name="kind"/> at <paramref name="grade"/>.</summary>
+        public int MergeFailCount(CosmeticKind kind, ItemGrade grade)
+        {
+            int i = (int)kind * CosmeticCatalog.GradeCount + (int)grade;
+            return MergeFails != null && i < MergeFails.Length ? MergeFails[i] : 0;
+        }
+
+        /// <summary>True when the next 합성 of this kind and grade is guaranteed (천장 reached).</summary>
+        public bool MergePityReady(CosmeticKind kind, ItemGrade grade)
+        {
+            int g = (int)grade;
+            int pity = g < CosmeticRules.MergePity.Length ? CosmeticRules.MergePity[g] : 0;
+            return pity > 0 && MergeFailCount(kind, grade) >= pity;
+        }
+
+        private void SetMergeFails(CosmeticKind kind, ItemGrade grade, int value)
+        {
+            int size = Enum.GetValues(typeof(CosmeticKind)).Length * CosmeticCatalog.GradeCount;
+            if (MergeFails == null || MergeFails.Length < size) Array.Resize(ref MergeFails, size);
+            MergeFails[(int)kind * CosmeticCatalog.GradeCount + (int)grade] = Math.Max(0, value);
         }
 
         // ---------------- 재화 · 뽑기권 ----------------
@@ -366,15 +401,6 @@ namespace ProjectJ.Core.Cosmetics
             NotifyChanged();
         }
 
-        /// <summary>Buys <paramref name="count"/> 뽑기권 with 샘결정 (11 = the 10+1 bundle). False if short.</summary>
-        public bool BuyTickets(GachaBanner banner, int count)
-        {
-            int cost = CosmeticRules.TicketCost(count);
-            if (count <= 0 || Crystals < cost) return false;
-            Crystals -= cost;
-            AddTickets(banner, count);
-            return true;
-        }
 
         public void AddCrystals(int amount)
         {
@@ -398,10 +424,21 @@ namespace ProjectJ.Core.Cosmetics
             return ItemGrade.Normal;
         }
 
-        /// <summary>Draws <paramref name="count"/> times. Null (nothing spent) when there are not enough 뽑기권.</summary>
+        /// <summary>
+        /// How <paramref name="count"/> draws are paid: 뽑기권 (raid rewards) when there are enough for all of them, otherwise
+        /// 샘결정 (<see cref="CosmeticRules.TicketCost"/>: 200 each, 2,000 for 10+1).
+        /// </summary>
+        public static bool UsesTickets(CosmeticCollection collection, GachaBanner banner, int count) =>
+            collection != null && count > 0 && collection.Tickets(banner) >= count;
+
+        public static bool CanDraw(CosmeticCollection collection, GachaBanner banner, int count) =>
+            collection != null && count > 0 && (UsesTickets(collection, banner, count) || collection.Crystals >= CosmeticRules.TicketCost(count));
+
+        /// <summary>Draws <paramref name="count"/> times straight from 샘결정 (or 뽑기권). Null (nothing spent) when short.</summary>
         public static List<CosmeticInstance> Draw(CosmeticCollection collection, GachaBanner banner, int count, IRandomSource random)
         {
-            if (collection == null || count <= 0 || collection.Tickets(banner) < count) return null;
+            if (!CanDraw(collection, banner, count)) return null;
+            bool tickets = UsesTickets(collection, banner, count);
             var results = new List<CosmeticInstance>(count);
             for (int n = 0; n < count; n++)
             {
@@ -409,7 +446,8 @@ namespace ProjectJ.Core.Cosmetics
                 var def = pool[Math.Min(pool.Count - 1, (int)(random.NextFloat() * pool.Count))];
                 results.Add(collection.Add(def.Id, notify: false));
             }
-            collection.AddTickets(banner, -count); // notifies once
+            if (tickets) collection.AddTickets(banner, -count); // notifies once
+            else collection.AddCrystals(-CosmeticRules.TicketCost(count));
             return results;
         }
     }
