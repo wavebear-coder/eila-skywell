@@ -25,7 +25,10 @@ namespace ProjectJ.Gameplay
         public int Gold, Shards, Cores, Exp;
         /// <summary>강화 주문서 this player got, by kind (index of <see cref="EnhanceScrolls.All"/>).</summary>
         public int[] Scrolls = new int[3];
-        public ItemInstance Item;
+        /// <summary>Set pieces this clear gave (<see cref="RaidController.SetItemsPerClear"/>; duplicates allowed).</summary>
+        public List<ItemInstance> Items = new List<ItemInstance>();
+        /// <summary>First set piece (null if none).</summary>
+        public ItemInstance Item => Items.Count > 0 ? Items[0] : null;
         /// <summary>Grade 2/1 buff potions (raid-only grades).</summary>
         public List<ConsumableStack> Potions = new List<ConsumableStack>();
         /// <summary>뽑기권 of each kind (코스튬 · 탈것 · 펫).</summary>
@@ -100,6 +103,9 @@ namespace ProjectJ.Gameplay
         [Header("Rewards (per rewarded clear)")]
         [Tooltip("Chance a set drop is from the player's class set (else the common set 균열의 눈).")]
         [Range(0f, 1f)] public float ClassSetChance = 0.7f;
+
+        /// <summary>Set pieces per rewarded clear, each rolled on its own (same piece / grade may repeat).</summary>
+        public const int SetItemsPerClear = 3;
         [Tooltip("2등급 버프 물약 개수 (힘·명중·회피·방어 중 무작위). 2·1등급은 레이드에서만 얻는다.")]
         [Min(0)] public int RewardGrade2Potions = 2;
         [Tooltip("1등급 버프 물약 1개가 추가로 나올 확률")]
@@ -330,12 +336,14 @@ namespace ProjectJ.Gameplay
                 // 강화 주문서: party-size pool, split at random; the AI companions are not players, so this is a 1인 레이드.
                 rewards.Scrolls = EnhanceScrolls.DistributeRaidScrolls(PlayerCount, Random)[0];
                 for (int k = 0; k < EnhanceScrolls.All.Length; k++) _boot.Bag.AddScrolls(EnhanceScrolls.All[k], rewards.Scrolls[k]);
-                rewards.Item = RollSetItem();
-                if (rewards.Item != null)
+                for (int n = 0; n < SetItemsPerClear; n++)
                 {
-                    _boot.Bag.Items.Add(rewards.Item); // raid rewards may exceed bag capacity rather than vanish
-                    _boot.Bag.NotifyChanged();
+                    var piece = RollSetItem();
+                    if (piece == null) continue;
+                    rewards.Items.Add(piece);
+                    _boot.Bag.Items.Add(piece); // raid rewards may exceed bag capacity rather than vanish
                 }
+                if (rewards.Items.Count > 0) _boot.Bag.NotifyChanged();
                 rewards.Potions = ConsumableCatalog.RollRaidPotions(Random, RewardGrade2Potions, RewardGrade1Chance);
                 foreach (var p in rewards.Potions) _boot.Bag.AddConsumable(p.Id, p.Count);
                 rewards.Tickets = Core.Cosmetics.CosmeticRules.RaidTicketReward;

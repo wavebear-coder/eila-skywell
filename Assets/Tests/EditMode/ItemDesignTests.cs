@@ -291,7 +291,7 @@ namespace ProjectJ.Tests.EditMode
         // ---------- sets (GDD §7.4) ----------
 
         /// <summary>A set piece at the set values' reference item level (Lv.8 → level scale ×1).</summary>
-        private static ItemInstance Piece(ItemSlotType slot, string set, ItemGrade grade = ItemGrade.Rare, int level = ItemSets.FlatReferenceLevel) => new ItemInstance
+        private static ItemInstance Piece(ItemSlotType slot, string set, ItemGrade grade = ItemGrade.Legendary, int level = ItemSets.FlatReferenceLevel) => new ItemInstance
         {
             Uid = ItemUid.Next(), TemplateId = "p", SlotType = slot, ItemLevel = level, MainStat = ItemStat.Defense, MainValue = 1f,
             SetId = set, Grade = grade,
@@ -312,7 +312,8 @@ namespace ProjectJ.Tests.EditMode
             var bulwark = Wear(ArmorSix.Select(t => Piece(t, ItemSets.Bulwark, level: 30)).ToArray());
             var all = new StatBonus();
             ItemSets.AddBonuses(bulwark, ref all);
-            Assert.AreEqual(Mathf.Round(20f * 50f / 28f), all[ItemStat.Defense]);
+            Assert.AreEqual(Mathf.Round(32f * 50f / 28f) + Mathf.Round(12f * 50f / 28f), all[ItemStat.Defense], "2세트 20 + 12, 4세트 12 (rounded per line)");
+            Assert.AreEqual(2f * Mathf.Round(10f * 50f / 28f), all[ItemStat.Attack], "2세트 10 + 4세트 10");
             Assert.AreEqual(Mathf.Round(60f * 50f / 28f), all[ItemStat.MaxHealth]);
             Assert.AreEqual(4f, all[ItemStat.DamageReductionPct], "% bonuses don't scale with level");
         }
@@ -353,11 +354,19 @@ namespace ProjectJ.Tests.EditMode
                 Assert.AreEqual(av, t.First(o => o.Stat == a).Value, id);
                 Assert.AreEqual(bv, t.First(o => o.Stat == b).Value, id);
             }
-            Two(ItemSets.Bulwark, ItemStat.Defense, 20f, ItemStat.Attack, 10f);
+            Two(ItemSets.Bulwark, ItemStat.Defense, 32f, ItemStat.Attack, 10f);
             Two(ItemSets.BladeDancer, ItemStat.Attack, 10f, ItemStat.AttackSpeedPct, 3f);
             Two(ItemSets.Astromancer, ItemStat.Attack, 10f, ItemStat.Crit, 50f);
             Two(ItemSets.Tracker, ItemStat.Attack, 15f, ItemStat.Accuracy, 30f);
-            Two(ItemSets.Wellkeeper, ItemStat.Attack, 15f, ItemStat.Defense, 15f);
+            Two(ItemSets.Wellkeeper, ItemStat.Attack, 15f, ItemStat.Defense, 27f);
+            // Every class set: +12 방어력 at 2 and 4 pieces, +10 공격력 at 4 pieces (merged into existing lines).
+            foreach (var id in ItemSets.ClassSets)
+            {
+                var four = ItemSets.Find(id).Tiers[1].Bonuses;
+                Assert.GreaterOrEqual(four.First(o => o.Stat == ItemStat.Defense).Value, ItemSets.ClassSetDefense, id);
+                Assert.GreaterOrEqual(four.First(o => o.Stat == ItemStat.Attack).Value, ItemSets.ClassSetAttack, id);
+                Assert.AreEqual(four.Length, four.Select(o => o.Stat).Distinct().Count(), $"{id}: one line per stat");
+            }
             Assert.AreEqual(6f, ItemSets.Find(ItemSets.Wellkeeper).Tiers[1].Bonuses.First(o => o.Stat == ItemStat.SkillDamagePct).Value);
         }
 
@@ -375,7 +384,7 @@ namespace ProjectJ.Tests.EditMode
             var six = Wear(ArmorSix.Select(t => Piece(t, ItemSets.Bulwark)).ToArray());
             var all = new StatBonus();
             ItemSets.AddBonuses(six, ref all);
-            Assert.AreEqual(20f, all[ItemStat.Defense]);
+            Assert.AreEqual(44f, all[ItemStat.Defense]);
             Assert.AreEqual(4f, all[ItemStat.DamageReductionPct]);
             Assert.AreEqual(60f, all[ItemStat.MaxHealth]);
             var effects = ItemSets.ActiveEffects(six);
@@ -388,20 +397,20 @@ namespace ProjectJ.Tests.EditMode
         [Test]
         public void SetBonuses_ScaleWithTheLowestWornGrade()
         {
-            Assert.AreEqual(1f, ItemSets.GradeScale(ItemGrade.Rare), 1e-5);
-            Assert.AreEqual(1.125f, ItemSets.GradeScale(ItemGrade.Heroic), 1e-5);
-            Assert.AreEqual(1.25f, ItemSets.GradeScale(ItemGrade.Legendary), 1e-5);
-            Assert.AreEqual(1.5f, ItemSets.GradeScale(ItemGrade.Mythic), 1e-5);
+            Assert.AreEqual(0.8f, ItemSets.GradeScale(ItemGrade.Rare), 1e-5);
+            Assert.AreEqual(0.9f, ItemSets.GradeScale(ItemGrade.Heroic), 1e-5);
+            Assert.AreEqual(1f, ItemSets.GradeScale(ItemGrade.Legendary), 1e-5, "전설 = base values (raids drop 전설+)");
+            Assert.AreEqual(1.2f, ItemSets.GradeScale(ItemGrade.Mythic), 1e-5);
 
             var mixed = Wear(Piece(ItemSlotType.Helmet, ItemSets.Tracker, ItemGrade.Mythic), Piece(ItemSlotType.Armor, ItemSets.Tracker, ItemGrade.Legendary));
             var b = new StatBonus();
             ItemSets.AddBonuses(mixed, ref b);
-            Assert.AreEqual(Mathf.Round(15f * 1.25f), b[ItemStat.Attack], "lowest worn grade (전설) decides");
+            Assert.AreEqual(15f, b[ItemStat.Attack], "lowest worn grade (전설) decides");
             var allMythic = Wear(Piece(ItemSlotType.Helmet, ItemSets.Tracker, ItemGrade.Mythic), Piece(ItemSlotType.Armor, ItemSets.Tracker, ItemGrade.Mythic));
             var m = new StatBonus();
             ItemSets.AddBonuses(allMythic, ref m);
-            Assert.AreEqual(23f, m[ItemStat.Attack], "15 × 1.5 = 22.5 → 23");
-            Assert.AreEqual(45f, m[ItemStat.Accuracy], "30 × 1.5");
+            Assert.AreEqual(18f, m[ItemStat.Attack], "15 × 1.2");
+            Assert.AreEqual(36f, m[ItemStat.Accuracy], "30 × 1.2");
         }
 
         [Test]
@@ -441,7 +450,7 @@ namespace ProjectJ.Tests.EditMode
             var problems = new List<string>();
             foreach (var cls in DefaultContent.AllClasses)
             {
-                foreach (var g in new[] { ItemGrade.Rare, ItemGrade.Heroic, ItemGrade.Legendary })
+                foreach (var g in new[] { ItemGrade.Legendary })
                 {
                     float plain = GearBalance.Evaluate(cls, g, 0, 0).Power;
                     float two = GearBalance.Evaluate(cls, g, 2, 0).Power;

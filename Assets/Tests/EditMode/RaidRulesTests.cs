@@ -16,6 +16,22 @@ namespace ProjectJ.Tests.EditMode
         // ---------- threat ----------
 
         [Test]
+        public void RaidSetGrades_LegendaryOrMythicOnly_MythicOddsPerRaid()
+        {
+            float[] mythic = { 35f, 30f, 25f, 20f, 10f };
+            var raids = ProjectJ.Gameplay.RaidCatalog.All;
+            Assert.AreEqual(mythic.Length, raids.Length);
+            for (int i = 0; i < raids.Length; i++)
+            {
+                var w = raids[i].SetGradeWeights;
+                Assert.AreEqual(0f, w[0] + w[1] + w[2] + w[3], $"raid {i}: 전설 이상만");
+                Assert.AreEqual(mythic[i], w[5], $"raid {i} 신화");
+                Assert.AreEqual(100f, w[4] + w[5], 1e-4, $"raid {i}");
+            }
+            Assert.AreEqual(3, ProjectJ.Gameplay.RaidController.SetItemsPerClear);
+        }
+
+        [Test]
         public void Threat_TopIsHighestValidCandidate()
         {
             var t = new ThreatTable<Unit>();
@@ -206,7 +222,7 @@ namespace ProjectJ.Tests.EditMode
                     Assert.Greater(boss.Stats.Attack, prev.Stats.Attack);
                     Assert.Greater(raids[i].Gold, raids[i - 1].Gold);
                     Assert.Greater(raids[i].Exp, raids[i - 1].Exp);
-                    Assert.Greater(raids[i].SetGradeWeights[5], raids[i - 1].SetGradeWeights[5], "better 신화 odds");
+                    Assert.Less(raids[i].SetGradeWeights[5], raids[i - 1].SetGradeWeights[5], "higher raids: rarer 신화 (35 → 10%)");
                     Assert.AreNotEqual(ProjectJ.Gameplay.RaidSpecial.None, raids[i].Special, "each new boss has its own pattern");
                     Assert.IsFalse(string.IsNullOrEmpty(raids[i].SpecialName));
                     UnityEngine.Object.DestroyImmediate(prev);

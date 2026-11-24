@@ -23,7 +23,7 @@ MonoBehaviour:
   SubBase: 0
   SubPerLevel: 0
   Tier: 0
-  TierMultiplier: 2.6
+  TierMultiplier: 1.86975
   ClassExclusive: 1
   RequiredClass: 3
   IconKey: 

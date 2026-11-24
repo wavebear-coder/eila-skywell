@@ -129,7 +129,7 @@ namespace ProjectJ.UI
             sb.Append($"  <color=#AAAAAA>(초기화 {raid.Lockout.NextReset:M월 d일} 월요일 00:00)</color>\n");
             sb.Append($"골드 {raid.RewardGold:N0} · 파편 조각 {raid.RewardShards} · <color=#E39CFF>균열 핵 {raid.RewardCores}</color> · ");
             sb.Append($"<color=#FFD25A>강화 주문서 {raid.RewardScrolls}장</color> <size=20><color=#AAAAAA>(1인 3 · 2인 7 · 3인 10 · 4인 15, 종류·받는 사람 무작위)</color></size> · ");
-            sb.Append($"EXP {raid.RewardExp:N0} · 세트 장비 1개 — 직업 세트 70% · {sets[sets.Length - 1]} 30% ({GradeOdds(raid.SetGradeWeights)})\n");
+            sb.Append($"EXP {raid.RewardExp:N0} · 세트 장비 {RaidController.SetItemsPerClear}개 (각각) — 직업 세트 70% · {sets[sets.Length - 1]} 30% ({GradeOdds(raid.SetGradeWeights)})\n");
             sb.Append($"<color=#AAAAAA>직업 세트: {string.Join(" · ", sets, 0, sets.Length - 1)}</color>\n");
             sb.Append($"<color=#AAAAAA>버프 물약 2등급 ×{raid.RewardGrade2Potions} · 1등급 {raid.RewardGrade1Chance * 100f:0}% 확률</color>");
             sb.Append($"\n<color=#8FD3FF>코스튬 · 탈것 · 펫 뽑기권 각 {Core.Cosmetics.CosmeticRules.RaidTicketReward}장</color>");
@@ -309,9 +309,10 @@ namespace ProjectJ.UI
                 _resultBody.text = "이번 주 보상 횟수를 모두 사용해 보상이 없습니다.";
                 return;
             }
-            string item = r.Item != null
-                ? $"<color=#{ColorUtility.ToHtmlStringRGB(ItemCatalog.GradeColor(r.Item.Grade))}>{Core.Items.ItemGrades.DisplayName(r.Item.Grade)} {r.Item.DisplayName}</color>"
-                : "-";
+            var pieces = new System.Collections.Generic.List<string>();
+            foreach (var it in r.Items)
+                pieces.Add($"<color=#{ColorUtility.ToHtmlStringRGB(ItemCatalog.GradeColor(it.Grade))}>{Core.Items.ItemGrades.DisplayName(it.Grade)} {it.DisplayName}</color>");
+            string item = pieces.Count > 0 ? string.Join(", ", pieces) : "-";
             var potions = new System.Collections.Generic.List<string>();
             foreach (var p in r.Potions)
             {

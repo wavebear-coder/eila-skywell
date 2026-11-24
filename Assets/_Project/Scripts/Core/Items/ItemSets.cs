@@ -22,7 +22,7 @@ namespace ProjectJ.Core.Items
     /// <summary>
     /// GDD §7.4 raid sets. Class sets (방어구 6부위) give 2/4/6-piece bonuses, the common set (장신구 3부위) 2/3.
     /// Pieces are counted per slot type (two rings of a set count once). Bonuses scale with the lowest grade among
-    /// the worn pieces (고급 ×1.0, 영웅 ×1.125, 전설 ×1.25, 신화 ×1.5) unless the set is a legacy set.
+    /// the worn pieces (raids drop 전설 ×1.0 / 신화 ×1.2; 고급 0.8 · 영웅 0.9 for old items) unless the set is a legacy set.
     /// </summary>
     public static class ItemSets
     {
@@ -174,6 +174,14 @@ namespace ProjectJ.Core.Items
             var dict = new Dictionary<string, SetDefinition>();
             foreach (var s in list) dict[s.Id] = s;
 
+            // Every class set: 2세트 방어력 / 4세트 방어력 + 공격력 on top of its own bonuses (raid gear ≈ 영웅~전설 field gear).
+            foreach (var id in ClassSets)
+            {
+                var tiers = dict[id].Tiers;
+                tiers[0].Bonuses = Merge(tiers[0].Bonuses, O(ItemStat.Defense, ClassSetDefense));
+                tiers[1].Bonuses = Merge(tiers[1].Bonuses, O(ItemStat.Defense, ClassSetDefense), O(ItemStat.Attack, ClassSetAttack));
+            }
+
             // Later raids: same pieces and effects, new names, bigger numbers.
             for (int raid = 1; raid < RaidCount; raid++)
             {
@@ -201,6 +209,22 @@ namespace ProjectJ.Core.Items
                 }
             }
             return dict;
+        }
+
+        /// <summary>방어력 every class set adds at 2 and at 4 pieces, and 공격력 at 4 pieces (item Lv.8 values, scaled like the rest).</summary>
+        public const float ClassSetDefense = 12f, ClassSetAttack = 10f;
+
+        /// <summary>Adds <paramref name="extra"/> to <paramref name="bonuses"/>, summing into an existing line of the same stat.</summary>
+        private static ItemOption[] Merge(ItemOption[] bonuses, params ItemOption[] extra)
+        {
+            var result = new List<ItemOption>(bonuses);
+            foreach (var e in extra)
+            {
+                int i = result.FindIndex(o => o.Stat == e.Stat);
+                if (i >= 0) result[i] = O(e.Stat, result[i].Value + e.Value);
+                else result.Add(e);
+            }
+            return result.ToArray();
         }
 
         public static SetDefinition Find(string id) => id != null && Sets.TryGetValue(id, out var s) ? s : null;
@@ -231,9 +255,9 @@ namespace ProjectJ.Core.Items
             return any ? lowest : ItemGrade.Rare;
         }
 
-        /// <summary>Set bonus multiplier for a grade: option multiplier relative to 고급 (고급 1.0 … 신화 1.5).</summary>
+        /// <summary>Set bonus multiplier for a grade: option multiplier relative to 전설, the lowest raid grade (전설 1.0, 신화 1.2).</summary>
         public static float GradeScale(ItemGrade grade) =>
-            (float)Math.Round(ItemGrades.OptionMultiplier(grade) / ItemGrades.OptionMultiplier(ItemGrade.Rare), 3); // 1.8/1.2 → exactly 1.5
+            (float)Math.Round(ItemGrades.OptionMultiplier(grade) / ItemGrades.OptionMultiplier(ItemGrade.Legendary), 3); // 1.8/1.5 → exactly 1.2
 
         /// <summary>The multiplier a worn set currently gets (1 for legacy sets).</summary>
         public static float ScaleFor(SetDefinition set, ItemInstance[] worn) =>

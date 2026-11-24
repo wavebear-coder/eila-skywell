@@ -156,13 +156,15 @@ namespace ProjectJ.Tests.PlayMode
             Assert.IsTrue(Raid.LastRewards.Rewarded);
             Assert.AreEqual(cores + Raid.RewardCores, bag.RiftCores);
             Assert.AreEqual(WeeklyLockout.DefaultClearsPerWeek - 1, Raid.Lockout.Remaining);
+            Assert.AreEqual(RaidController.SetItemsPerClear, Raid.LastRewards.Items.Count, "3 set pieces per clear");
+            foreach (var piece in Raid.LastRewards.Items) Assert.AreSame(piece, bag.Find(piece.Uid));
             var item = Raid.LastRewards.Item;
             Assert.IsNotNull(item);
             Assert.IsTrue(item.SetId == ItemSets.RiftEye || System.Array.IndexOf(ItemSets.ClassSets, item.SetId) >= 0, item.SetId);
             Assert.AreNotEqual(ItemSets.RiftLord, item.SetId, "legacy set no longer drops");
             if (item.SetId != ItemSets.RiftEye)
                 Assert.AreEqual(ItemSets.ClassSets[(int)Player.GetComponent<PlayerProgression>().Class.Id], item.SetId, "own class set");
-            Assert.GreaterOrEqual((int)item.Grade, (int)ItemGrade.Rare);
+            Assert.GreaterOrEqual((int)item.Grade, (int)ItemGrade.Legendary, "raids drop 전설+ only");
             Assert.AreSame(item, bag.Find(item.Uid));
 
             // Raid-only potions: grade 2 ×RewardGrade2Potions (+ maybe one grade 1), all in the bag.

@@ -435,8 +435,16 @@ namespace ProjectJ.Gameplay
             return list.ToArray();
         }
 
-        /// <summary>Raid set main-stat multiplier per raid (Lv.30 · 45 · 60 · 75 · 90): a step above that level's field tier.</summary>
-        public static readonly float[] RaidTierMultipliers = { RaidTierMultiplier, 1.7f, 2.0f, 2.3f, 2.6f };
+        /// <summary>
+        /// Raid set main-stat multiplier per raid (Lv.30 · 45 · 60 · 75 · 90). Raids drop only 전설 / 신화; a 전설 raid piece
+        /// equals a 영웅 field piece of its level (Lv.30 = 4구간; later raids interpolate the field tiers), and the class
+        /// set's 공격력 / 방어력 bonuses lift a worn set to between 영웅 and 전설.
+        /// </summary>
+        public static readonly float[] RaidTierMultipliers =
+            { RaidTierMultiplier, 1.97f * RaidLegendaryAnchor, 2.23f * RaidLegendaryAnchor, 2.5f * RaidLegendaryAnchor, 2.77f * RaidLegendaryAnchor };
+
+        /// <summary>Raid gear is anchored on 전설 (the lowest raid grade): 고급 main ×1.35 ÷ 전설 ×2.0.</summary>
+        public const float RaidLegendaryAnchor = 1.35f / 2f;
 
         /// <summary>
         /// Raid boss for raid <paramref name="index"/> (0 = 모르겐). Later bosses are 모르겐 moved up the monster curve to their
@@ -500,8 +508,8 @@ namespace ProjectJ.Gameplay
         /// <summary>Entry level of raid <paramref name="index"/>: 30, 45, 60, 75, 90.</summary>
         public static int RaidLevel(int index) => 30 + 15 * index;
 
-        /// <summary>Raid gear main-stat multiplier (between 2구간 and 3구간).</summary>
-        public const float RaidTierMultiplier = 1.25f;
+        /// <summary>Lv.30 raid gear main-stat multiplier: 전설 raid piece = 4구간 영웅 piece (1.45 × 56/54.4 × 1.6/2.0 ≈ 1.77 × 1.35/2).</summary>
+        public const float RaidTierMultiplier = 1.77f * RaidLegendaryAnchor;
 
         private static ItemData Legacy(ItemData d)
         {
