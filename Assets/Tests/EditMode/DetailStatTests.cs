@@ -113,5 +113,15 @@ namespace ProjectJ.Tests.EditMode
             Assert.AreEqual(20f, options.Find(o => o.Stat == ItemStat.Crit).Value);
             Assert.AreEqual(6f, options.Find(o => o.Stat == ItemStat.HealPowerPct).Value);
         }
+
+        [Test]
+        public void HealPower_ShownAsRating_TenPerPercent()
+        {
+            Assert.AreEqual(0f, StatRatings.HealPowerRating(1f), 0.01f);
+            Assert.AreEqual(3530f, StatRatings.HealPowerRating(4.53f), 0.5f);
+            Assert.AreEqual("회복력 +40", ItemStats.Format(ItemStat.HealPowerPct, 4f));
+            Assert.AreEqual("40", ItemStats.ValueText(ItemStat.HealPowerPct, 4f));
+            Assert.AreEqual("5%", ItemStats.ValueText(ItemStat.CritDamagePct, 5f));
+        }
     }
 }

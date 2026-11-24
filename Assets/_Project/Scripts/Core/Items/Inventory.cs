@@ -17,6 +17,9 @@ namespace ProjectJ.Core.Items
         public int RiftCores;
         /// <summary>강화 주문서 (무기 · 방어구 · 장신구): one or more per enhancement attempt, see <see cref="EnhanceScrolls"/>.</summary>
         public int WeaponScrolls, ArmorScrolls, AccessoryScrolls;
+        /// <summary>오늘의 주문서 제작 (파편 없이 바로 제작, 하루 <see cref="EnhanceScrolls.DailyDirectCrafts"/>장): day key yyyyMMdd + count that day.</summary>
+        public string ScrollDailyKey = "";
+        public int ScrollDailyCrafted;
         /// <summary>Stackable consumables (potions). Do not use bag slots.</summary>
         public List<ConsumableStack> Consumables = new List<ConsumableStack>();
 
@@ -86,12 +89,20 @@ namespace ProjectJ.Core.Items
             return true;
         }
 
-        public bool Dismantle(long uid)
+        /// <summary>Rolls the 분해 파편 chance (tests swap in a fixed source).</summary>
+        public static Combat.IRandomSource DismantleRandom { get; set; } = new Combat.SystemRandomSource();
+
+        public bool Dismantle(long uid) => Dismantle(uid, out _);
+
+        /// <summary>분해: removes the item; <paramref name="shards"/> = what the 50% roll gave (0 or 1).</summary>
+        public bool Dismantle(long uid, out int shards, Combat.IRandomSource random = null)
         {
+            shards = 0;
             var item = Find(uid);
             if (item == null || item.Locked) return false;
             Items.Remove(item);
-            Shards += item.DismantleShards;
+            shards = ItemInstance.RollDismantleShards(random ?? DismantleRandom);
+            Shards += shards;
             Changed?.Invoke();
             return true;
         }
@@ -130,14 +141,14 @@ namespace ProjectJ.Core.Items
         }
 
         /// <summary>일괄 분해: dismantles every candidate. Returns (count, shards).</summary>
-        public (int count, int shards) DismantleAll(bool[] grades, Predicate<ItemInstance> keep = null)
+        public (int count, int shards) DismantleAll(bool[] grades, Predicate<ItemInstance> keep = null, Combat.IRandomSource random = null)
         {
             var list = BulkCandidates(grades, keep);
             int shards = 0;
             foreach (var item in list)
             {
                 Items.Remove(item);
-                shards += item.DismantleShards;
+                shards += ItemInstance.RollDismantleShards(random ?? DismantleRandom);
             }
             Shards += shards;
             if (list.Count > 0) Changed?.Invoke();

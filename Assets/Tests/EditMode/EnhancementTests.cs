@@ -21,11 +21,11 @@ namespace ProjectJ.Tests.EditMode
 
         private static Inventory Rich() => new Inventory
         {
-            Gold = 1_000_000, Shards = 10_000, RiftCores = 10_000, WeaponScrolls = 1_000, ArmorScrolls = 1_000, AccessoryScrolls = 1_000,
+            Gold = 1_000_000_000, Shards = 10_000, RiftCores = 10_000, WeaponScrolls = 10_000, ArmorScrolls = 10_000, AccessoryScrolls = 10_000,
         };
 
         [Test]
-        public void Table_HasFifteenStages_WithFallingChance_AndCoresFromPlus11()
+        public void Table_HasTwentyStages_WithFallingChance_AndCoresFromPlus11()
         {
             float previous = 1.01f;
             for (int lv = 0; lv < Enhancement.MaxLevel; lv++)
@@ -43,8 +43,9 @@ namespace ProjectJ.Tests.EditMode
         [Test]
         public void GoldCost_ScalesWithItemLevel()
         {
-            Assert.AreEqual(50, Enhancement.StepFor(0, 1).Gold);
-            Assert.AreEqual(73, Enhancement.StepFor(0, 10).Gold); // 50 × 1.45 = 72.5 → 73
+            Assert.AreEqual(5_000, Enhancement.StepFor(0, 1).Gold);
+            Assert.AreEqual(7_250, Enhancement.StepFor(0, 10).Gold); // 5,000 × 1.45
+            Assert.AreEqual(700_000, Enhancement.StepFor(19, 1).Gold);
         }
 
         [Test]
@@ -54,6 +55,8 @@ namespace ProjectJ.Tests.EditMode
             Assert.AreEqual(1.25f, Enhancement.MainMultiplier(5), 1e-5);
             Assert.AreEqual(1.65f, Enhancement.MainMultiplier(10), 1e-5);
             Assert.AreEqual(2.25f, Enhancement.MainMultiplier(15), 1e-5);
+            Assert.AreEqual(3f, Enhancement.MainMultiplier(20), 1e-5);
+            Assert.AreEqual(20, Enhancement.MaxLevel);
             Assert.AreEqual(33f, Sword(enhance: 10).EffectiveMainValue); // 20 × 1.65
         }
 
@@ -68,9 +71,9 @@ namespace ProjectJ.Tests.EditMode
             Assert.AreEqual(EnhanceOutcome.Success, Enhancement.Attempt(item, bag, new FixedRandom(0f)));
             Assert.AreEqual(5, item.Enhance);
             Assert.AreEqual(0, item.EnhanceFailures);
-            Assert.AreEqual(1_000_000 - step.Gold, bag.Gold);
-            Assert.AreEqual(1_000 - step.Scrolls, bag.WeaponScrolls, "a sword uses 무기 강화 주문서");
-            Assert.AreEqual(1_000, bag.ArmorScrolls);
+            Assert.AreEqual(1_000_000_000 - step.Gold, bag.Gold);
+            Assert.AreEqual(10_000 - step.Scrolls, bag.WeaponScrolls, "a sword uses 무기 강화 주문서");
+            Assert.AreEqual(10_000, bag.ArmorScrolls);
             Assert.AreEqual(10_000, bag.Shards, "파편 조각 only make scrolls");
         }
 
@@ -85,7 +88,7 @@ namespace ProjectJ.Tests.EditMode
             Assert.AreEqual(EnhanceOutcome.Failed, Enhancement.Attempt(item, bag, new FixedRandom(0.99f)));
             Assert.AreEqual(9, item.Enhance, "no downgrade, no destruction");
             Assert.AreEqual(1, item.EnhanceFailures);
-            Assert.AreEqual(1_000_000 - step.Gold, bag.Gold);
+            Assert.AreEqual(1_000_000_000 - step.Gold, bag.Gold);
             Assert.Greater(step.ChanceWith(item.EnhanceFailures), before);
             Assert.AreEqual(0.39f, step.ChanceWith(1), 1e-5); // 30% + 30% × 30%
         }
@@ -121,20 +124,20 @@ namespace ProjectJ.Tests.EditMode
             Assert.AreEqual(10, poor.Gold);
             Assert.AreEqual(5, poor.Shards);
 
-            var wrongScrolls = new Inventory { Gold = 1000, Shards = 1000, ArmorScrolls = 10, AccessoryScrolls = 10 };
+            var wrongScrolls = new Inventory { Gold = 1_000_000, Shards = 1000, ArmorScrolls = 10, AccessoryScrolls = 10 };
             Assert.AreEqual(EnhanceOutcome.NotEnoughScrolls, Enhancement.Attempt(item, wrongScrolls, new FixedRandom(0f)),
                 "armor/accessory scrolls don't enhance a weapon");
-            Assert.AreEqual(1000, wrongScrolls.Gold);
+            Assert.AreEqual(1_000_000, wrongScrolls.Gold);
 
-            var noCores = new Inventory { Gold = 1_000_000, WeaponScrolls = 1000, RiftCores = 0 };
+            var noCores = new Inventory { Gold = 100_000_000, WeaponScrolls = 1000, RiftCores = 0 };
             Assert.AreEqual(EnhanceOutcome.NotEnoughCores, Enhancement.Attempt(Sword(enhance: 10), noCores, new FixedRandom(0f)));
-            Assert.AreEqual(1_000_000, noCores.Gold);
+            Assert.AreEqual(100_000_000, noCores.Gold);
             Assert.AreEqual(0, item.Enhance);
         }
 
         /// <summary>
-        /// 강화 주문서: 무기 (weapon + offhand), 방어구 (helmet … boots), 장신구 (necklace, ring, bracelet); 1 per attempt for +1~5,
-        /// 2 for +6~10, 3 for +11~15; made from 4 파편 조각 each.
+        /// 강화 주문서: 무기 (weapon + offhand), 방어구 (helmet … boots), 장신구 (necklace, ring, bracelet); as many per attempt as the
+        /// target level (+1 = 1 … +20 = 20); made from 4 파편 조각 each.
         /// </summary>
         [Test]
         public void Scrolls_KindPerSlot_CountPerStage_CraftedFromShards()
@@ -146,7 +149,7 @@ namespace ProjectJ.Tests.EditMode
             foreach (var t in new[] { ItemSlotType.Necklace, ItemSlotType.Ring, ItemSlotType.Bracelet })
                 Assert.AreEqual(EnhanceScroll.Accessory, EnhanceScrolls.For(t), t.ToString());
             for (int lv = 0; lv < Enhancement.MaxLevel; lv++)
-                Assert.AreEqual(lv < 5 ? 1 : lv < 10 ? 2 : 3, Enhancement.StepFor(lv, 1).Scrolls, $"+{lv + 1}");
+                Assert.AreEqual(lv + 1, Enhancement.StepFor(lv, 1).Scrolls, $"+{lv + 1}: scrolls = target level");
 
             var bag = new Inventory { Shards = 9 };
             Assert.AreEqual(2, EnhanceScrolls.Craftable(bag));
@@ -156,7 +159,7 @@ namespace ProjectJ.Tests.EditMode
             Assert.AreEqual(1, bag.Shards);
 
             var ring = new ItemInstance { Uid = ItemUid.Next(), Name = "반지", SlotType = ItemSlotType.Ring, ItemLevel = 1, MainStat = ItemStat.Attack, MainValue = 5f };
-            var scrolls = new Inventory { Gold = 1000, AccessoryScrolls = 1 };
+            var scrolls = new Inventory { Gold = 10_000, AccessoryScrolls = 1 };
             Assert.AreEqual(EnhanceOutcome.Success, Enhancement.Attempt(ring, scrolls, new FixedRandom(0f)));
             Assert.AreEqual(0, scrolls.AccessoryScrolls);
         }
@@ -167,7 +170,7 @@ namespace ProjectJ.Tests.EditMode
             var bag = Rich();
             var item = Sword(enhance: Enhancement.MaxLevel);
             Assert.AreEqual(EnhanceOutcome.MaxLevel, Enhancement.Attempt(item, bag, new FixedRandom(0f)));
-            Assert.AreEqual(1_000_000, bag.Gold);
+            Assert.AreEqual(1_000_000_000, bag.Gold);
         }
 
         [Test]
@@ -178,6 +181,76 @@ namespace ProjectJ.Tests.EditMode
             item.AddTo(ref bonus);
             Assert.AreEqual(25f, bonus[ItemStat.Attack]);
             StringAssert.StartsWith("+5 ", item.DisplayName);
+        }
+
+        [Test]
+        public void DailyCraft_FiveFinishedScrollsADay_NoShards_ResetsAtMidnight()
+        {
+            var bag = new Inventory { Shards = 0 };
+            var day = new System.DateTime(2026, 11, 24, 23, 0, 0);
+            Assert.AreEqual(5, EnhanceScrolls.DailyRemaining(bag, day));
+            Assert.IsTrue(EnhanceScrolls.CraftDaily(bag, EnhanceScroll.Armor, 3, day));
+            Assert.IsTrue(EnhanceScrolls.CraftDaily(bag, EnhanceScroll.Weapon, 2, day));
+            Assert.IsFalse(EnhanceScrolls.CraftDaily(bag, EnhanceScroll.Weapon, 1, day), "5 a day across all kinds");
+            Assert.AreEqual(3, bag.ArmorScrolls);
+            Assert.AreEqual(2, bag.WeaponScrolls);
+            Assert.AreEqual(0, bag.Shards);
+
+            var next = day.AddHours(1); // 00:00 next day
+            Assert.AreEqual(5, EnhanceScrolls.DailyRemaining(bag, next));
+            Assert.IsTrue(EnhanceScrolls.CraftDaily(bag, EnhanceScroll.Accessory, 1, next));
+            Assert.AreEqual(4, EnhanceScrolls.DailyRemaining(bag, next));
+
+            // 파편 → 주문서 has no daily limit.
+            var rich = new Inventory { Shards = 400 };
+            Assert.IsTrue(EnhanceScrolls.Craft(rich, EnhanceScroll.Armor, 100));
+        }
+
+        [TestCase(1, 3)]
+        [TestCase(2, 7)]
+        [TestCase(3, 10)]
+        [TestCase(4, 15)]
+        public void RaidScrolls_PoolByPartySize_SplitAtRandom(int players, int pool)
+        {
+            Assert.AreEqual(pool, EnhanceScrolls.RaidScrollPool(players));
+            var random = new SystemRandomSource(players);
+            var perMember = new int[players];
+            var perKind = new int[3];
+            for (int run = 0; run < 2000; run++)
+            {
+                var split = EnhanceScrolls.DistributeRaidScrolls(players, random);
+                Assert.AreEqual(players, split.Length);
+                int total = 0;
+                for (int m = 0; m < players; m++)
+                for (int k = 0; k < 3; k++)
+                {
+                    total += split[m][k];
+                    perMember[m] += split[m][k];
+                    perKind[k] += split[m][k];
+                }
+                Assert.AreEqual(pool, total);
+            }
+            float expectMember = 2000f * pool / players, expectKind = 2000f * pool / 3f;
+            foreach (int n in perMember) Assert.AreEqual(expectMember, n, expectMember * 0.1f, "even odds per member");
+            foreach (int n in perKind) Assert.AreEqual(expectKind, n, expectKind * 0.1f, "even odds per kind");
+        }
+
+        [Test]
+        public void Dismantle_HalfChance_OfOneShard_AnyGradeOrLevel()
+        {
+            foreach (ItemGrade g in System.Enum.GetValues(typeof(ItemGrade)))
+                foreach (int lv in new[] { 1, 30, 90 })
+                    Assert.AreEqual(1, new ItemInstance { Grade = g, ItemLevel = lv }.DismantleShards, $"{g} Lv.{lv}");
+            Assert.AreEqual(1, ItemInstance.RollDismantleShards(new FixedRandom(0.49f)));
+            Assert.AreEqual(0, ItemInstance.RollDismantleShards(new FixedRandom(0.5f)));
+
+            var bag = new Inventory { Capacity = 2000 };
+            for (int i = 0; i < 2000; i++) bag.TryAdd(new ItemInstance { Uid = ItemUid.Next(), Name = "x", SlotType = ItemSlotType.Boots, ItemLevel = 30 });
+            var all = new bool[6];
+            for (int i = 0; i < all.Length; i++) all[i] = true;
+            var (n, shards) = bag.DismantleAll(all, null, new SystemRandomSource(7));
+            Assert.AreEqual(2000, n);
+            Assert.AreEqual(1000f, shards, 80f, "about half the items give 1 파편");
         }
     }
 }

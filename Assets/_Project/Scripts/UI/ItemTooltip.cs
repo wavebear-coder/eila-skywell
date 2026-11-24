@@ -357,7 +357,7 @@ namespace ProjectJ.UI
             if (item.HasSub) sb.Append($"<b>{ItemStats.Format(item.SubStat, item.EffectiveSubValue)}</b>\n");
             AppendOptions(sb, item);
             AppendSet(sb, item, worn?.Slots);
-            sb.Append($"\n<color=#FFD25A>판매 {item.SellPrice:N0} 골드</color> <color=#8CD8FF>· 분해 파편 조각 {item.DismantleShards}</color>");
+            sb.Append($"\n<color=#FFD25A>판매 {item.SellPrice:N0} 골드</color> <color=#8CD8FF>· 분해 {ItemInstance.DismantleText}</color>");
             return sb.ToString();
         }
 
@@ -403,7 +403,7 @@ namespace ProjectJ.UI
                 var stat = (ItemStat)i;
                 float diff = mine[stat] - theirs[stat];
                 if (Mathf.Abs(diff) < 0.005f) continue;
-                string value = ItemStats.IsPercent(stat) ? $"{Mathf.Abs(diff):0.#}%" : $"{Mathf.Abs(diff):0.#}";
+                string value = ItemStats.ValueText(stat, Mathf.Abs(diff));
                 sb.Append(diff > 0f
                     ? $"{ItemStats.DisplayName(stat)} <color=#7CFF9A>+{value}</color>\n"
                     : $"{ItemStats.DisplayName(stat)} <color=#FF7766>−{value}</color>\n");

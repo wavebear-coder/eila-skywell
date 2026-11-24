@@ -55,7 +55,7 @@ namespace ProjectJ.Core.Items
         public ItemSlotType SlotType;
         public ItemGrade Grade;
         public int ItemLevel = 1;
-        /// <summary>강화 단계 +0..+15.</summary>
+        /// <summary>강화 단계 +0..+20.</summary>
         public int Enhance;
         /// <summary>Consecutive failed attempts at the current stage (pity counter, reset on success).</summary>
         public int EnhanceFailures;
@@ -88,8 +88,15 @@ namespace ProjectJ.Core.Items
         /// <summary>Gold received when selling.</summary>
         public int SellPrice => 4 * Math.Max(1, ItemLevel) * ((int)Grade + 1);
 
-        /// <summary>Shard fragments received when dismantling.</summary>
-        public int DismantleShards => ((int)Grade + 1) * (1 + ItemLevel / 5);
+        /// <summary>분해: <see cref="DismantleChance"/> to get exactly 1 파편 조각, whatever the grade or level.</summary>
+        public const int ShardsPerDismantle = 1;
+        public const float DismantleChance = 0.5f;
+        /// <summary>파편 조각 a successful dismantle gives (the roll itself: <see cref="RollDismantleShards"/>).</summary>
+        public int DismantleShards => ShardsPerDismantle;
+        public static int RollDismantleShards(Combat.IRandomSource random) =>
+            random != null && random.NextFloat() < DismantleChance ? ShardsPerDismantle : 0;
+        /// <summary>Tooltip text: "파편 조각 1개 (50%)".</summary>
+        public static string DismantleText => $"파편 조각 {ShardsPerDismantle}개 ({DismantleChance * 100f:0}% 확률)";
 
         public void AddTo(ref StatBonus bonus)
         {

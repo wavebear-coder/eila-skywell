@@ -22,7 +22,11 @@ namespace ProjectJ.Tests.PlayMode
     public class RaidBalanceSimTests
     {
         /// <summary>자동 = 입장 장비 · 패턴 안 피함 (실패해야 함), 회피 = 입장 장비 · 피함 (클리어), 신화+8 자동 = 전부 신화 +8 · 안 피함 (압도로 클리어).</summary>
-        public enum SimMode { Auto, Dodge, MythicAuto }
+        public enum SimMode { Auto, Dodge, DodgeDelayed, MythicAuto }
+
+        /// <summary>회피(반응 지연): seconds between a circle appearing under the player and the player starting to move.</summary>
+        private const float ReactionDelay = 0.4f;
+        private float _reaction, _dangerSince = -1f;
 
         private const float SimSpeed = 4f;
 
@@ -56,10 +60,11 @@ namespace ProjectJ.Tests.PlayMode
         private RaidController Raid => _boot.Raid;
 
         [UnityTest, Timeout(3_000_000)]
-        public IEnumerator EveryRaid_AtEntryLevel_WithFieldGear([Values(ClassId.BladeDancer, ClassId.Bulwark)] ClassId cls,
-            [Values(SimMode.Auto, SimMode.Dodge, SimMode.MythicAuto)] SimMode mode)
+        public IEnumerator EveryRaid_AtEntryLevel_WithFieldGear([Values(ClassId.BladeDancer, ClassId.Bulwark, ClassId.Astromancer, ClassId.Tracker, ClassId.Wellkeeper)] ClassId cls,
+            [Values(SimMode.Auto, SimMode.Dodge, SimMode.DodgeDelayed, SimMode.MythicAuto)] SimMode mode)
         {
-            bool dodge = mode == SimMode.Dodge;
+            bool dodge = mode == SimMode.Dodge || mode == SimMode.DodgeDelayed;
+            _reaction = mode == SimMode.DodgeDelayed ? ReactionDelay : 0f;
             _boot = new GameObject("Boot").AddComponent<PrototypeBootstrap>();
             _boot.MonsterCount = 0;
             _boot.StartingClass = cls;
@@ -139,7 +144,7 @@ namespace ProjectJ.Tests.PlayMode
                 var boss = Raid.BossOf(i);
                 float bossLeft = Raid.Boss != null ? Raid.Boss.Health / Raid.Boss.Stats.MaxHealth : 0f;
                 int potions = potionsBefore - _boot.Bag.CountOf(ConsumableCatalog.HpPotion);
-                string line = $"[RaidSim] {(mode == SimMode.Dodge ? "회피" : mode == SimMode.MythicAuto ? "신화+8 자동" : "자동")} {cls} Lv.{def.Level} {boss.DisplayName}: {Raid.State} (패턴 ×{Raid.PlayerHazardScale:0.00}) {fightEnd - Mathf.Max(0f, fightStart):0}s · " +
+                string line = $"[RaidSim] {(mode == SimMode.Dodge ? "회피" : mode == SimMode.DodgeDelayed ? "회피(0.4초 지연)" : mode == SimMode.MythicAuto ? "신화+8 자동" : "자동")} {cls} Lv.{def.Level} {boss.DisplayName}: {Raid.State} (패턴 ×{Raid.PlayerHazardScale:0.00}) {fightEnd - Mathf.Max(0f, fightStart):0}s · " +
                               $"보스 HP {bossLeft * 100f:0}% 남음 · 동료 사망 {dead.Count}/4 · 플레이어 사망 {(playerDied ? "예" : "아니오")} · " +
                               $"물약 {potions}개 · 최저 HP 나 {playerLow * 100f:0}% 동료 {partyLow * 100f:0}% · 보스 HP {boss.Stats.MaxHealth:N0} 공격 {boss.Stats.Attack:0} 방어 {boss.Stats.Defense:0} · " +
                               $"플레이어 공격 {Player.Self.Stats.Attack:0} 방어 {Player.Self.Stats.Defense:0} HP {Player.Self.Stats.MaxHealth:0}";
@@ -163,9 +168,11 @@ namespace ProjectJ.Tests.PlayMode
         }
 
         /// <summary>A player stepping out of telegraphed circles (camera-relative joystick, like the real input).</summary>
-        private static Vector2? DodgeInput()
+        private Vector2? DodgeInput()
         {
-            if (!RaidHazard.FindEscape(Player.transform.position, out var escape)) return null;
+            if (!RaidHazard.FindEscape(Player.transform.position, out var escape)) { _dangerSince = -1f; return null; }
+            if (_dangerSince < 0f) _dangerSince = Time.time;
+            if (Time.time - _dangerSince < _reaction) return null; // still reacting
             CameraFacing.GroundAxes(out var right, out var forward);
             return new Vector2(Vector3.Dot(escape, right), Vector3.Dot(escape, forward)).normalized;
         }

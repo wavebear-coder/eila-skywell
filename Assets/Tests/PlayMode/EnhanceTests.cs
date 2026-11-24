@@ -54,7 +54,7 @@ namespace ProjectJ.Tests.PlayMode
         public IEnumerator EnhancingEquippedWeapon_RaisesAttackImmediately()
         {
             yield return Boot();
-            _boot.Bag.AddCurrency(100_000, 1_000);
+            _boot.Bag.AddCurrency(10_000_000, 1_000);
             _boot.Bag.AddScrolls(EnhanceScroll.Weapon, 100);
             var weapon = ItemGenerator.Generate(ItemCatalog.FindTemplate("wpn_shard_blade"), ItemGrade.Normal, 1, new SystemRandomSource(1));
             _boot.Bag.TryAdd(weapon);
@@ -74,7 +74,7 @@ namespace ProjectJ.Tests.PlayMode
         public IEnumerator FailedAttempt_KeepsStats_AndItem()
         {
             yield return Boot();
-            _boot.Bag.AddCurrency(100_000, 1_000);
+            _boot.Bag.AddCurrency(10_000_000, 1_000);
             _boot.Bag.AddScrolls(EnhanceScroll.Armor, 100);
             var helmet = ItemGenerator.Generate(ItemCatalog.FindTemplate("hlm_moss_hood"), ItemGrade.Normal, 1, new SystemRandomSource(1));
             helmet.Enhance = 9;

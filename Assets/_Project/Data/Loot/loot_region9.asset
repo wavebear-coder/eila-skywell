@@ -60,8 +60,8 @@ MonoBehaviour:
   - 20
   - 8
   - 1
-  GoldMin: 185
-  GoldMax: 300
-  ShardChance: 0.85
-  ShardMin: 7
-  ShardMax: 13
+  GoldMin: 9250
+  GoldMax: 15000
+  ShardChance: 0.006666667
+  ShardMin: 1
+  ShardMax: 1

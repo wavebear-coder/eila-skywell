@@ -124,7 +124,7 @@ namespace ProjectJ.Gameplay
         {
             if (Item != null && ShouldAutoDismantle(Item, PrototypeBootstrap.Player != null ? PrototypeBootstrap.Player.GetComponent<PlayerProgression>() : null))
             {
-                int shards = Item.DismantleShards;
+                int shards = ItemInstance.RollDismantleShards(Inventory.DismantleRandom);
                 _bag.AddCurrency(0, shards);
                 Collected?.Invoke($"자동 분해: {Item.DisplayName} · 파편 조각 +{shards}", new Color(0.6f, 0.75f, 0.85f));
             }

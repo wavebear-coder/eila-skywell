@@ -12,7 +12,7 @@ namespace ProjectJ.UI
     /// <summary>
     /// GDD §8 강화 탭 — opens anywhere (HUD 강화 button or the bag), no NPC. Tabs 무기 / 방어구 / 장신구 list the worn and
     /// bag equipment of that kind; the selected item shows current → next stat, success chance split into base + pity,
-    /// costs (gold + that kind's 강화 주문서 + 균열 핵 from +11) and the full +1..+15 table. 강화 주문서 are made here
+    /// costs (gold + that kind's 강화 주문서 + 균열 핵 from +11) and the full +1..+20 table. 강화 주문서 are made here
     /// from 파편 조각. Items are never destroyed.
     /// </summary>
     internal sealed class EnhancePanel
@@ -29,7 +29,8 @@ namespace ProjectJ.UI
         private readonly Text _attemptLabel;
         private readonly Image[] _tabs = new Image[3];
         private readonly ScrollList _list;
-        private readonly Button _craft1, _craft10;
+        private readonly Button _craft1, _craft10, _craftDaily;
+        private readonly Text _craftDailyLabel;
 
         private Inventory _bag;
         private EquipmentSet _wearer;
@@ -71,12 +72,17 @@ namespace ProjectJ.UI
             }
             _list = new ScrollList(frame, new Vector2(-590f, 0f), new Vector2(580f, 500f));
             _scrolls = Label(frame, "Scrolls", 24, new Vector2(30f, -680f), new Vector2(580f, 70f));
-            var craft1 = NewButton(frame, "Craft1", "주문서 1개 제작", 24, new Color(0.25f, 0.55f, 0.95f), () => Craft(1));
-            Anchor(craft1.background.rectTransform, new Vector2(0f, 0f), new Vector2(165f, 55f), new Vector2(270f, 64f));
+            var craft1 = NewButton(frame, "Craft1", "파편 → 1장", 22, new Color(0.25f, 0.55f, 0.95f), () => Craft(1));
+            Anchor(craft1.background.rectTransform, new Vector2(0f, 0f), new Vector2(125f, 55f), new Vector2(180f, 64f));
             _craft1 = craft1.button;
-            var craft10 = NewButton(frame, "Craft10", "10개 제작", 24, new Color(0.25f, 0.55f, 0.95f), () => Craft(10));
-            Anchor(craft10.background.rectTransform, new Vector2(0f, 0f), new Vector2(455f, 55f), new Vector2(270f, 64f));
+            var craft10 = NewButton(frame, "Craft10", "파편 → 10장", 22, new Color(0.25f, 0.55f, 0.95f), () => Craft(10));
+            Anchor(craft10.background.rectTransform, new Vector2(0f, 0f), new Vector2(315f, 55f), new Vector2(180f, 64f));
             _craft10 = craft10.button;
+            // 오늘의 제작: a finished scroll with no 파편, 5 a day (GDD §8).
+            var daily = NewButton(frame, "CraftDaily", "오늘의 제작", 22, new Color(0.85f, 0.65f, 0.2f), CraftDaily);
+            Anchor(daily.background.rectTransform, new Vector2(0f, 0f), new Vector2(505f, 55f), new Vector2(180f, 64f));
+            _craftDaily = daily.button;
+            _craftDailyLabel = daily.label;
 
             // Middle: the selected item.
             _title = Label(frame, "Item", 34, new Vector2(DetailX, -110f), new Vector2(680f, 50f));
@@ -97,7 +103,7 @@ namespace ProjectJ.UI
             tableBg.pivot = new Vector2(1f, 1f);
             tableBg.anchoredPosition = new Vector2(-30f, -110f);
             tableBg.sizeDelta = new Vector2(440f, 700f);
-            _table = Label(tableBg, "Table", 22, new Vector2(20f, -14f), new Vector2(410f, 680f));
+            _table = Label(tableBg, "Table", 20, new Vector2(20f, -14f), new Vector2(410f, 680f));
 
             _root.SetActive(false);
         }
@@ -239,6 +245,20 @@ namespace ProjectJ.UI
             int craftable = EnhanceScrolls.Craftable(_bag);
             _craft1.interactable = craftable >= 1;
             _craft10.interactable = craftable >= 10;
+            int daily = EnhanceScrolls.DailyRemaining(_bag, System.DateTime.Now);
+            _craftDaily.interactable = daily > 0;
+            _craftDailyLabel.text = $"오늘의 제작 {daily}/{EnhanceScrolls.DailyDirectCrafts}";
+        }
+
+        private void CraftDaily()
+        {
+            if (_bag == null) return;
+            if (EnhanceScrolls.CraftDaily(_bag, _tab, 1, System.DateTime.Now))
+                Message?.Invoke($"{EnhanceScrolls.Name(_tab)} ×1 제작 (오늘 남은 제작 {EnhanceScrolls.DailyRemaining(_bag, System.DateTime.Now)}/{EnhanceScrolls.DailyDirectCrafts})", Good);
+            else
+                Message?.Invoke("오늘의 제작을 모두 사용했습니다 (매일 0시 초기화)", Bad);
+            Refresh();
+            Changed?.Invoke();
         }
 
         private void Craft(int count)
@@ -361,7 +381,7 @@ namespace ProjectJ.UI
             return $"<color={color}>{name} {need:N0}</color>  <color=#AAAAAA>(보유 {have:N0}) {note}</color>\n";
         }
 
-        private static string Value(ItemStat stat, float v) => ItemStats.IsPercent(stat) ? $"{v:0.#}%" : $"{v:0}";
+        private static string Value(ItemStat stat, float v) => ItemStats.IsPercent(stat) ? ItemStats.ValueText(stat, v) : $"{v:0}";
 
         private static string Pct(float p) => $"{p * 100f:0.#}%";
     }

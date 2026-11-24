@@ -177,8 +177,9 @@ namespace ProjectJ.Tests.EditMode
 
             Assert.IsTrue(bag.Sell(a.Uid));
             Assert.AreEqual(a.SellPrice, bag.Gold);
-            Assert.IsTrue(bag.Dismantle(b.Uid));
-            Assert.AreEqual(b.DismantleShards, bag.Shards);
+            Assert.IsTrue(bag.Dismantle(b.Uid, out int got));
+            Assert.That(got, Is.EqualTo(0).Or.EqualTo(1));
+            Assert.AreEqual(got, bag.Shards);
             Assert.AreEqual(0, bag.Items.Count);
             Assert.IsFalse(bag.Sell(a.Uid));
         }

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Text;
 using ProjectJ.Core.Raid;
 using ProjectJ.Gameplay;
@@ -102,7 +103,18 @@ namespace ProjectJ.UI
 
             var sb = new StringBuilder();
             sb.Append($"입장 레벨 Lv.{raid.RequiredLevel}+  ·  파티: 나 + AI 동료 4명 (나머지 직업, 같은 레벨)\n");
-            sb.Append($"<color=#AAAAAA>쓰러지면 레이드가 끝날 때까지 부활하지 않습니다 · 제한 시간 {Mathf.RoundToInt(raid.TimeLimit / 60f)}분</color>\n\n");
+            var me = PrototypeBootstrap.Player != null ? PrototypeBootstrap.Player.GetComponent<PlayerProgression>() : null;
+            if (me != null && me.Class != null)
+            {
+                int entry = GearBalance.PowerScore(GearBalance.RaidReferencePower(me.Class.Id, raid.RequiredLevel, false));
+                int mastery = GearBalance.PowerScore(GearBalance.RaidReferencePower(me.Class.Id, raid.RequiredLevel, true));
+                int mine = GearBalance.PowerScore(me);
+                float scale = GearBalance.RaidHazardScale(me, raid.RequiredLevel);
+                string mineColor = mine >= mastery ? "#8CFF8C" : mine >= entry ? "#FFFFFF" : "#FF8C78";
+                sb.Append($"권장 전투력 <b>{entry:N0}</b> <size=20><color=#AAAAAA>(전설 2 + 영웅 +8)</color></size>  ·  압도 <b>{mastery:N0}</b> <size=20><color=#AAAAAA>(전부 신화 +8)</color></size>  ·  " +
+                          $"내 전투력 <color={mineColor}><b>{mine:N0}</b></color>  →  패턴 피해 <color={mineColor}>{Mathf.RoundToInt(scale * 100f)}%</color>\n");
+            }
+            sb.Append($"<color=#AAAAAA>쓰러지면 레이드가 끝날 때까지 부활하지 않습니다 · 패턴 피해는 최대 HP 비례 (압도하면 감소) · 제한 시간 {Mathf.RoundToInt(raid.TimeLimit / 60f)}분</color>\n\n");
             sb.Append("<b>패턴</b>\n");
             sb.Append("1페이즈 — 위협 수치가 가장 높은 대상을 공격 (방벽수 위협 ×6 · 30% 넘게 앞서야 대상 교체 · 방벽수 도발) · <color=#FF7766>붉은 원</color> 균열 강타\n");
             sb.Append($"2페이즈 (HP 70%) — <color=#C78CFF>보라 장판</color>이 파티원 발밑에 · {def.AddText}\n");
@@ -115,7 +127,8 @@ namespace ProjectJ.UI
             var sets = Core.Items.ItemSets.SetNamesOf(raid.Selected);
             sb.Append($"<b>이번 주 보상</b> <size=22><color=#AAAAAA>(모든 레이드 합산)</color></size>  <color=#FFD25A>{remaining}/{raid.Lockout.ClearsPerWeek}회 남음</color>");
             sb.Append($"  <color=#AAAAAA>(초기화 {raid.Lockout.NextReset:M월 d일} 월요일 00:00)</color>\n");
-            sb.Append($"골드 {raid.RewardGold} · 파편 조각 {raid.RewardShards} · <color=#E39CFF>균열 핵 {raid.RewardCores}</color> · ");
+            sb.Append($"골드 {raid.RewardGold:N0} · 파편 조각 {raid.RewardShards} · <color=#E39CFF>균열 핵 {raid.RewardCores}</color> · ");
+            sb.Append($"<color=#FFD25A>강화 주문서 {raid.RewardScrolls}장</color> <size=20><color=#AAAAAA>(1인 3 · 2인 7 · 3인 10 · 4인 15, 종류·받는 사람 무작위)</color></size> · ");
             sb.Append($"EXP {raid.RewardExp:N0} · 세트 장비 1개 — 직업 세트 70% · {sets[sets.Length - 1]} 30% ({GradeOdds(raid.SetGradeWeights)})\n");
             sb.Append($"<color=#AAAAAA>직업 세트: {string.Join(" · ", sets, 0, sets.Length - 1)}</color>\n");
             sb.Append($"<color=#AAAAAA>버프 물약 2등급 ×{raid.RewardGrade2Potions} · 1등급 {raid.RewardGrade1Chance * 100f:0}% 확률</color>");
@@ -307,7 +320,11 @@ namespace ProjectJ.UI
             }
             string potionLine = potions.Count > 0 ? $"\n획득 물약: {string.Join(", ", potions)}" : "";
             if (r.Tickets > 0) potionLine += $"\n<color=#8FD3FF>코스튬 · 탈것 · 펫 뽑기권 각 +{r.Tickets}</color>";
-            _resultBody.text = $"골드 +{r.Gold}   파편 조각 +{r.Shards}   <color=#E39CFF>균열 핵 +{r.Cores}</color>   EXP +{r.Exp}\n\n" +
+            var scrollParts = new List<string>();
+            for (int k = 0; k < Core.Items.EnhanceScrolls.All.Length && k < r.Scrolls.Length; k++)
+                if (r.Scrolls[k] > 0) scrollParts.Add($"{Core.Items.EnhanceScrolls.Category(Core.Items.EnhanceScrolls.All[k])} {r.Scrolls[k]}");
+            string scrollLine = scrollParts.Count > 0 ? $"\n<color=#FFD25A>강화 주문서 +{string.Join(" · ", scrollParts)}</color>" : "";
+            _resultBody.text = $"골드 +{r.Gold:N0}   파편 조각 +{r.Shards}   <color=#E39CFF>균열 핵 +{r.Cores}</color>   EXP +{r.Exp}{scrollLine}\n\n" +
                                $"획득 장비: {item}{potionLine}\n<color=#AAAAAA>남은 주간 보상 {raid.Lockout.Remaining}/{raid.Lockout.ClearsPerWeek}회</color>";
         }
     }

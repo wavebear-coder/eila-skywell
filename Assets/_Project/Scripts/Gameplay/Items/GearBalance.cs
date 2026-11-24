@@ -197,7 +197,7 @@ namespace ProjectJ.Gameplay
             FieldLoadout(cls, level, _ => ItemGrade.Mythic, level, RaidMasteryEnhance);
 
         /// <summary>Max-HP pattern damage left at (or above) mastery power: 압도하면 패턴을 맞아도 자동 전투로 버틴다.</summary>
-        public const float MasteredHazardScale = 0.15f;
+        public const float MasteredHazardScale = 0.1f;
 
         private static readonly Dictionary<(ClassId, int, bool), float> RaidPowerCache = new Dictionary<(ClassId, int, bool), float>();
 

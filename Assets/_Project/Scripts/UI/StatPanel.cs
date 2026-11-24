@@ -105,7 +105,8 @@ namespace ProjectJ.UI
 
             var p = _progression.Class;
             _growth.text = $"레벨업 자동 성장: 공격력 +{p.AttackPerLevel:0.#} · 방어력 +{p.DefensePerLevel:0.#} · 최대 HP +{p.HealthPerLevel:0} · " +
-                           $"최대 MP +{p.ManaPerLevel:0} · 명중 +{p.AccuracyPerLevel:0.#} · 회피 +{p.EvasionPerLevel:0.#}";
+                           $"최대 MP +{p.ManaPerLevel:0} · 명중 +{p.AccuracyPerLevel:0.#} · 회피 +{p.EvasionPerLevel:0.#} · " +
+                           $"회복력 +{StatRatings.HealPowerRating(1f + p.HealPowerPerLevel):0}";
         }
 
         /// <summary>(name, value) rows of one tab: 0 공격, 1 방어, 2 보조 (HP·받는 회복량·물약 회복량 are 보조).</summary>
@@ -182,7 +183,7 @@ namespace ProjectJ.UI
                     Row("MP 소모 감소", Pct(s.ManaCostReduction));
                     Row("재사용 대기시간 감소", Pct(s.CooldownReduction));
                     Row("이동 속도", $"{s.MoveSpeed:0.##} m/s");
-                    Row("회복량", $"×{self.HealPower:0.00}");
+                    Row("회복력", $"{StatRatings.HealPowerRating(self.HealPower):#,0} <size=20>(×{self.HealPower:0.00})</size>");
                     Row("흡혈", Pct(s.Lifesteal));
                     Row("경험치 획득", Plus(s.ExpGain));
                     Row("골드 획득", Plus(s.GoldGain));

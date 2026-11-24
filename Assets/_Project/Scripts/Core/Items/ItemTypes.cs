@@ -190,6 +190,8 @@ namespace ProjectJ.Core.Items
         public const float CritPerPercent = 10f;
         public const float AccuracyPerPercent = 10f;
         public const float EvasionPerPercent = 10f;
+        /// <summary>회복력: 10 = 회복량 +1% (stored internally as the 회복량 증가 % / heal multiplier).</summary>
+        public const float HealPowerPerPercent = 10f;
         /// <summary>Metres per second per point of 이동 속도.</summary>
         public const float MoveSpeedPerPoint = 0.01f;
 
@@ -197,6 +199,10 @@ namespace ProjectJ.Core.Items
         public static float Accuracy(float rating) => rating / AccuracyPerPercent / 100f;
         public static float Evasion(float rating) => rating / EvasionPerPercent / 100f;
         public static float MoveSpeed(float rating) => rating * MoveSpeedPerPoint;
+        /// <summary>회복력 rating of a heal multiplier: ×1.00 = 0, ×4.53 = 3,530.</summary>
+        public static float HealPowerRating(float multiplier) => (multiplier - 1f) * 100f * HealPowerPerPercent;
+        /// <summary>회복력 rating of a 회복량 증가 % option value (4% → 40).</summary>
+        public static float HealPowerRatingOfPct(float pct) => pct * HealPowerPerPercent;
 
         /// <summary>Any probability rating (치명타 저항, 일반공격/스킬 명중·치명타·회피 …): 10 = 1%.</summary>
         public static float Fraction(float rating) => rating / 10f / 100f;
@@ -441,7 +447,7 @@ namespace ProjectJ.Core.Items
                 case ItemStat.MaxMana: return "최대 MP";
                 case ItemStat.ManaCostReductionPct: return "MP 소모 감소";
                 case ItemStat.MoveSpeedPct: return "이동 속도 증가";
-                case ItemStat.HealPowerPct: return "회복량 증가";
+                case ItemStat.HealPowerPct: return "회복력";
                 case ItemStat.ExpGainPct: return "경험치 획득";
                 case ItemStat.GoldGainPct: return "골드 획득";
                 case ItemStat.DropRatePct: return "아이템 드롭률";
@@ -469,6 +475,11 @@ namespace ProjectJ.Core.Items
             }
         }
 
+        /// <summary>Bare value text: "5%" for percents, "50" for ratings; 회복력 shows its rating (4% → "40").</summary>
+        public static string ValueText(ItemStat stat, float value) =>
+            stat == ItemStat.HealPowerPct ? $"{StatRatings.HealPowerRatingOfPct(value):0.#}"
+            : IsPercent(stat) ? $"{value:0.#}%" : $"{value:0.#}";
+
         /// <summary>Reductions read "감소 5%"; other percents "+5%"; ratings / flat "+50".</summary>
         public static string Format(ItemStat stat, float value)
         {
@@ -479,6 +490,7 @@ namespace ProjectJ.Core.Items
                 case ItemStat.HpRegenFlat:
                 case ItemStat.MpRegenFlat: return $"{DisplayName(stat)} +{value:0}/{Growth.StatFormula.NaturalRegenInterval:0}초";
                 case ItemStat.LifestealPct: return $"{DisplayName(stat)} {value:0.#}% (일반 공격)";
+                case ItemStat.HealPowerPct: return $"{DisplayName(stat)} +{ValueText(stat, value)}";
                 case ItemStat.CooldownReductionPct:
                 case ItemStat.DamageReductionPct:
                 case ItemStat.BasicDamageReductionPct:

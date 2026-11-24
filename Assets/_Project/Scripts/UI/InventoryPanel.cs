@@ -249,7 +249,7 @@ namespace ProjectJ.UI
                 ItemTooltips.AppendComparison(sb, item, _progression, compact: true);
                 sb.Append(item.Locked
                     ? "<color=#FFD25A>잠금 — 판매·분해 안 됨</color>"
-                    : $"<color=#AAAAAA>분해 시 파편 조각 {item.DismantleShards}</color>");
+                    : $"<color=#AAAAAA>분해 시 {ItemInstance.DismantleText}</color>");
             }
             _detail.text = sb.ToString();
         }
@@ -399,9 +399,8 @@ namespace ProjectJ.UI
             _bulk.Open("일괄 분해", "분해", grades =>
             {
                 var list = _bag.BulkCandidates(grades, KeepUpgrade);
-                int shards = 0;
-                foreach (var i in list) shards += i.DismantleShards;
-                return (list.Count, $"<color=#8CD8FF>파편 조각 +{shards:N0}</color>");
+                float expected = list.Count * ItemInstance.DismantleChance * ItemInstance.ShardsPerDismantle;
+                return (list.Count, $"<color=#8CD8FF>파편 조각 약 +{expected:N0}</color> <color=#AAAAAA>(개당 {ItemInstance.DismantleChance * 100f:0}%)</color>");
             }, grades =>
             {
                 var (count, shards) = _bag.DismantleAll(grades, KeepUpgrade);
@@ -420,8 +419,8 @@ namespace ProjectJ.UI
                 Message?.Invoke("잠긴 아이템은 분해할 수 없습니다", new Color(1f, 0.5f, 0.4f));
                 return;
             }
-            int shards = item.DismantleShards;
-            if (_bag.Dismantle(item.Uid)) Message?.Invoke($"분해: 파편 조각 +{shards}", new Color(0.55f, 0.85f, 1f));
+            if (_bag.Dismantle(item.Uid, out int shards))
+                Message?.Invoke(shards > 0 ? $"분해: 파편 조각 +{shards}" : "분해: 파편 조각 없음", new Color(0.55f, 0.85f, 1f));
             ClearSelection();
             Refresh();
         }

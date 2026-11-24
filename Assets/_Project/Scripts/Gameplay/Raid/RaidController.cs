@@ -23,6 +23,8 @@ namespace ProjectJ.Gameplay
     {
         public bool Rewarded;
         public int Gold, Shards, Cores, Exp;
+        /// <summary>강화 주문서 this player got, by kind (index of <see cref="EnhanceScrolls.All"/>).</summary>
+        public int[] Scrolls = new int[3];
         public ItemInstance Item;
         /// <summary>Grade 2/1 buff potions (raid-only grades).</summary>
         public List<ConsumableStack> Potions = new List<ConsumableStack>();
@@ -87,6 +89,9 @@ namespace ProjectJ.Gameplay
         // Rewards per rewarded clear of the selected raid.
         public int RewardGold => Current.Gold;
         public int RewardShards => Current.Shards;
+        /// <summary>Players in the raid (AI companions don't count). Single-player for now.</summary>
+        public int PlayerCount { get; set; } = 1;
+        public int RewardScrolls => EnhanceScrolls.RaidScrollPool(PlayerCount);
         public int RewardCores => Current.Cores;
         public int RewardExp => Current.Exp;
         /// <summary>Set item grade weights: 노말, 매직, 고급, 영웅, 전설, 신화.</summary>
@@ -205,10 +210,10 @@ namespace ProjectJ.Gameplay
             RaidHazard.SetArena(ArenaCenter, ArenaRadius + 1f); // the wall stands at ArenaRadius + 1
             BossAI.Announce += Relay;
             foreach (var c in _companions)
-                if (c.GetComponent<CompanionController>().Role == CompanionRole.Tank) BossAI.SeedThreat(c, RaidBossController.TankOpeningThreat); // tank opens
+                if (c.GetComponent<CompanionController>().Role == CompanionRole.Tank) BossAI.SeedThreat(c, RaidBossController.OpeningThreatFor(Boss)); // tank opens
             var playerTank = PrototypeBootstrap.Player;
             if (playerTank != null && _boot != null && _boot.CurrentClass != null && _boot.CurrentClass.Id == ClassId.Bulwark)
-                BossAI.SeedThreat(playerTank.Self, RaidBossController.TankOpeningThreat); // the player is the 방벽수
+                BossAI.SeedThreat(playerTank.Self, RaidBossController.OpeningThreatFor(Boss)); // the player is the 방벽수
 
             SetActors(false);
             LastRewards = null;
@@ -322,6 +327,9 @@ namespace ProjectJ.Gameplay
                 rewards.Cores = RewardCores;
                 rewards.Exp = RewardExp;
                 _boot.Bag.AddCurrency(RewardGold, RewardShards, RewardCores);
+                // 강화 주문서: party-size pool, split at random; the AI companions are not players, so this is a 1인 레이드.
+                rewards.Scrolls = EnhanceScrolls.DistributeRaidScrolls(PlayerCount, Random)[0];
+                for (int k = 0; k < EnhanceScrolls.All.Length; k++) _boot.Bag.AddScrolls(EnhanceScrolls.All[k], rewards.Scrolls[k]);
                 rewards.Item = RollSetItem();
                 if (rewards.Item != null)
                 {

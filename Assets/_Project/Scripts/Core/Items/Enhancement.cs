@@ -24,7 +24,7 @@ namespace ProjectJ.Core.Items
     }
 
     /// <summary>
-    /// 강화 주문서: an enhancement attempt uses the scrolls of the item's kind (1 for +1~5, 2 for +6~10, 3 for +11~15).
+    /// 강화 주문서: an enhancement attempt uses the scrolls of the item's kind (1 for +1~5, 2 for +6~10, 3 for +11~15, 4 for +16~20).
     /// Scrolls are made from 파편 조각 (<see cref="ShardsPerScroll"/> each) anywhere — no NPC needed.
     /// </summary>
     public static class EnhanceScrolls
@@ -65,6 +65,69 @@ namespace ProjectJ.Core.Items
             bag.AddScrolls(kind, count);
             return true;
         }
+
+        // ---------- 오늘의 제작: finished scrolls without 파편, 5 a day (all kinds together, local midnight reset) ----------
+
+        public const int DailyDirectCrafts = 5;
+
+        public static string DayKey(DateTime time) => time.Date.ToString("yyyyMMdd");
+
+        /// <summary>Direct crafts left today (rolls the counter over at local midnight).</summary>
+        public static int DailyRemaining(Inventory bag, DateTime now)
+        {
+            if (bag == null) return 0;
+            if (bag.ScrollDailyKey != DayKey(now)) return DailyDirectCrafts;
+            return Math.Max(0, DailyDirectCrafts - bag.ScrollDailyCrafted);
+        }
+
+        /// <summary>Makes <paramref name="count"/> finished scrolls with no 파편 cost, within today's limit.</summary>
+        public static bool CraftDaily(Inventory bag, EnhanceScroll kind, int count, DateTime now)
+        {
+            if (bag == null || count <= 0 || DailyRemaining(bag, now) < count) return false;
+            string key = DayKey(now);
+            if (bag.ScrollDailyKey != key)
+            {
+                bag.ScrollDailyKey = key;
+                bag.ScrollDailyCrafted = 0;
+            }
+            bag.ScrollDailyCrafted += count;
+            bag.AddScrolls(kind, count);
+            return true;
+        }
+
+        // ---------- raid clear: scroll pool by party size, each scroll to a random member and kind ----------
+
+        /// <summary>Scrolls a cleared raid pays out in total: 1인 3 · 2인 7 · 3인 10 · 4인 15.</summary>
+        public static int RaidScrollPool(int players)
+        {
+            switch (Math.Max(1, Math.Min(4, players)))
+            {
+                case 1: return 3;
+                case 2: return 7;
+                case 3: return 10;
+                default: return 15;
+            }
+        }
+
+        /// <summary>
+        /// 균등 랜덤 분배: every scroll of the pool goes to a uniformly random member, as a uniformly random kind.
+        /// Result [member][kind index in <see cref="All"/>].
+        /// </summary>
+        public static int[][] DistributeRaidScrolls(int players, IRandomSource random)
+        {
+            if (random == null) throw new ArgumentNullException(nameof(random));
+            players = Math.Max(1, Math.Min(4, players));
+            var result = new int[players][];
+            for (int i = 0; i < players; i++) result[i] = new int[All.Length];
+            int pool = RaidScrollPool(players);
+            for (int n = 0; n < pool; n++)
+            {
+                int who = Math.Min(players - 1, (int)(random.NextFloat() * players));
+                int kind = Math.Min(All.Length - 1, (int)(random.NextFloat() * All.Length));
+                result[who][kind]++;
+            }
+            return result;
+        }
     }
 
     /// <summary>Cost and odds of one enhancement attempt (current level → current + 1).</summary>
@@ -100,27 +163,28 @@ namespace ProjectJ.Core.Items
     }
 
     /// <summary>
-    /// GDD §8: +0 → +15 anywhere (강화 탭, no NPC), paid with gold + 강화 주문서 (+ 균열 핵 from +11), no item destruction. Failure consumes materials only and raises the next chance by
+    /// GDD §8: +0 → +20 anywhere (강화 탭, no NPC), paid with gold + 강화 주문서 (+ 균열 핵 from +11), no item destruction. Failure consumes materials only and raises the next chance by
     /// <see cref="PityFactor"/> × the base chance, so every stage has a guaranteed ceiling. All numbers are shown in the UI.
     /// </summary>
     public static class Enhancement
     {
-        public const int MaxLevel = 15;
+        public const int MaxLevel = 20;
         /// <summary>Pity per failure as a fraction of the base chance (Phase 6 balance: 0.5 → 0.3).</summary>
         public const float PityFactor = 0.3f;
 
-        // Target level 1..15: base chance, base gold, 강화 주문서, cores.
+        // Target level 1..20: base chance, base gold, 강화 주문서 (= target level), cores.
         private static readonly (float chance, int gold, int scrolls, int cores)[] Table =
         {
-            (1.00f, 50, 1, 0), (0.95f, 80, 1, 0), (0.90f, 120, 1, 0), (0.85f, 170, 1, 0), (0.80f, 230, 1, 0),
-            (0.70f, 320, 2, 0), (0.60f, 430, 2, 0), (0.50f, 560, 2, 0), (0.40f, 720, 2, 0), (0.30f, 900, 2, 0),
-            (0.25f, 1200, 3, 1), (0.20f, 1500, 3, 1), (0.15f, 1900, 3, 2), (0.10f, 2400, 3, 2), (0.05f, 3000, 3, 3),
+            (1.00f, 5000, 1, 0), (0.95f, 8000, 2, 0), (0.90f, 12000, 3, 0), (0.85f, 17000, 4, 0), (0.80f, 23000, 5, 0),
+            (0.70f, 32000, 6, 0), (0.60f, 43000, 7, 0), (0.50f, 56000, 8, 0), (0.40f, 72000, 9, 0), (0.30f, 90000, 10, 0),
+            (0.25f, 120000, 11, 1), (0.20f, 150000, 12, 1), (0.15f, 190000, 13, 2), (0.10f, 240000, 14, 2), (0.05f, 300000, 15, 3),
+            (0.04f, 360000, 16, 3), (0.04f, 430000, 17, 4), (0.02f, 510000, 18, 4), (0.02f, 600000, 19, 5), (0.02f, 700000, 20, 5),
         };
 
-        /// <summary>Main-stat bonus per stage reached: +5% (1–5), +8% (6–10), +12% (11–15).</summary>
-        public static float StageBonus(int stage) => stage <= 0 ? 0f : stage <= 5 ? 0.05f : stage <= 10 ? 0.08f : 0.12f;
+        /// <summary>Main-stat bonus per stage reached: +5% (1–5), +8% (6–10), +12% (11–15), +15% (16–20).</summary>
+        public static float StageBonus(int stage) => stage <= 0 ? 0f : stage <= 5 ? 0.05f : stage <= 10 ? 0.08f : stage <= 15 ? 0.12f : 0.15f;
 
-        /// <summary>Main-stat multiplier at an enhancement level (+15 = ×2.25).</summary>
+        /// <summary>Main-stat multiplier at an enhancement level (+15 = ×2.25, +20 = ×3.0).</summary>
         public static float MainMultiplier(int level)
         {
             float m = 1f;

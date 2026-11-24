@@ -262,7 +262,7 @@ namespace ProjectJ.Gameplay
             {
                 int k = r - 3;
                 loots[r] = Loot($"loot_region{r + 1}", ByTier(items, r + 1), itemChance: 0.55f, grades: grades[Mathf.Min(k, grades.Length - 1)],
-                    goldMin: 60 + 25 * k, goldMax: 100 + 40 * k, shardChance: 0.85f, shardMin: 5 + k / 2, shardMax: 8 + k);
+                    goldMin: 3000 + 1250 * k, goldMax: 5000 + 2000 * k, shardChance: FieldShardChance, shardMin: 1, shardMax: 1);
             }
             return loots;
         }
@@ -285,7 +285,7 @@ namespace ProjectJ.Gameplay
         /// <summary>수정 협곡 (Lv.20~29): 50% item chance, best field grades, most currency.</summary>
         public static LootTableData CreateGolemLoot(ItemData[] items) =>
             Loot("loot_crystal_golem", ByTier(items, 3), itemChance: 0.5f, grades: new[] { 25f, 35f, 27f, 10f, 3f, 0f },
-                goldMin: 40, goldMax: 70, shardChance: 0.8f, shardMin: 4, shardMax: 7);
+                goldMin: 2000, goldMax: 3500, shardChance: FieldShardChance, shardMin: 1, shardMax: 1);
 
         // ---------- raid (GDD §9) ----------
 
@@ -745,12 +745,12 @@ namespace ProjectJ.Gameplay
         /// <summary>Lv.1 field: 22% item chance, mostly 노말/매직.</summary>
         public static LootTableData CreateMossLoot(ItemData[] items) =>
             Loot("loot_moss_blob", ByTier(items, 1), itemChance: 0.22f, grades: new[] { 70f, 22f, 7f, 1f, 0f, 0f },
-                goldMin: 3, goldMax: 8, shardChance: 0.3f, shardMin: 1, shardMax: 2);
+                goldMin: 150, goldMax: 400, shardChance: FieldShardChance, shardMin: 1, shardMax: 1);
 
         /// <summary>Lv.5 outer ring: 40% item chance, better grades, more currency.</summary>
         public static LootTableData CreateThornshellLoot(ItemData[] items) =>
             Loot("loot_thornshell", ByTier(items, 2), itemChance: 0.4f, grades: new[] { 45f, 32f, 17f, 5f, 1f, 0f },
-                goldMin: 12, goldMax: 25, shardChance: 0.6f, shardMin: 2, shardMax: 4);
+                goldMin: 600, goldMax: 1250, shardChance: FieldShardChance, shardMin: 1, shardMax: 1);
 
         private static ItemData Item(string id, string name, string shortName, ItemSlotType slot, ItemStat main,
             float mainBase, float perLevel, params ItemStat[] pool)
@@ -767,6 +767,9 @@ namespace ProjectJ.Gameplay
             d.OptionPool = pool;
             return d;
         }
+
+        /// <summary>파편 조각: every hunting ground the same — 1 piece per ~150 kills (100~200).</summary>
+        public const float FieldShardChance = 1f / 150f;
 
         private static LootTableData Loot(string assetName, ItemData[] items, float itemChance, float[] grades,
             int goldMin, int goldMax, float shardChance, int shardMin, int shardMax)

@@ -105,14 +105,17 @@ namespace ProjectJ.Tests.PlayMode
             // Sample the boss target for 5 s: the 방벽수 must hold it the whole time (no opening on a DPS, no ping-pong).
             var tank = CompanionOf(ClassId.Bulwark);
             int samples = 0, onTank = 0;
+            var off = new System.Text.StringBuilder();
             for (float t = 0f; t < 5f; t += 0.1f)
             {
                 yield return new WaitForSeconds(0.1f);
                 samples++;
-                if (ReferenceEquals(Raid.BossAI.Target, tank)) onTank++;
+                var target = Raid.BossAI.Target;
+                if (ReferenceEquals(target, tank)) onTank++;
+                else off.Append($" [{t:0.0}s {(target != null ? target.name : "null")}]");
             }
             Assert.Less(Raid.Boss.Health, Raid.Boss.Stats.MaxHealth);
-            Assert.GreaterOrEqual(onTank, samples - 1, $"방벽수 holds the boss ({onTank}/{samples})");
+            Assert.GreaterOrEqual(onTank, samples - 1, $"방벽수 holds the boss ({onTank}/{samples}){off}");
         }
 
         [UnityTest]

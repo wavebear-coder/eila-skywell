@@ -24,6 +24,12 @@ namespace ProjectJ.Gameplay
         public const float TauntThreatRatio = 1.3f;
         /// <summary>방벽수 starts the fight with this much threat.</summary>
         public const float TankOpeningThreat = 2000f;
+        /// <summary>Opening threat as a share of the boss's max HP (raid gear scales with the boss, so a flat seed gets out-damaged).</summary>
+        public const float TankOpeningThreatHpShare = 0.01f;
+
+        /// <summary>방벽수 opening threat for <paramref name="boss"/>: 1% of its max HP, at least <see cref="TankOpeningThreat"/>.</summary>
+        public static float OpeningThreatFor(Combatant boss) =>
+            boss == null ? TankOpeningThreat : Mathf.Max(TankOpeningThreat, boss.Stats.MaxHealth * TankOpeningThreatHpShare);
 
         public CharacterData AddData;
         /// <summary>This boss's own pattern (<see cref="RaidCatalog"/>); None = 모르겐.</summary>
@@ -41,6 +47,10 @@ namespace ProjectJ.Gameplay
         [Header("Pattern timings (s)")]
         public float SlamEvery = 9f;
         public float PoolsEvery = 14f;
+        /// <summary>장판 under up to this many members per cast (the whole party of 5).</summary>
+        public const int PoolsPerCast = 5;
+        /// <summary>Members farther than this from the boss draw a second 내려찍기 (원거리 견제).</summary>
+        public const float RangedCheckDistance = 6f;
         public float AddsEvery = 25f;
         public float PulseEvery = 10f;
 
@@ -195,6 +205,17 @@ namespace ProjectJ.Gameplay
             {
                 _nextSlam = now + SlamEvery;
                 RaidHazard.Burst(_self, Target.transform.position, 3f, 1.5f, SlamHp * DamageMultiplier).DealsMaxHealth().Named("내려찍기");
+                // 원거리 견제: the farthest member standing away from the fight gets its own slam (no safe back line).
+                Combatant far = null;
+                float farSq = RangedCheckDistance * RangedCheckDistance;
+                foreach (var member in _party)
+                {
+                    if (member == null || member.IsDead || member == Target) continue;
+                    float d = CombatantRegistry.FlatSqrDistance(member.transform.position, transform.position);
+                    if (d > farSq) { farSq = d; far = member; }
+                }
+                if (far != null)
+                    RaidHazard.Burst(_self, far.transform.position, 3f, 1.5f, SlamHp * DamageMultiplier).DealsMaxHealth().Named("내려찍기");
                 _castingUntil = now + 1.5f;
                 return;
             }
@@ -212,7 +233,7 @@ namespace ProjectJ.Gameplay
                 int placed = 0;
                 foreach (var member in _party)
                 {
-                    if (member.IsDead || placed >= 3) continue;
+                    if (member.IsDead || placed >= PoolsPerCast) continue;
                     RaidHazard.Linger(_self, member.transform.position, 2f, 1.2f, 6f, 0.5f, PoolTickHp * DamageMultiplier).DealsMaxHealth().Named("장판");
                     placed++;
                 }
