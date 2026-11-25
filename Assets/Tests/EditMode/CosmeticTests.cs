@@ -328,7 +328,16 @@ namespace ProjectJ.Tests.EditMode
             Assert.IsFalse(r.Upgraded);
             Assert.AreEqual(ItemGrade.Magic, r.Result.Def.Grade, "failure: a look of the same grade");
 
-            Assert.IsFalse(c.Merge(CosmeticKind.Pet, ItemGrade.Normal, new FixedRandom(0f)).Done, "pets use 초월");
+            for (int i = 0; i < 4; i++) c.Add(CosmeticCatalog.Of(CosmeticKind.Pet, ItemGrade.Normal)[0].Id);
+            var leveled = c.MergeCandidates(CosmeticKind.Pet, ItemGrade.Normal)[0];
+            leveled.Level = 7;
+            r = c.Merge(CosmeticKind.Pet, ItemGrade.Normal, new FixedRandom(0f));
+            Assert.IsTrue(r.Done, "pets merge too (same rates as costumes)");
+            Assert.IsTrue(r.Upgraded);
+            Assert.AreEqual(CosmeticKind.Pet, r.Result.Def.Kind);
+            Assert.AreEqual(ItemGrade.Magic, r.Result.Def.Grade);
+            Assert.AreEqual(1, r.Result.Level, "merged pet starts at Lv.1");
+            Assert.IsNull(c.Find(leveled.Uid), "inputs consumed");
             Assert.IsFalse(c.Merge(CosmeticKind.Mount, ItemGrade.Mythic, new FixedRandom(0f)).Done);
         }
 

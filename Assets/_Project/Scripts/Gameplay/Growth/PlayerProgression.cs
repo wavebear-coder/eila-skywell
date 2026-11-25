@@ -260,6 +260,7 @@ namespace ProjectJ.Gameplay
         private void OnAnyDied(Combatant victim, Combatant killer)
         {
             if (!EarnsExp || killer != _self || victim == null || victim.Data == null) return;
+            if (victim.IsCharacter) return; // 플레이어(적대 · 호의) 처치는 경험치 없음 — 몬스터만
             int exp = ExpReward.Scale(victim.Data.ExpReward, victim.Data.Level, Progress.Level);
             long earned = (long)System.Math.Round(exp * (1.0 + Mathf.Max(0f, _self.Stats.ExpGain)), System.MidpointRounding.AwayFromZero);
             GainExp(earned); // pets don't learn from kills — they only follow; pet EXP comes from items (펫 경험치 던전)

@@ -128,11 +128,11 @@ namespace ProjectJ.UI
             {
                 var t = PetDungeonRules.Tiers[i];
                 bool open = level >= t.Level;
-                _tabText[i].text = open ? $"{i + 1}단계 <size=18>Lv.{t.Level}</size>" : $"<color=#888888>{i + 1}단계 Lv.{t.Level}</color>";
+                _tabText[i].text = open ? $"{i + 1}단계 <size=16>Lv.{t.Level}</size>" : $"<color=#888888>{i + 1}단계 Lv.{t.Level}</color>";
                 _tabBg[i].color = i == d.Selected ? new Color(0.3f, 0.65f, 0.45f) : new Color(0.2f, 0.22f, 0.24f);
             }
             var tier = d.Current;
-            _title.text = $"펫 경험치 던전 <size=26><color=#AAAAAA>{tier.Index + 1}단계</color></size>";
+            _title.text = $"펫 경험치 던전 <size=23><color=#AAAAAA>{tier.Index + 1}단계</color></size>";
             int left = d.Lockout.Remaining;
             var sb = new StringBuilder();
             sb.Append($"입장 Lv.{tier.Level} · 몬스터 Lv.{Mathf.Min(tier.Level, HuntingGrounds.MaxLevel)}\n");
@@ -166,7 +166,7 @@ namespace ProjectJ.UI
             {
                 _result.SetActive(true);
                 _result.transform.SetAsLastSibling();
-                _resultText.text = d.State == PetDungeonState.Cleared ? ClearedText(d) : "<size=44><color=#FF8C78>실패</color></size>\n\n입장 횟수는 차감되지 않았습니다.";
+                _resultText.text = d.State == PetDungeonState.Cleared ? ClearedText(d) : "<size=40><color=#FF8C78>실패</color></size>\n\n입장 횟수는 차감되지 않았습니다.";
                 if (d.State == PetDungeonState.Cleared) Message?.Invoke("펫 경험치 던전 클리어!", Good);
             }
             else if (!done && _result.activeSelf) _result.SetActive(false);
@@ -176,14 +176,14 @@ namespace ProjectJ.UI
         private static string ClearedText(PetDungeonController d)
         {
             var r = d.LastRewards ?? new int[3];
-            var sb = new StringBuilder("<size=44><color=#7CFF9A>클리어!</color></size>\n\n");
+            var sb = new StringBuilder("<size=40><color=#7CFF9A>클리어!</color></size>\n\n");
             if (r[0] + r[1] + r[2] == 0) return sb.Append("오늘 보상은 이미 받았습니다.").ToString();
             sb.Append("<color=#AAAAAA>획득</color>\n");
             for (int i = 2; i >= 0; i--)
                 if (r[i] > 0) sb.Append($"{PetDungeonRules.NameOf((PetExpItem)i)} ×{r[i]}\n");
             int exp = 0;
             for (int i = 0; i < 3; i++) exp += r[i] * PetDungeonRules.ExpOf((PetExpItem)i);
-            sb.Append($"\n<size=24><color=#8CD8FF>펫 경험치 {exp:N0} — 외형 ▸ 펫 탭에서 사용</color></size>");
+            sb.Append($"\n<size=22><color=#8CD8FF>펫 경험치 {exp:N0} — 외형 ▸ 펫 탭에서 사용</color></size>");
             return sb.ToString();
         }
     }

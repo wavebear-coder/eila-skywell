@@ -13,13 +13,18 @@ namespace ProjectJ.Gameplay
         public static DetectKind KindOf(Combatant c)
         {
             if (c.Team == Team.Monster) return c.IsBoss ? DetectKind.Boss : DetectKind.Monster;
+            var other = c.GetComponent<FieldPlayer>();
+            if (other != null) return other.Hostile ? DetectKind.HostilePlayer : DetectKind.FriendlyPlayer;
+            if (c.Team == Team.Rival) return DetectKind.HostilePlayer;
             if (c.GetComponent<CompanionController>() != null) return DetectKind.Companion;
-            // Other people's characters: none yet. Without PvP every other player is 호의.
+            // Any other character on the player's side.
             return DetectKind.FriendlyPlayer;
         }
 
         public static string NameOf(Combatant c)
         {
+            var other = c.GetComponent<FieldPlayer>();
+            if (other != null) return other.DisplayName;
             var data = c.Data;
             if (data == null) return c.name;
             return c.Team == Team.Monster ? $"{data.DisplayName} Lv.{data.Level}" : data.DisplayName;

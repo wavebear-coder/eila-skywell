@@ -93,12 +93,12 @@ namespace ProjectJ.UI
             var boss = raid.BossOf(raid.Selected);
             var add = raid.AddOf(raid.Selected);
             string bossName = boss != null ? boss.DisplayName : "?";
-            _title.text = $"레이드 · {bossName} <size=24><color=#AAAAAA>{def.Place}</color></size>";
+            _title.text = $"레이드 · {bossName} <size=22><color=#AAAAAA>{def.Place}</color></size>";
             for (int i = 0; i < _tabBg.Length; i++)
             {
                 var b = raid.BossOf(i);
                 _tabBg[i].color = i == raid.Selected ? new Color(0.55f, 0.3f, 0.8f) : new Color(0.2f, 0.18f, 0.26f);
-                _tabText[i].text = $"Lv.{RaidCatalog.All[i].Level}\n<size=18>{(b != null ? b.DisplayName.Split(' ')[b.DisplayName.Split(' ').Length - 1] : "?")}</size>";
+                _tabText[i].text = $"Lv.{RaidCatalog.All[i].Level}\n<size=16>{(b != null ? b.DisplayName.Split(' ')[b.DisplayName.Split(' ').Length - 1] : "?")}</size>";
             }
 
             var sb = new StringBuilder();
@@ -111,7 +111,7 @@ namespace ProjectJ.UI
                 int mine = GearBalance.PowerScore(me);
                 float scale = GearBalance.RaidHazardScale(me, raid.RequiredLevel);
                 string mineColor = mine >= mastery ? "#8CFF8C" : mine >= entry ? "#FFFFFF" : "#FF8C78";
-                sb.Append($"권장 전투력 <b>{entry:N0}</b> <size=20><color=#AAAAAA>(전설 2 + 영웅 +8)</color></size>  ·  압도 <b>{mastery:N0}</b> <size=20><color=#AAAAAA>(신화 2 + 전설 +8)</color></size>  ·  " +
+                sb.Append($"권장 전투력 <b>{entry:N0}</b> <size=18><color=#AAAAAA>(전설 2 + 영웅 +8)</color></size>  ·  압도 <b>{mastery:N0}</b> <size=18><color=#AAAAAA>(신화 2 + 전설 +8)</color></size>  ·  " +
                           $"내 전투력 <color={mineColor}><b>{mine:N0}</b></color>  →  패턴 피해 <color={mineColor}>{Mathf.RoundToInt(scale * 100f)}%</color>\n");
             }
             sb.Append($"<color=#AAAAAA>쓰러지면 레이드가 끝날 때까지 부활하지 않습니다 · 패턴 피해는 최대 HP 비례 (압도하면 감소) · 제한 시간 {Mathf.RoundToInt(raid.TimeLimit / 60f)}분</color>\n\n");
@@ -125,10 +125,10 @@ namespace ProjectJ.UI
                 sb.Append($"<color=#FFD25A>특수 패턴 · {def.SpecialName}</color> — {def.SpecialText}\n");
             sb.Append("\n");
             var sets = Core.Items.ItemSets.SetNamesOf(raid.Selected);
-            sb.Append($"<b>이번 주 보상</b> <size=22><color=#AAAAAA>(모든 레이드 합산)</color></size>  <color=#FFD25A>{remaining}/{raid.Lockout.ClearsPerWeek}회 남음</color>");
+            sb.Append($"<b>이번 주 보상</b> <size=20><color=#AAAAAA>(모든 레이드 합산)</color></size>  <color=#FFD25A>{remaining}/{raid.Lockout.ClearsPerWeek}회 남음</color>");
             sb.Append($"  <color=#AAAAAA>(초기화 {raid.Lockout.NextReset:M월 d일} 월요일 00:00)</color>\n");
             sb.Append($"골드 {raid.RewardGold:N0} · 파편 조각 {raid.RewardShards} · <color=#E39CFF>균열 핵 {raid.RewardCores}</color> · ");
-            sb.Append($"<color=#FFD25A>강화 주문서 {raid.RewardScrolls}장</color> <size=20><color=#AAAAAA>(1인 3 · 2인 7 · 3인 10 · 4인 15, 종류·받는 사람 무작위)</color></size> · ");
+            sb.Append($"<color=#FFD25A>강화 주문서 {raid.RewardScrolls}장</color> <size=18><color=#AAAAAA>(1인 3 · 2인 7 · 3인 10 · 4인 15, 종류·받는 사람 무작위)</color></size> · ");
             sb.Append($"EXP {raid.RewardExp:N0} · 세트 장비 {RaidController.SetItemsPerClear}개 (각각) — 직업 세트 70% · {sets[sets.Length - 1]} 30% ({GradeOdds(raid.SetGradeWeights)})\n");
             sb.Append($"<color=#AAAAAA>직업 세트: {string.Join(" · ", sets, 0, sets.Length - 1)}</color>\n");
             sb.Append($"<color=#AAAAAA>버프 물약 2등급 ×{raid.RewardGrade2Potions} · 1등급 {raid.RewardGrade1Chance * 100f:0}% 확률</color>");

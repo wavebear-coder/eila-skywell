@@ -235,9 +235,9 @@ namespace ProjectJ.UI
             bool grace = entry.Level >= CharacterRules.GraceLevel;
             _deleteText.text = $"'{entry.Name}' ({(cls != null ? cls.DisplayName : "")} Lv.{entry.Level}) 캐릭터를 삭제합니다.\n" +
                                (grace
-                                   ? $"<size=26><color=#FFD27A>Lv.{CharacterRules.GraceLevel} 이상 캐릭터는 {CharacterRules.Grace.TotalHours:0}시간 동안 삭제 대기 후 삭제됩니다.</color>\n" +
+                                   ? $"<size=23><color=#FFD27A>Lv.{CharacterRules.GraceLevel} 이상 캐릭터는 {CharacterRules.Grace.TotalHours:0}시간 동안 삭제 대기 후 삭제됩니다.</color>\n" +
                                      "<color=#FF9A8A>대기 중에는 접속할 수 없고, 삭제를 취소할 수 없습니다.</color>\n"
-                                   : "<size=26><color=#FF9A8A>삭제한 캐릭터의 레벨 · 장비 · 가방 · 창고는 되돌릴 수 없습니다.</color>\n") +
+                                   : "<size=23><color=#FF9A8A>삭제한 캐릭터의 레벨 · 장비 · 가방 · 창고는 되돌릴 수 없습니다.</color>\n") +
                                "<color=#B8BCC8>외형 보관함은 같은 서버의 다른 캐릭터가 계속 씁니다.\n확인을 위해 캐릭터 이름을 입력하세요.</color></size>";
             _deleteInput.text = "";
             _deleteConfirm.interactable = false;
@@ -379,8 +379,8 @@ namespace ProjectJ.UI
                 card.label.alignment = TextAnchor.MiddleLeft;
                 card.label.rectTransform.offsetMin = new Vector2(50f, 0f);
                 string state = i == 0 ? "<color=#7CE08A>원활</color>" : "<color=#E8D27C>보통</color>";
-                string recent = server.Id == last ? "  <size=24><color=#9EC8FF>최근 접속</color></size>" : "";
-                card.label.text = $"{server.Name}{recent}\n<size=26><color=#B8BCC8>상태 {state}   ·   내 캐릭터 {count}/{GameServers.SlotsPerServer}</color></size>";
+                string recent = server.Id == last ? "  <size=22><color=#9EC8FF>최근 접속</color></size>" : "";
+                card.label.text = $"{server.Name}{recent}\n<size=23><color=#B8BCC8>상태 {state}   ·   내 캐릭터 {count}/{GameServers.SlotsPerServer}</color></size>";
             }
         }
 
@@ -394,7 +394,7 @@ namespace ProjectJ.UI
         private void RefreshSelect()
         {
             int idx = GameServers.IndexOf(ServerId);
-            _selectTitle.text = $"캐릭터 선택  <size=28><color=#9EC8FF>{(idx >= 0 ? GameServers.All[idx].Name : "")} 서버</color></size>";
+            _selectTitle.text = $"캐릭터 선택  <size=25><color=#9EC8FF>{(idx >= 0 ? GameServers.All[idx].Name : "")} 서버</color></size>";
             Clear(_slotList);
             for (int i = 0; i < GameServers.SlotsPerServer; i++)
             {
@@ -408,8 +408,8 @@ namespace ProjectJ.UI
                     card.label.supportRichText = true;
                     card.label.alignment = TextAnchor.MiddleLeft;
                     card.label.rectTransform.offsetMin = new Vector2(170f, 0f);
-                    card.label.text = $"{c.Name}\n<size=24><color=#B8BCC8>{(cls != null ? cls.DisplayName : "?")} · Lv.{c.Level}</color></size>" +
-                                      (c.PendingDelete ? $"\n<size=22><color=#FF9A8A>삭제 대기 · {Remaining(c)}</color></size>" : "");
+                    card.label.text = $"{c.Name}\n<size=22><color=#B8BCC8>{(cls != null ? cls.DisplayName : "?")} · Lv.{c.Level}</color></size>" +
+                                      (c.PendingDelete ? $"\n<size=20><color=#FF9A8A>삭제 대기 · {Remaining(c)}</color></size>" : "");
                     if (c.PendingDelete) card.background.color = Color.Lerp(card.background.color, new Color(0.35f, 0.12f, 0.12f), 0.5f);
                     var face = NewImage("Face", card.background.transform, Color.white, Portrait(c.Appearance, cls, 0));
                     face.preserveAspect = true;
@@ -435,14 +435,14 @@ namespace ProjectJ.UI
                 var cls = ClassOf(entry.ClassId);
                 _selectPreview.sprite = Portrait(entry.Appearance, cls, 0);
                 var a = entry.Appearance;
-                _selectInfo.text = $"<size=46>{entry.Name}</size>\n{(cls != null ? $"{cls.DisplayName} ({cls.Role})" : "")} · Lv.{entry.Level}\n" +
-                                   $"<size=24><color=#9AA0AE>{CharacterAppearance.BodyNames[a.Body]} · {a.HeightCm}cm · {CharacterAppearance.HairStyleNames[a.HairStyle]}" +
+                _selectInfo.text = $"<size=41>{entry.Name}</size>\n{(cls != null ? $"{cls.DisplayName} ({cls.Role})" : "")} · Lv.{entry.Level}\n" +
+                                   $"<size=22><color=#9AA0AE>{CharacterAppearance.BodyNames[a.Body]} · {a.HeightCm}cm · {CharacterAppearance.HairStyleNames[a.HairStyle]}" +
                                    $"{LastPlayed(entry)}</color></size>" +
-                                   (entry.PendingDelete ? $"\n<size=28><color=#FF9A8A>삭제 대기 중 · {Remaining(entry)} 뒤 삭제</color></size>" : "");
+                                   (entry.PendingDelete ? $"\n<size=25><color=#FF9A8A>삭제 대기 중 · {Remaining(entry)} 뒤 삭제</color></size>" : "");
             }
             else
             {
-                _selectInfo.text = "캐릭터가 없습니다.\n<size=26><color=#9AA0AE>왼쪽 빈 슬롯을 눌러 캐릭터를 만드세요.</color></size>";
+                _selectInfo.text = "캐릭터가 없습니다.\n<size=23><color=#9AA0AE>왼쪽 빈 슬롯을 눌러 캐릭터를 만드세요.</color></size>";
             }
         }
 
@@ -471,14 +471,14 @@ namespace ProjectJ.UI
                 var card = NewButton(_classList, $"Class_{cls.Id}", "", 30, i == _classIndex ? CardSelected : Card, () => PickClass(index));
                 Anchor(card.background.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -80f - i * 140f), new Vector2(560f, 124f));
                 card.label.supportRichText = true;
-                card.label.text = $"{cls.DisplayName}\n<size=22><color=#B8BCC8>{cls.Role}</color></size>";
+                card.label.text = $"{cls.DisplayName}\n<size=20><color=#B8BCC8>{cls.Role}</color></size>";
                 var swatch = NewImage("Color", card.background.transform, cls.Color);
                 swatch.raycastTarget = false;
                 Anchor(swatch.rectTransform, new Vector2(0f, 0.5f), new Vector2(30f, 0f), new Vector2(16f, 84f));
             }
             var picked = _classes[_classIndex];
             _classPreview.sprite = Portrait(_look, picked, 0);
-            _classInfo.text = $"<size=50>{picked.DisplayName}</size>\n<color=#9EC8FF>{picked.Role}</color>\n\n{ClassBlurb(picked.Id)}";
+            _classInfo.text = $"<size=45>{picked.DisplayName}</size>\n<color=#9EC8FF>{picked.Role}</color>\n\n{ClassBlurb(picked.Id)}";
         }
 
         private void RefreshLook()
@@ -491,7 +491,7 @@ namespace ProjectJ.UI
             _lookPreview.rectTransform.sizeDelta = new Vector2(420f, 630f) * scale;
             foreach (var pair in _partValues) pair.Value.text = CharacterAppearance.OptionName(pair.Key, _look.Get(pair.Key));
             _heightValue.text = $"{_look.HeightCm}cm";
-            _lookSummary.text = $"{cls.DisplayName}  <size=24><color=#9AA0AE>{cls.Role}</color></size>";
+            _lookSummary.text = $"{cls.DisplayName}  <size=22><color=#9AA0AE>{cls.Role}</color></size>";
             RefreshName();
         }
 
@@ -636,7 +636,7 @@ namespace ProjectJ.UI
         private void BuildCreateClass()
         {
             var s = NewScreen(Step.CreateClass);
-            Title(s, "캐릭터 생성  <size=28><color=#9EC8FF>1 / 2  직업 선택</color></size>");
+            Title(s, "캐릭터 생성  <size=25><color=#9EC8FF>1 / 2  직업 선택</color></size>");
             Back(s, "◀ 취소", ShowSelect);
 
             var left = NewImage("Classes", s, Panel).rectTransform;
@@ -666,7 +666,7 @@ namespace ProjectJ.UI
         private void BuildCreateLook()
         {
             var s = NewScreen(Step.CreateLook);
-            Title(s, "캐릭터 생성  <size=28><color=#9EC8FF>2 / 2  외형 · 이름</color></size>");
+            Title(s, "캐릭터 생성  <size=25><color=#9EC8FF>2 / 2  외형 · 이름</color></size>");
             Back(s, "◀ 직업 선택", () =>
             {
                 ShowScreen(Step.CreateClass);
@@ -899,7 +899,7 @@ namespace ProjectJ.UI
                 var name = NewText("Name", root, 40, TextAnchor.MiddleCenter);
                 Anchor(name.rectTransform, new Vector2(0.5f, 0.3f), Vector2.zero, new Vector2(1200f, 60f));
                 name.supportRichText = true;
-                name.text = $"{entry.Name}  <size=28><color=#9EC8FF>{className} Lv.{entry.Level}</color></size>";
+                name.text = $"{entry.Name}  <size=25><color=#9EC8FF>{className} Lv.{entry.Level}</color></size>";
                 AddOutline(name);
             }
 

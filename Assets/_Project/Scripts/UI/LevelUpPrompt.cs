@@ -86,9 +86,9 @@ namespace ProjectJ.UI
                     if (skill != null && skill.UnlockLevel == level && !progression.IsLearned(skill)) needBooks.Add(skill.DisplayName);
             _bookButton.SetActive(needBooks.Count > 0 && boot.HasTown);
 
-            string text = $"<size=36><color=#FFD25A>Lv.{level} 달성!</color></size>";
-            if (needBooks.Count > 0) text += $"\n새 스킬: <color=#C8B8FF>{string.Join(", ", needBooks)}</color> <size=22>— 스킬서 필요</size>";
-            else if (zone) text += $"\n<size=24><color=#CFE3FF>{HuntingGrounds.SpotName(level)}</color>에서 사냥하기 좋습니다</size>";
+            string text = $"<size=32><color=#FFD25A>Lv.{level} 달성!</color></size>";
+            if (needBooks.Count > 0) text += $"\n새 스킬: <color=#C8B8FF>{string.Join(", ", needBooks)}</color> <size=20>— 스킬서 필요</size>";
+            else if (zone) text += $"\n<size=22><color=#CFE3FF>{HuntingGrounds.SpotName(level)}</color>에서 사냥하기 좋습니다</size>";
             _text.text = text;
 
             if (!zone && needBooks.Count == 0) return false; // nothing to offer: the level-up flash is enough

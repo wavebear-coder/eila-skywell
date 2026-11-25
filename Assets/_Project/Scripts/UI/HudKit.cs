@@ -34,12 +34,20 @@ namespace ProjectJ.UI
             rt.offsetMax = new Vector2(-inset, -inset);
         }
 
+        /// <summary>
+        /// Every UI font size is scaled by this (rich-text &lt;size=&gt; tags in the sources are written pre-scaled).
+        /// Slightly smaller than the raw numbers so dense panels breathe.
+        /// </summary>
+        public const float TextScale = 0.9f;
+
+        public static int ScaledFont(int size) => Mathf.Max(10, Mathf.RoundToInt(size * TextScale));
+
         public static Text NewText(string name, Transform parent, int size, TextAnchor align)
         {
             var rt = NewRect(name, parent);
             var t = rt.gameObject.AddComponent<Text>();
             t.font = Font;
-            t.fontSize = size;
+            t.fontSize = ScaledFont(size);
             t.alignment = align;
             t.color = Color.white;
             t.raycastTarget = false;

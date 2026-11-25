@@ -118,7 +118,7 @@ namespace ProjectJ.UI
             var title = NewText("Title", frame, 38, TextAnchor.MiddleLeft);
             Anchor(title.rectTransform, new Vector2(0f, 1f), new Vector2(330f, -50f), new Vector2(600f, 60f));
             title.supportRichText = true;
-            title.text = "뽑기 상점 <size=24><color=#AAAAAA>코스튬 · 탈것 · 펫</color></size>";
+            title.text = "뽑기 상점 <size=22><color=#AAAAAA>코스튬 · 탈것 · 펫</color></size>";
             var close = NewButton(frame, "Close", "닫기", 30, new Color(0.5f, 0.3f, 0.3f), () => SetOpen(false));
             Anchor(close.background.rectTransform, new Vector2(1f, 1f), new Vector2(-100f, -50f), new Vector2(140f, 60f));
 
@@ -203,21 +203,21 @@ namespace ProjectJ.UI
                 _tabBg[i].color = i == (int)_banner ? new Color(0.45f, 0.4f, 0.75f) : new Color(0.2f, 0.21f, 0.26f);
             if (c == null) return;
             _crystals.text = $"<color=#8FD3FF>샘결정</color> {c.Crystals:N0}";
-            _tickets.text = $"{CosmeticCatalog.BannerName(_banner)} 뽑기권 <color=#FFD25A>{c.Tickets(_banner)}장</color> <size=20><color=#AAAAAA>(레이드 보상, 있으면 먼저 사용)</color></size>";
-            _draw1Label.text = $"1회 뽑기\n<size=22>{CostText(c, 1)}</size>";
-            _draw11Label.text = $"{CosmeticRules.BundleDraws}회 뽑기 (10+1)\n<size=22>{CostText(c, CosmeticRules.BundleDraws)}</size>";
+            _tickets.text = $"{CosmeticCatalog.BannerName(_banner)} 뽑기권 <color=#FFD25A>{c.Tickets(_banner)}장</color> <size=18><color=#AAAAAA>(레이드 보상, 있으면 먼저 사용)</color></size>";
+            _draw1Label.text = $"1회 뽑기\n<size=20>{CostText(c, 1)}</size>";
+            _draw11Label.text = $"{CosmeticRules.BundleDraws}회 뽑기 (10+1)\n<size=20>{CostText(c, CosmeticRules.BundleDraws)}</size>";
             _draw11.interactable = Gacha.CanDraw(c, _banner, CosmeticRules.BundleDraws);
 
             var sb = new StringBuilder();
-            sb.Append("<b>등급 확률</b> <size=20><color=#AAAAAA>(뽑기 1회 기준)</color></size>\n");
+            sb.Append("<b>등급 확률</b> <size=18><color=#AAAAAA>(뽑기 1회 기준)</color></size>\n");
             for (int g = 0; g < CosmeticRules.GachaRates.Length; g++)
                 sb.Append($"{CosmeticText.GradeTag((ItemGrade)g)} {CosmeticRules.GachaRates[g]:0.0##}%{(g == 2 ? "\n" : "      ")}");
-            sb.Append("\n<size=20><color=#AAAAAA>같은 등급 안에서는 모든 외형이 같은 확률입니다.</color></size>\n\n");
+            sb.Append("\n<size=18><color=#AAAAAA>같은 등급 안에서는 모든 외형이 같은 확률입니다.</color></size>\n\n");
             sb.Append(_banner == GachaBanner.Costume
-                ? "<size=20>무기: 공격력/일반/스킬 중 1 · 공속 · 치명타 · 관통 · 명중\n전신: 방어력/일반/스킬 중 1 · 경험치 · 회피 · 치명 저항 · 물약\n고급부터 심화 2줄, 전설부터 특수 (디자인마다 고정)</size>"
+                ? "<size=18>무기: 공격력/일반/스킬 중 1 · 공속 · 치명타 · 관통 · 명중\n전신: 방어력/일반/스킬 중 1 · 경험치 · 회피 · 치명 저항 · 물약\n고급부터 심화 2줄, 전설부터 특수 (디자인마다 고정)</size>"
                 : _banner == GachaBanner.Mount
-                    ? "<size=22>탑승 중 이동 속도 (등급별 +1.0 ~ +3.5 m/s)\n회피는 착용만 해도 적용</size>"
-                    : "<size=22>펫마다 능력이 다릅니다 (여우 · 거북 · 올빼미 · 정령 · 도마뱀)\n최대 Lv.30 (펫 경험치 던전 보상으로 성장), 같은 펫 2마리로 초월 → 상위 등급</size>");
+                    ? "<size=20>탑승 중 이동 속도 (등급별 +1.0 ~ +3.5 m/s)\n회피는 착용만 해도 적용</size>"
+                    : "<size=20>펫마다 능력이 다릅니다 (여우 · 거북 · 올빼미 · 정령 · 도마뱀)\n최대 Lv.30 (펫 경험치 던전 보상으로 성장), 같은 펫 2마리로 초월 → 상위 등급</size>");
             _odds.text = sb.ToString();
 
             _results.Clear();
@@ -225,8 +225,8 @@ namespace ProjectJ.UI
             {
                 var row = _results.AddRow(76f);
                 bool fresh = _fresh.Contains(inst.Uid);
-                ScrollList.Label(row, $"{CosmeticText.Name(inst)}  <size=20><color=#AAAAAA>{CosmeticCatalog.KindName(inst.Def.Kind)}</color>" +
-                                      $"{(fresh ? "  <color=#8CFFA0>NEW</color>" : "")}</size>\n<size=20><color=#CCCCCC>{CosmeticText.Stats(inst, compact: true)}</color></size>",
+                ScrollList.Label(row, $"{CosmeticText.Name(inst)}  <size=18><color=#AAAAAA>{CosmeticCatalog.KindName(inst.Def.Kind)}</color>" +
+                                      $"{(fresh ? "  <color=#8CFFA0>NEW</color>" : "")}</size>\n<size=18><color=#CCCCCC>{CosmeticText.Stats(inst, compact: true)}</color></size>",
                     16f, 640f, 26);
             }
         }
@@ -269,7 +269,7 @@ namespace ProjectJ.UI
     }
 
     /// <summary>
-    /// 외형 창: 무기 코스튬 · 전신 코스튬 · 탈것 · 펫 tabs. 착용 / 해제, 합성 (4 → 1, costumes and mounts) and 펫 초월.
+    /// 외형 창: 무기 코스튬 · 전신 코스튬 · 탈것 · 펫 tabs. 착용 / 해제, 합성 (4 → 1, every kind) and 펫 초월 · 펫 경험치.
     /// </summary>
     internal sealed class CollectionPanel
     {
@@ -311,7 +311,7 @@ namespace ProjectJ.UI
             var title = NewText("Title", frame, 38, TextAnchor.MiddleLeft);
             Anchor(title.rectTransform, new Vector2(0f, 1f), new Vector2(330f, -50f), new Vector2(600f, 60f));
             title.supportRichText = true;
-            title.text = "외형 <size=24><color=#AAAAAA>착용 효과는 모든 직업에 적용</color></size>";
+            title.text = "외형 <size=22><color=#AAAAAA>착용 효과는 모든 직업에 적용</color></size>";
             var close = NewButton(frame, "Close", "닫기", 30, new Color(0.5f, 0.3f, 0.3f), () => SetOpen(false));
             Anchor(close.background.rectTransform, new Vector2(1f, 1f), new Vector2(-100f, -50f), new Vector2(140f, 60f));
 
@@ -331,13 +331,22 @@ namespace ProjectJ.UI
             Anchor(_worn.rectTransform, new Vector2(0f, 1f), new Vector2(700f, -195f), new Vector2(1340f, 60f));
             _worn.supportRichText = true;
             _worn.horizontalOverflow = HorizontalWrapMode.Wrap;
+            _worn.resizeTextForBestFit = true; // long pet stat lines: shrink instead of spilling onto the list
+            _worn.verticalOverflow = VerticalWrapMode.Truncate;
+            _worn.resizeTextMinSize = 14;
+            _worn.resizeTextMaxSize = 22;
 
             _list = new ScrollList(frame, new Vector2(0f, -15f), new Vector2(1340f, 470f));
 
-            // 합성 row (costumes · mounts) / 초월 rules (pets).
+            // 합성 row (every kind); pets also get the 펫 경험치 row above it (the list gets shorter).
             _mergeInfo = NewText("MergeInfo", frame, 22, TextAnchor.MiddleLeft);
             Anchor(_mergeInfo.rectTransform, new Vector2(0f, 0f), new Vector2(700f, 110f), new Vector2(1340f, 40f));
             _mergeInfo.supportRichText = true;
+            _mergeInfo.resizeTextForBestFit = true; // pets add a line of text: shrink rather than spill past the frame
+            _mergeInfo.horizontalOverflow = HorizontalWrapMode.Wrap;
+            _mergeInfo.verticalOverflow = VerticalWrapMode.Truncate;
+            _mergeInfo.resizeTextMinSize = 14;
+            _mergeInfo.resizeTextMaxSize = 20;
             _mergeRow = NewRect("MergeRow", frame).gameObject;
             var rowRt = (RectTransform)_mergeRow.transform;
             Anchor(rowRt, new Vector2(0f, 0f), new Vector2(700f, 50f), new Vector2(1400f, 70f));
@@ -357,7 +366,7 @@ namespace ProjectJ.UI
 
             _petRow = NewRect("PetExpRow", frame).gameObject;
             var petRt = (RectTransform)_petRow.transform;
-            Anchor(petRt, new Vector2(0f, 0f), new Vector2(700f, 50f), new Vector2(1400f, 70f));
+            Anchor(petRt, new Vector2(0f, 0f), new Vector2(700f, 175f), new Vector2(1400f, 70f));
             for (int i = 0; i < 3; i++)
             {
                 var item = (PetExpItem)i;
@@ -416,7 +425,7 @@ namespace ProjectJ.UI
 
             var worn = c.Equipped(_kind);
             _worn.text = worn != null
-                ? $"<color=#AAAAAA>착용 중</color>  {CosmeticText.Name(worn)}   <size=22><color=#CCCCCC>{CosmeticText.Stats(worn, compact: true)}</color></size>"
+                ? $"<color=#AAAAAA>착용 중</color>  {CosmeticText.Name(worn)}   <size=20><color=#CCCCCC>{CosmeticText.Stats(worn, compact: true)}</color></size>"
                 : $"<color=#AAAAAA>착용 중인 {CosmeticCatalog.KindName(_kind)} 없음 — 뽑기 상점에서 얻을 수 있습니다.</color>";
 
             var owned = c.OwnedOf(_kind);
@@ -445,9 +454,9 @@ namespace ProjectJ.UI
                 string extra = "";
                 if (item.Def.IsPet)
                     extra = item.IsMaxLevel ? "  <color=#FFD25A>MAX</color>"
-                        : $"  <size=20><color=#AAAAAA>EXP {item.Exp:N0}/{CosmeticRules.PetExpToNext(item.Level):N0}</color></size>";
+                        : $"  <size=18><color=#AAAAAA>EXP {item.Exp:N0}/{CosmeticRules.PetExpToNext(item.Level):N0}</color></size>";
                 ScrollList.Label(row, $"{CosmeticText.Name(item)}{extra}{(isWorn ? "  <color=#8FD3FF>착용 중</color>" : "")}\n" +
-                                      $"<size={(costume ? 18 : 20)}><color=#CCCCCC>{CosmeticText.Stats(item)}</color></size>", 16f, 1000f, 26);
+                                      $"<size={(costume ? 16 : 18)}><color=#CCCCCC>{CosmeticText.Stats(item)}</color></size>", 16f, 1000f, 26);
                 ScrollList.Button(row, isWorn ? "해제" : "착용", 14f, 140f,
                     isWorn ? new Color(0.4f, 0.32f, 0.32f) : new Color(0.25f, 0.55f, 0.95f), () => ToggleWear(item));
                 if (item.Def.IsPet)
@@ -458,12 +467,12 @@ namespace ProjectJ.UI
             }
 
             bool pets = _kind == CosmeticKind.Pet;
-            _mergeRow.SetActive(!pets);
             _petRow.SetActive(pets);
+            // Pets: the list stops above the 펫 경험치 row.
+            _list.Root.sizeDelta = new Vector2(1340f, pets ? 400f : 470f);
+            _list.Root.anchoredPosition = new Vector2(0f, pets ? 20f : -15f);
             if (pets)
             {
-                _mergeInfo.text = $"<color=#FFD25A>초월</color>  Lv.{CosmeticRules.PetMaxLevel} 펫 + 같은 펫 1마리 → 한 등급 위 (Lv.1부터).  " +
-                                  "<color=#8CD8FF>펫 경험치 결정</color><color=#AAAAAA>은 착용한 펫에게 사용 (펫 경험치 던전 보상)</color>";
                 var pet = worn;
                 bool canFeed = pet != null && !pet.IsMaxLevel;
                 for (int i = 0; i < 3; i++)
@@ -475,7 +484,6 @@ namespace ProjectJ.UI
                     _petItemButton[i].interactable = canFeed && have > 0;
                 }
                 _petAll.interactable = canFeed && (c.PetExpItemCount(PetExpItem.Small) + c.PetExpItemCount(PetExpItem.Medium) + c.PetExpItemCount(PetExpItem.Large)) > 0;
-                return;
             }
             float rate = CosmeticRules.MergeSuccess[(int)_mergeGrade] * 100f;
             int pityAt = (int)_mergeGrade < CosmeticRules.MergePity.Length ? CosmeticRules.MergePity[(int)_mergeGrade] : 0;
@@ -483,7 +491,8 @@ namespace ProjectJ.UI
                 : c.MergePityReady(_kind, _mergeGrade) ? "  <color=#8CFFA0>천장: 다음 합성 성공 확정</color>"
                 : $"  <color=#8FD3FF>천장 {c.MergeFailCount(_kind, _mergeGrade)}/{pityAt} (연속 실패 {pityAt}회 후 확정)</color>";
             _mergeInfo.text = $"<color=#FFD25A>합성</color>  같은 등급 {CosmeticCatalog.KindName(_kind)} {CosmeticRules.MergeCount}개 → " +
-                              $"{rate:0.#}% 확률로 한 등급 위, 실패 시 같은 등급 중 하나.{pityText}  <color=#AAAAAA>착용 중인 것은 쓰지 않으며, 중복부터 사용합니다.</color>";
+                              $"{rate:0.#}% 확률로 한 등급 위, 실패 시 같은 등급 중 하나.{pityText}  <color=#AAAAAA>착용 중인 것은 쓰지 않으며, 중복부터 사용합니다.</color>" +
+                              (pets ? "  <color=#AAAAAA>펫은 Lv.1로 나옵니다.</color>" : "");
             for (int g = 0; g < _gradeBg.Length; g++)
             {
                 int n = c.MergeCandidates(_kind, (ItemGrade)g).Count;
@@ -608,7 +617,7 @@ namespace ProjectJ.UI
             var title = NewText("Title", frame, 38, TextAnchor.MiddleLeft);
             Anchor(title.rectTransform, new Vector2(0f, 1f), new Vector2(330f, -50f), new Vector2(600f, 60f));
             title.supportRichText = true;
-            title.text = "코스튬 미리보기 <size=24><color=#AAAAAA>뽑기에서 나오는 모든 코스튬</color></size>";
+            title.text = "코스튬 미리보기 <size=22><color=#AAAAAA>뽑기에서 나오는 모든 코스튬</color></size>";
             var close = NewButton(frame, "Close", "닫기", 30, new Color(0.5f, 0.3f, 0.3f), () => SetOpen(false));
             Anchor(close.background.rectTransform, new Vector2(1f, 1f), new Vector2(-100f, -50f), new Vector2(140f, 60f));
 
@@ -675,7 +684,7 @@ namespace ProjectJ.UI
                 ItemGrade? grade = i == 0 ? (ItemGrade?)null : (ItemGrade)(CosmeticCatalog.GradeCount - i);
                 int count = grade.HasValue ? CosmeticCatalog.Of(_kind, grade.Value).Count : CosmeticCatalog.All.Count(d => d.Kind == _kind);
                 _filterBg[i].color = grade == _grade ? new Color(0.45f, 0.4f, 0.75f) : new Color(0.2f, 0.21f, 0.26f);
-                _filterText[i].text = grade.HasValue ? $"{CosmeticText.GradeTag(grade.Value)} <size=20>{count}종</size>" : $"전체 <size=20>{count}종</size>";
+                _filterText[i].text = grade.HasValue ? $"{CosmeticText.GradeTag(grade.Value)} <size=18>{count}종</size>" : $"전체 <size=18>{count}종</size>";
             }
 
             // 보유 first (higher grade first), then 미보유; catalog order inside a grade.
@@ -722,8 +731,8 @@ namespace ProjectJ.UI
                 string name = CosmeticText.Name(CosmeticText.Sample(def));
                 string mark = have > 0 ? $"  <b><color=#8CFFA0>보유 {have}</color></b>" : "  <color=#BBBBBB>미보유</color>";
                 if (worn) mark += "  <b><color=#8FD3FF>착용 중</color></b>";
-                ScrollList.Label(row, $"{(have > 0 ? $"<b>{name}</b>" : name)}{mark}  <size=18><color=#999999>{def.Lore}</color></size>\n" +
-                                      $"<size=18><color={(have > 0 ? "#EEEEEE" : "#CCCCCC")}>{CosmeticText.Stats(CosmeticText.Sample(def))}</color></size>", 124f, 1190f, 26);
+                ScrollList.Label(row, $"{(have > 0 ? $"<b>{name}</b>" : name)}{mark}  <size=16><color=#999999>{def.Lore}</color></size>\n" +
+                                      $"<size=16><color={(have > 0 ? "#EEEEEE" : "#CCCCCC")}>{CosmeticText.Stats(CosmeticText.Sample(def))}</color></size>", 124f, 1190f, 26);
                 if (have == 0) row.gameObject.AddComponent<CanvasGroup>().alpha = UnownedAlpha;
             }
         }

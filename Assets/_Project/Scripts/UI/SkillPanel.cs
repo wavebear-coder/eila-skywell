@@ -111,15 +111,15 @@ namespace ProjectJ.UI
             var cls = _progression.Class;
             var skills = cls.Skills;
             if (_selected >= skills.Length) _selected = -1;
-            _title.text = $"스킬 <size=28><color=#AAAAAA>{cls.DisplayName} Lv.{_progression.Level}</color></size>";
+            _title.text = $"스킬 <size=25><color=#AAAAAA>{cls.DisplayName} Lv.{_progression.Level}</color></size>";
 
             for (int s = 0; s < PlayerProgression.HotbarSize; s++)
             {
                 int i = _progression.HotbarSkill(s);
                 bool filled = i >= 0 && i < skills.Length && skills[i] != null;
                 _slotText[s].text = filled
-                    ? $"<size=18><color=#BBBBBB>{s + 1}번</color></size>\n{skills[i].DisplayName}"
-                    : $"<size=18><color=#BBBBBB>{s + 1}번</color></size>\n<color=#888888>비어 있음</color>";
+                    ? $"<size=16><color=#BBBBBB>{s + 1}번</color></size>\n{skills[i].DisplayName}"
+                    : $"<size=16><color=#BBBBBB>{s + 1}번</color></size>\n<color=#888888>비어 있음</color>";
                 var c = filled ? Color.Lerp(skills[i].EffectColor, Color.black, 0.45f) : new Color(0.18f, 0.19f, 0.23f, 0.95f);
                 if (IsPlacing) c = Color.Lerp(c, new Color(1f, 0.85f, 0.4f), 0.35f);
                 else if (filled && i == _selected) c = Color.Lerp(c, Color.white, 0.25f);
@@ -153,8 +153,8 @@ namespace ProjectJ.UI
                     : !_progression.IsLearned(skill) ? "<color=#FFB27A>스킬서 필요</color>"
                     : "<color=#8CFFA0>사용 가능</color>";
                 string color = ColorUtility.ToHtmlStringRGB(Color.Lerp(skill.EffectColor, Color.white, 0.4f));
-                ScrollList.Label(row, $"<color=#{color}>{skill.DisplayName}</color>  <size=22>{state}</size>\n" +
-                                      $"<size=20><color=#AAAAAA>Lv.{skill.UnlockLevel} · 쿨 {skill.Cooldown:0.#}초 · MP {skill.EffectiveManaCost}</color></size>",
+                ScrollList.Label(row, $"<color=#{color}>{skill.DisplayName}</color>  <size=20>{state}</size>\n" +
+                                      $"<size=18><color=#AAAAAA>Lv.{skill.UnlockLevel} · 쿨 {skill.Cooldown:0.#}초 · MP {skill.EffectiveManaCost}</color></size>",
                     20f, 600f, 28);
                 int hud = _progression.HotbarSlotOf(index);
                 ScrollList.Label(row, hud >= 0 ? $"<color=#8FD3FF>HUD {hud + 1}번</color>" : "<color=#888888>HUD 밖</color>", 680f, 200f, 24);

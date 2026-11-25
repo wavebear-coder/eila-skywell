@@ -62,6 +62,8 @@ namespace ProjectJ.Gameplay
                 if (atk.BossDamage > 0f && defender.IsBoss) bonus += atk.BossDamage;
                 if (attacker.SetEffects != null) bonus += attacker.SetEffects.OutgoingBonus(defender, kind);
                 multiplier *= 1f + bonus;
+                if (PvpRules.IsPvp(attacker.IsCharacter, defender.IsCharacter, attacker.Team == defender.Team))
+                    multiplier *= PvpRules.DamageScale(atk.PvpAttack, def.PvpDefense);
             }
             var result = DamageCalculator.Calculate(atk, def, multiplier, Random, 1f, attacker != null ? atk.Maximize : 0f);
             float reduction = def.DamageReduction + (basic ? def.BasicDamageReduction : def.SkillDamageReduction)

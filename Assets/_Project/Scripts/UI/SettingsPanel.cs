@@ -188,8 +188,8 @@ namespace ProjectJ.UI
             Anchor(question.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 80f), new Vector2(900f, 200f));
             question.horizontalOverflow = HorizontalWrapMode.Wrap;
             question.supportRichText = true;
-            question.text = (GameSession.Active ? "이 캐릭터의 레벨·장비·가방·창고·재화가 초기화됩니다.\n<size=24><color=#AAAAAA>외형 보관함은 유지 · 기존 저장 파일은 백업(.bak)으로 남습니다.</color></size>"
-                : "모든 직업의 레벨·장비·가방·재화가 초기화됩니다.\n<size=24><color=#AAAAAA>기존 저장 파일은 백업(.bak)으로 남습니다.</color></size>");
+            question.text = (GameSession.Active ? "이 캐릭터의 레벨·장비·가방·창고·재화가 초기화됩니다.\n<size=22><color=#AAAAAA>외형 보관함은 유지 · 기존 저장 파일은 백업(.bak)으로 남습니다.</color></size>"
+                : "모든 직업의 레벨·장비·가방·재화가 초기화됩니다.\n<size=22><color=#AAAAAA>기존 저장 파일은 백업(.bak)으로 남습니다.</color></size>");
             var yes = NewButton(confirm.transform, "ConfirmReset", "초기화", 30, new Color(0.7f, 0.25f, 0.25f), () =>
             {
                 var boot = PrototypeBootstrap.Instance;
@@ -298,7 +298,7 @@ namespace ProjectJ.UI
             _potionLabel.text = auto ? "자동 물약 ON" : "자동 물약 OFF";
             if (_potionHpLabel != null)
                 _potionHpLabel.text = $"HP <color=#FFD25A>{GameSettings.AutoPotionHpPercent}%</color> 이하" +
-                                      (auto ? "" : "\n<size=18><color=#888888>(꺼짐)</color></size>");
+                                      (auto ? "" : "\n<size=16><color=#888888>(꺼짐)</color></size>");
             if (_recallBg == null) return; // built after the potion rows
             bool recall = GameSettings.AutoRecallWhenOutOfPotions;
             _recallBg.color = recall ? new Color(0.25f, 0.62f, 0.95f, 0.9f) : new Color(0.2f, 0.2f, 0.24f, 0.9f);

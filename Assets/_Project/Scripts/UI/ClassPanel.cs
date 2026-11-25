@@ -74,7 +74,7 @@ namespace ProjectJ.UI
                     });
                 Anchor(b.background.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(start + i * (width + gap), -10f), new Vector2(width, 320f));
                 int level = boot.ProgressOf(id).Level;
-                b.label.text = $"{data.DisplayName}\n<size=24>{data.Role}</size>\n\n<size=28>Lv.{level}</size>{(isCurrent ? "\n<size=22>(현재)</size>" : "")}";
+                b.label.text = $"{data.DisplayName}\n<size=22>{data.Role}</size>\n\n<size=25>Lv.{level}</size>{(isCurrent ? "\n<size=20>(현재)</size>" : "")}";
                 b.label.supportRichText = true;
                 _cards[i] = b.background;
                 _texts[i] = b.label;

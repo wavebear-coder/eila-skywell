@@ -76,7 +76,7 @@ namespace ProjectJ.UI
             _frame.color = ItemCatalog.GradeColor(item.Grade);
             ItemSlot.Decorate(_frame, ItemIcons.For(item), item.Enhance > 0 ? $"+{item.Enhance}" : null, null);
             string color = ColorUtility.ToHtmlStringRGB(ItemCatalog.GradeColor(item.Grade));
-            _text.text = $"<color=#{color}>{item.DisplayName}</color>\n<size=22>전투력 <color=#7CFF9A>+{after - before:N0}</color></size>";
+            _text.text = $"<color=#{color}>{item.DisplayName}</color>\n<size=20>전투력 <color=#7CFF9A>+{after - before:N0}</color></size>";
             _timer.fillAmount = 1f;
             if (Debug.isDebugBuild) Debug.Log($"[Upgrade] {item.DisplayName} 전투력 {before} → {after} → {slot}");
             _root.SetActive(true);

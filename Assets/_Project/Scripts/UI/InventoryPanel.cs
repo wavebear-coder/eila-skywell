@@ -224,7 +224,7 @@ namespace ProjectJ.UI
             _primary.interactable = equipped || classOk;
 
             var sb = new StringBuilder();
-            sb.Append($"<size=32><color=#{ColorUtility.ToHtmlStringRGB(ItemCatalog.GradeColor(item.Grade))}>{item.DisplayName}</color></size>\n");
+            sb.Append($"<size=29><color=#{ColorUtility.ToHtmlStringRGB(ItemCatalog.GradeColor(item.Grade))}>{item.DisplayName}</color></size>\n");
             sb.Append($"<color=#{ColorUtility.ToHtmlStringRGB(ItemCatalog.GradeColor(item.Grade))}>{ItemGrades.DisplayName(item.Grade)}</color> " +
                       $"{ItemTooltips.TypeName(item.SlotType)}\n");
             string cls = ItemTooltips.ClassLine(item);

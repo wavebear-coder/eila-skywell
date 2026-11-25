@@ -16,6 +16,7 @@ namespace ProjectJ.UI
         private static readonly Color MonsterColor = new Color(1f, 0.35f, 0.3f);
         private static readonly Color BossColor = new Color(1f, 0.2f, 0.6f);
         private static readonly Color AllyColor = new Color(0.4f, 0.75f, 1f);
+        private static readonly Color RivalColor = new Color(1f, 0.55f, 0.1f);
 
         private readonly RectTransform _rotor, _content, _static, _dots;
         private readonly Image _player;
@@ -233,7 +234,7 @@ namespace ProjectJ.UI
                 var dot = used < _dotPool.Count ? _dotPool[used] : NewDot();
                 used++;
                 bool isBoss = c == boss;
-                dot.color = c.Team == Team.Player ? AllyColor : isBoss ? BossColor : MonsterColor;
+                dot.color = c.Team == Team.Player ? AllyColor : c.Team == Team.Rival ? RivalColor : isBoss ? BossColor : MonsterColor;
                 var rt = dot.rectTransform;
                 rt.sizeDelta = Vector2.one * (isBoss ? _dotSize * 2.2f : _dotSize);
                 Vector3 p = c.transform.position;
@@ -354,7 +355,7 @@ namespace ProjectJ.UI
             Vector3 destination = boot != null ? Destination(boot, area) : area.Center;
             int cost = boot != null ? boot.InstantTravelCost(destination) : 0;
             _world.ShowPopup(area, area.Detail.Replace(" — ", "\n"), () => TravelTo(area), () => InstantTo(area),
-                $"즉시 이동\n<size=20><color=#FFE9A8>{cost:N0} 골드</color></size>");
+                $"즉시 이동\n<size=18><color=#FFE9A8>{cost:N0} 골드</color></size>");
         }
 
         /// <summary>Town → its arrival point (not the well); a hunting spot → half-way between its centre and north edge.</summary>

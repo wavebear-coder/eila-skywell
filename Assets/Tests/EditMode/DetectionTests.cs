@@ -36,6 +36,19 @@ namespace ProjectJ.Tests.EditMode
         }
 
         [Test]
+        public void Select_NoReservedSlots_AllEnabledKindsShareTheTen()
+        {
+            var list = new List<DetectCandidate>();
+            for (int i = 0; i < 12; i++) list.Add(C(DetectKind.Monster, "m" + i, 1f + i, 0f)); // 1 … 12 m
+            list.Add(C(DetectKind.HostilePlayer, "적대", 20f, 0f));
+            list.Add(C(DetectKind.FriendlyPlayer, "호의", 3.5f, 0f));
+            var result = DetectRules.Select(list, 0f, 0f, _ => true);
+            Assert.AreEqual(DetectRules.MaxEntries, result.Count);
+            Assert.AreEqual("호의", result[3].Name, "종류 상관없이 가까운 순");
+            Assert.IsFalse(result.Exists(e => e.Name == "적대"), "플레이어 전용 칸 없음 — 멀면 빠진다");
+        }
+
+        [Test]
         public void Scanner_Auto_EveryThreeSeconds_OffStops_ManualOnlyOnTap()
         {
             var s = new DetectScanner(DetectMode.Auto, true);

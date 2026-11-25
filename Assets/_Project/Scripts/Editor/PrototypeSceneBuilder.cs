@@ -139,6 +139,7 @@ namespace ProjectJ.EditorTools
             boot.StartingClass = ClassId.BladeDancer;
             boot.RememberLastClass = true;
             boot.UseSaveFile = true;
+            boot.SpawnFieldPlayers = true;
             boot.MonsterData = species[0];
             boot.MonsterCount = 0; // the old rings are replaced by the level spots
             boot.OuterMonsterCount = 0;

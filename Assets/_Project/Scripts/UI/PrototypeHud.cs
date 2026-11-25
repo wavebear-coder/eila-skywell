@@ -80,7 +80,7 @@ namespace ProjectJ.UI
         private int _shownMount = -1;
         private GameObject _returnButton;
         private Image _bagDot, _menuDot;
-        private GameObject _menuDrawer;
+        private GameObject _menuDrawer, _menuBlocker;
         private Text _menuLabel;
         private Text _travelText;
         private bool _bagDirty = true;
@@ -412,8 +412,8 @@ namespace ProjectJ.UI
                 if (boot.HasTown)
                 {
                     _bannerText.text = safe
-                        ? $"{area}\n<size=30><color=#8CFFA0>안전 지대 — 전투가 불가능하고 체력이 빠르게 회복됩니다</color></size>"
-                        : $"{area}\n<size=30><color=#FF7A68>위험 지대 — 몬스터가 공격해 옵니다</color></size>";
+                        ? $"{area}\n<size=27><color=#8CFFA0>안전 지대 — 전투가 불가능하고 체력이 빠르게 회복됩니다</color></size>"
+                        : $"{area}\n<size=27><color=#FF7A68>위험 지대 — 몬스터가 공격해 옵니다</color></size>";
                     _bannerAt = Time.unscaledTime;
                 }
                 if (changedSafety) Toast(safe ? "안전 지대에 들어왔습니다" : "위험 지대에 들어섰습니다",
@@ -993,7 +993,7 @@ namespace ProjectJ.UI
             Anchor(text.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -120f), new Vector2(840f, 160f));
             text.supportRichText = true;
             var entry = GameSession.Entry;
-            text.text = $"캐릭터 선택 화면으로 돌아갈까요?\n<size=24><color=#AAAAAA>{(entry != null ? $"{GameSession.ServerName} 서버 · {entry.Name}" : "")} · 지금 상태를 저장합니다</color></size>";
+            text.text = $"캐릭터 선택 화면으로 돌아갈까요?\n<size=22><color=#AAAAAA>{(entry != null ? $"{GameSession.ServerName} 서버 · {entry.Name}" : "")} · 지금 상태를 저장합니다</color></size>";
             var yes = NewButton(frame, "ToCharacterSelect", "캐릭터 선택", 30, new Color(0.25f, 0.55f, 0.95f), () =>
             {
                 var boot = PrototypeBootstrap.Instance;
@@ -1015,6 +1015,14 @@ namespace ProjectJ.UI
             Anchor(_menuDot.rectTransform, new Vector2(1f, 1f), new Vector2(-6f, -6f), new Vector2(26f, 26f));
             _menuDot.raycastTarget = false;
             _menuDot.enabled = false;
+
+            // Invisible full-screen catcher under the drawer: a tap anywhere outside closes it.
+            var blocker = NewImage("MenuBlocker", _canvas, new Color(0f, 0f, 0f, 0f));
+            Stretch(blocker.rectTransform);
+            var blockerButton = blocker.gameObject.AddComponent<Button>();
+            blockerButton.transition = Selectable.Transition.None;
+            blockerButton.onClick.AddListener(() => SetMenuOpen(false));
+            _menuBlocker = blocker.gameObject;
 
             int rows = (DrawerItems + DrawerColumns - 1) / DrawerColumns;
             var drawerBg = NewImage("MenuDrawer", _canvas, new Color(0.05f, 0.06f, 0.09f, 0.88f));
@@ -1096,7 +1104,12 @@ namespace ProjectJ.UI
         {
             if (_menuDrawer == null) return;
             _menuDrawer.SetActive(open);
-            if (open) _menuDrawer.transform.SetAsLastSibling();
+            if (_menuBlocker != null) _menuBlocker.SetActive(open);
+            if (open)
+            {
+                if (_menuBlocker != null) _menuBlocker.transform.SetAsLastSibling();
+                _menuDrawer.transform.SetAsLastSibling();
+            }
             if (_menuLabel != null) _menuLabel.text = open ? "닫기" : "메뉴";
             if (_menuDot != null && _bagDot != null) _menuDot.enabled = !open && _bagDot.enabled;
         }
@@ -1230,7 +1243,7 @@ namespace ProjectJ.UI
                     open.onClick.AddListener(() => _skillPanel.SetOpen(true));
                     var plus = NewText("Empty", rt, 26, TextAnchor.MiddleCenter);
                     Stretch(plus.rectTransform);
-                    plus.text = "+\n<size=18>스킬</size>";
+                    plus.text = "+\n<size=16>스킬</size>";
                     plus.supportRichText = true;
                     plus.color = new Color(1f, 1f, 1f, 0.6f);
                     _buttons[h] = new SkillButtonView { SkillIndex = -1 };

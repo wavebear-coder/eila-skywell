@@ -8,6 +8,8 @@ namespace ProjectJ.Gameplay
     {
         Player,
         Monster,
+        /// <summary>적대 플레이어 (another side): enemies of the player's side and of monsters.</summary>
+        Rival,
     }
 
     /// <summary>Health, team, stats, statuses and shield for anything that can fight. Controllers drive it; views listen to it.</summary>
@@ -93,6 +95,8 @@ namespace ProjectJ.Gameplay
 
         public bool IsEnemyOf(Combatant other) => other != null && other != this && other._team != _team;
         public bool IsAllyOf(Combatant other) => other != null && other._team == _team;
+        /// <summary>A character (player, 동료, 다른 플레이어) rather than a monster: PvP applies between characters of different sides.</summary>
+        public bool IsCharacter => _team != Team.Monster;
 
         public bool CanMove => !IsDead && Status.CanMove(Time.time);
         public bool CanAct => !IsDead && Status.CanAct(Time.time);

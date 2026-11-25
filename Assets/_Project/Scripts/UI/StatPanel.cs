@@ -85,7 +85,7 @@ namespace ProjectJ.UI
         {
             if (!IsOpen || _progression == null) return;
             var progress = _progression.Progress;
-            _title.text = $"{_progression.Class.DisplayName} Lv.{progress.Level}  능력치   <size=30><color=#FFD25A>전투력 {GearBalance.PowerScore(_progression):N0}</color></size>";
+            _title.text = $"{_progression.Class.DisplayName} Lv.{progress.Level}  능력치   <size=27><color=#FFD25A>전투력 {GearBalance.PowerScore(_progression):N0}</color></size>";
             for (int i = 0; i < _tabBg.Length; i++)
                 _tabBg[i].color = i == _tab ? new Color(0.25f, 0.55f, 0.95f, 0.95f) : new Color(0.22f, 0.24f, 0.3f, 0.95f);
 
@@ -138,7 +138,7 @@ namespace ProjectJ.UI
                     Row("일반공격력 증가율", Plus(s.BasicPowerBonus));
                     Row("스킬공격력 증가율", Plus(s.SkillPowerBonus));
                     Row("PvP 공격력", Plus(s.PvpAttack));
-                    Row("명중", $"{s.Accuracy * StatRatings.AccuracyPerPercent * 100f:0} <size=20>({s.Accuracy * 100f:0.#}%)</size>");
+                    Row("명중", $"{s.Accuracy * StatRatings.AccuracyPerPercent * 100f:0} <size=18>({s.Accuracy * 100f:0.#}%)</size>");
                     Row("일반공격 명중", Plus(s.BasicAccuracy));
                     Row("스킬 명중", Plus(s.SkillAccuracy));
                     Row("치명타 확률", Pct(s.CritChance));
@@ -151,7 +151,7 @@ namespace ProjectJ.UI
                     Row("상태이상 적중률", Plus(s.StatusHit));
                     break;
                 case 1: // 방어
-                    Row("방어력", $"{s.Defense:0.#} <size=20>(피해 -{(1f - DamageCalculator.DefenseFactor(s.Defense)) * 100f:0}%)</size>");
+                    Row("방어력", $"{s.Defense:0.#} <size=18>(피해 -{(1f - DamageCalculator.DefenseFactor(s.Defense)) * 100f:0}%)</size>");
                     Row("일반공격 방어력", $"+{s.BasicDefense:0}");
                     Row("스킬 방어력", $"+{s.SkillDefense:0}");
                     Row("일반공격 방어력 증가율", Plus(s.BasicDefenseBonus));
@@ -163,7 +163,7 @@ namespace ProjectJ.UI
                     Row("받는 피해 감소", Pct(s.DamageReduction));
                     Row("일반공격 받는 피해 감소", Pct(s.BasicDamageReduction));
                     Row("스킬 받는 피해 감소", Pct(s.SkillDamageReduction));
-                    Row("회피", $"{s.Evasion * StatRatings.EvasionPerPercent * 100f:0} <size=20>({s.Evasion * 100f:0.#}%)</size>");
+                    Row("회피", $"{s.Evasion * StatRatings.EvasionPerPercent * 100f:0} <size=18>({s.Evasion * 100f:0.#}%)</size>");
                     Row("일반공격 회피", Plus(s.BasicEvasion));
                     Row("스킬 회피", Plus(s.SkillEvasion));
                     Row("치명타 저항", Pct(s.CritResist));
@@ -186,7 +186,7 @@ namespace ProjectJ.UI
                     Row("MP 소모 감소", Pct(s.ManaCostReduction));
                     Row("재사용 대기시간 감소", Pct(s.CooldownReduction));
                     Row("이동 속도", $"{s.MoveSpeed:0.##} m/s");
-                    Row("회복력", $"{StatRatings.HealPowerRating(self.HealPower):#,0} <size=20>(×{self.HealPower:0.00})</size>");
+                    Row("회복력", $"{StatRatings.HealPowerRating(self.HealPower):#,0} <size=18>(×{self.HealPower:0.00})</size>");
                     Row("흡혈", Pct(s.Lifesteal));
                     Row("경험치 획득", Plus(s.ExpGain));
                     Row("골드 획득", Plus(s.GoldGain));

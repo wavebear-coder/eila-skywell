@@ -123,8 +123,8 @@ namespace ProjectJ.UI
             }
             var (count, reward) = _preview != null ? _preview(_grades) : (0, "");
             _summary.text = count > 0
-                ? $"선택한 등급 <color=#FFD25A>{count}개</color> → {reward}\n<size=22><color=#AAAAAA>{Excluded}</color></size>"
-                : $"<color=#AAAAAA>선택한 등급의 아이템이 없습니다.\n<size=22>{Excluded}</size></color>";
+                ? $"선택한 등급 <color=#FFD25A>{count}개</color> → {reward}\n<size=20><color=#AAAAAA>{Excluded}</color></size>"
+                : $"<color=#AAAAAA>선택한 등급의 아이템이 없습니다.\n<size=20>{Excluded}</size></color>";
             _confirm.interactable = count > 0;
         }
 
@@ -135,7 +135,7 @@ namespace ProjectJ.UI
         {
             var (count, reward) = _preview != null ? _preview(_grades) : (0, "");
             if (count <= 0) return;
-            _askText.text = $"정말 <color=#FFD25A>{count}개</color>를 {_verb}하시겠습니까?\n{reward}\n<size=24><color=#FF9C8C>되돌릴 수 없습니다.</color></size>";
+            _askText.text = $"정말 <color=#FFD25A>{count}개</color>를 {_verb}하시겠습니까?\n{reward}\n<size=22><color=#FF9C8C>되돌릴 수 없습니다.</color></size>";
             _askYesLabel.text = _verb;
             _ask.SetActive(true);
         }

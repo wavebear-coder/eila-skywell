@@ -225,7 +225,7 @@ namespace ProjectJ.UI
                 ScrollList.Icon(row, 10f, 84f, ItemIcons.For(item), ItemSlot.EquipmentFrame(item), () => ItemTooltips.Equipment(it, _wearer),
                     item.Enhance > 0 ? $"<color=#FFD25A>+{item.Enhance}</color>" : null);
                 string name = $"<color=#{ColorUtility.ToHtmlStringRGB(ItemCatalog.GradeColor(item.Grade))}>{item.DisplayName}</color>";
-                string worn = _wearer != null && _wearer.Contains(item) ? "  <size=20><color=#7CFF9A>착용</color></size>" : "";
+                string worn = _wearer != null && _wearer.Contains(item) ? "  <size=18><color=#7CFF9A>착용</color></size>" : "";
                 ScrollList.Label(row, $"{name}{worn}", 104f, 330f, 24);
                 ScrollList.Button(row, selected ? "선택됨" : "선택", 10f, 120f, selected ? TabOn : new Color(0.3f, 0.34f, 0.42f), () => Select(it));
             }
@@ -364,7 +364,7 @@ namespace ProjectJ.UI
 
         private static string TableText(ItemInstance item)
         {
-            var sb = new StringBuilder("<b>단계별 확률</b>  <size=18><color=#AAAAAA>(기본 / 100%까지 실패 · 주문서)</color></size>\n");
+            var sb = new StringBuilder("<b>단계별 확률</b>  <size=16><color=#AAAAAA>(기본 / 100%까지 실패 · 주문서)</color></size>\n");
             for (int lv = 0; lv < Enhancement.MaxLevel; lv++)
             {
                 var s = Enhancement.StepFor(lv, item.ItemLevel);

@@ -153882,6 +153882,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 6cd6c7e7d8273411983158edf86d72ce, type: 2}
   RaidArenaMaterial: {fileID: 2100000, guid: f3d5576ed3c024ac78a1d569213f778d, type: 2}
   UseSaveFile: 1
+  SpawnFieldPlayers: 1
   SavePathOverride: 
   AutosaveDelay: 2
 --- !u!4 &1823414172

@@ -120,6 +120,9 @@ namespace ProjectJ.Gameplay
         /// <summary>Level spot spawners (index = level − 1); empty without <see cref="FieldSpecies"/>.</summary>
         public List<MonsterSpawner> SpotSpawners { get; } = new List<MonsterSpawner>();
         public bool HasHuntingGrounds => SpotSpawners.Count > 0;
+        /// <summary>PvP 기초: AI 다른 플레이어 (적대 · 호의) at the hunting spot the player is in.</summary>
+        public bool SpawnFieldPlayers;
+        public FieldPlayerSpawner FieldPlayers { get; private set; }
         private readonly List<SafeZone> _towns = new List<SafeZone>();
         /// <summary>Every town (safe zone with NPCs). One with the single-town setup, twelve with the world layout.</summary>
         public IReadOnlyList<SafeZone> Towns => _towns;
@@ -680,6 +683,7 @@ namespace ProjectJ.Gameplay
                 spawner.ActiveRange = SpotActiveRange;
                 SpotSpawners.Add(spawner);
             }
+            if (SpawnFieldPlayers && SpotSpawners.Count > 0) FieldPlayers = gameObject.AddComponent<FieldPlayerSpawner>();
         }
 
         /// <summary>A town: safe zone plus (optionally) its four NPCs.</summary>
@@ -824,7 +828,7 @@ namespace ProjectJ.Gameplay
                     if (t == current) continue;
                     int zone = HuntingGrounds.Towns[i].Zone;
                     Vector3 to = TownArrivalPoint(t);
-                    list.Add(new TeleportDestination($"{t.DisplayName} <size=20><color=#AAAAAA>{zone + 1}구역</color></size>", to,
+                    list.Add(new TeleportDestination($"{t.DisplayName} <size=18><color=#AAAAAA>{zone + 1}구역</color></size>", to,
                         InstantTravelCost(to), HuntingGrounds.Zones[zone].MinLevel));
                 }
             if (HasHuntingGrounds)

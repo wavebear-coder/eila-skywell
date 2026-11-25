@@ -273,7 +273,7 @@ namespace ProjectJ.UI
                     () => ItemTooltips.EquipmentWithComparison(it, progression),
                     item.Enhance > 0 ? $"<color=#FFD25A>+{item.Enhance}</color>" : null);
                 string grade = $"<color=#{Hex(ItemCatalog.GradeColor(item.Grade))}>{item.DisplayName}</color>";
-                ScrollList.Label(row, item.Locked ? $"{grade}  <color=#FFD25A><size=22>잠금</size></color>" : grade, 120f, 520f, 26);
+                ScrollList.Label(row, item.Locked ? $"{grade}  <color=#FFD25A><size=20>잠금</size></color>" : grade, 120f, 520f, 26);
                 ScrollList.Label(row, $"<color=#FFD25A>{item.SellPrice:N0}</color> 골드", 660f, 200f, 26);
                 long uid = item.Uid;
                 ScrollList.Button(row, item.Locked ? "잠김" : "판매", 14f, 140f, new Color(0.85f, 0.55f, 0.2f), () => Sell(uid), !item.Locked);
@@ -373,10 +373,10 @@ namespace ProjectJ.UI
                 var sk = skill;
                 string clsName = data.DisplayName;
                 ScrollList.Icon(row, 14f, 88f, ItemIcons.SkillBook, new Color(0.14f, 0.15f, 0.2f), () => ItemTooltips.SkillBook(sk, clsName),
-                    null, $"<size=18>Lv.{skill.UnlockLevel}</size>", Color.Lerp(skill.EffectColor, Color.white, 0.25f));
+                    null, $"<size=16>Lv.{skill.UnlockLevel}</size>", Color.Lerp(skill.EffectColor, Color.white, 0.25f));
                 // Every book shares one icon, so the skill name stays readable next to it.
                 ScrollList.Label(row, $"<color=#{Hex(Color.Lerp(skill.EffectColor, Color.white, 0.4f))}>{skill.DisplayName}</color>" +
-                                      $"\n<size=20><color=#AAAAAA>쿨타임 {skill.Cooldown:0.#}초 · MP {skill.EffectiveManaCost}</color></size>",
+                                      $"\n<size=18><color=#AAAAAA>쿨타임 {skill.Cooldown:0.#}초 · MP {skill.EffectiveManaCost}</color></size>",
                     120f, 600f, 28);
                 if (innate)
                 {
@@ -386,7 +386,7 @@ namespace ProjectJ.UI
                 int price = TownServices.SkillBookPrice(skill);
                 ScrollList.Label(row, known
                     ? "<color=#8CFFA0>습득함</color>"
-                    : $"<color=#FFD25A>{price:N0}</color> 골드{(levelOk ? "" : $"\n<size=20><color=#FF8C78>Lv.{skill.UnlockLevel}부터 사용</color></size>")}",
+                    : $"<color=#FFD25A>{price:N0}</color> 골드{(levelOk ? "" : $"\n<size=18><color=#FF8C78>Lv.{skill.UnlockLevel}부터 사용</color></size>")}",
                     760f, 200f, 24);
                 if (!known)
                 {
@@ -511,7 +511,7 @@ namespace ProjectJ.UI
         {
             var caption = NewText("KeepCaption", Frame, 22, TextAnchor.MiddleLeft);
             Anchor(caption.rectTransform, new Vector2(0f, 1f), new Vector2(150f, -125f), new Vector2(240f, 50f));
-            caption.text = "버프 자동 유지\n<size=18>전투 중 끝나면 다시 마심</size>";
+            caption.text = "버프 자동 유지\n<size=16>전투 중 끝나면 다시 마심</size>";
             caption.supportRichText = true;
             caption.color = new Color(1f, 1f, 1f, 0.7f);
             for (int i = 0; i < Families.Length; i++)

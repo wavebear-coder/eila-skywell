@@ -291,7 +291,7 @@ namespace ProjectJ.UI
 
         public static Color EquipmentFrame(ItemInstance item) => Color.Lerp(ItemCatalog.GradeColor(item.Grade), Color.black, 0.45f);
 
-        public static string GradeBadge(ConsumableDef def) => def.IsBuff ? $"<size=24><b>{def.Grade}</b></size>" : null;
+        public static string GradeBadge(ConsumableDef def) => def.IsBuff ? $"<size=22><b>{def.Grade}</b></size>" : null;
     }
 
     /// <summary>Korean description text for every item kind (shared by all tooltips).</summary>
@@ -332,7 +332,7 @@ namespace ProjectJ.UI
             if (def == null) return null;
             var color = def.IsBuff ? GradeTint(def.Grade) : ItemIcons.LiquidColor(def.Kind);
             var sb = new StringBuilder();
-            sb.Append($"<size=32><color=#{Hex(color)}>{def.Name}</color></size>\n");
+            sb.Append($"<size=29><color=#{Hex(color)}>{def.Name}</color></size>\n");
             sb.Append(def.IsBuff ? "<color=#AAAAAA>버프 물약</color>\n\n" : "<color=#AAAAAA>회복 물약</color>\n\n");
             sb.Append($"{def.Describe()}\n");
             sb.Append(def.IsBuff
@@ -348,7 +348,7 @@ namespace ProjectJ.UI
         {
             if (item == null) return null;
             var sb = new StringBuilder();
-            sb.Append($"<size=32><color=#{Hex(ItemCatalog.GradeColor(item.Grade))}>{item.DisplayName}</color></size>\n");
+            sb.Append($"<size=29><color=#{Hex(ItemCatalog.GradeColor(item.Grade))}>{item.DisplayName}</color></size>\n");
             sb.Append($"<color=#{Hex(ItemCatalog.GradeColor(item.Grade))}>{ItemGrades.DisplayName(item.Grade)}</color> " +
                       $"<color=#AAAAAA>{TypeName(item.SlotType)}</color>\n\n");
             string cls = ClassLine(item);
@@ -420,7 +420,7 @@ namespace ProjectJ.UI
         {
             if (skill == null) return null;
             var sb = new StringBuilder();
-            sb.Append($"<size=32><color=#{Hex(Color.Lerp(skill.EffectColor, Color.white, 0.4f))}>{skill.DisplayName}</color></size>\n");
+            sb.Append($"<size=29><color=#{Hex(Color.Lerp(skill.EffectColor, Color.white, 0.4f))}>{skill.DisplayName}</color></size>\n");
             sb.Append($"<color=#AAAAAA>{className} 스킬서 · Lv.{skill.UnlockLevel}부터 사용</color>\n\n");
             sb.Append($"피해 {skill.DamageMultiplier * 100f:0}%");
             if (skill.BonusMultiplier > 0f) sb.Append($" (조건부 +{skill.BonusMultiplier * 100f:0}%)");

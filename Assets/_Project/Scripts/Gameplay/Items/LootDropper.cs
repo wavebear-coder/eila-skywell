@@ -16,6 +16,8 @@ namespace ProjectJ.Gameplay
         private void OnAnyDied(Combatant victim, Combatant killer)
         {
             if (Bag == null || victim == null || killer == null || killer.Team != Team.Player) return;
+            if (killer.GetComponent<FieldPlayer>() != null) return; // 호의 플레이어 kills are theirs, not loot for the player
+            if (victim.IsCharacter) return; // 적대 플레이어 처치: 보상 없음
             var data = victim.Data;
             if (data == null || data.LootTable == null) return;
             var table = data.LootTable.ToTable();

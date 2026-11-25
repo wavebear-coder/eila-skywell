@@ -308,7 +308,7 @@ namespace ProjectJ.Core.Cosmetics
             return result;
         }
 
-        // ---------------- 합성 (costumes · mounts) ----------------
+        // ---------------- 합성 (costumes · mounts · pets) ----------------
 
         /// <summary>
         /// Looks 합성 would use for <paramref name="kind"/> at <paramref name="grade"/>: never worn ones, spare copies first
@@ -332,15 +332,12 @@ namespace ProjectJ.Core.Cosmetics
             return spares;
         }
 
-        public static bool CanMergeKind(CosmeticKind kind) => kind != CosmeticKind.Pet;
-
         /// <summary>
         /// 합성: <see cref="CosmeticRules.MergeCount"/> looks of one kind and grade → one look a grade higher
-        /// (<see cref="CosmeticRules.MergeSuccess"/>), otherwise a random look of the same grade.
+        /// (<see cref="CosmeticRules.MergeSuccess"/>), otherwise a random look of the same grade. Pets come out at Lv.1.
         /// </summary>
         public MergeResult Merge(CosmeticKind kind, ItemGrade grade, IRandomSource random)
         {
-            if (!CanMergeKind(kind)) return new MergeResult { Error = "펫은 합성 대신 초월을 사용합니다." };
             if (grade >= ItemGrade.Mythic) return new MergeResult { Error = "신화 등급은 합성할 수 없습니다." };
             var inputs = MergeCandidates(kind, grade);
             if (inputs.Count < CosmeticRules.MergeCount)

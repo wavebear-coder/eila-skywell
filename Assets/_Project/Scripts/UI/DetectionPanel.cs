@@ -63,6 +63,8 @@ namespace ProjectJ.UI
         private readonly Action<string, Color> _toast;
         private List<DetectEntry> _entries = new List<DetectEntry>();
         private float _nextLabelRefresh;
+        private PlayerController _player;
+        private object _selected;
 
         public DetectionPanel(RectTransform canvas, Action<string, Color> toast = null)
         {
@@ -113,8 +115,11 @@ namespace ProjectJ.UI
                 crt.anchorMin = crt.anchorMax = crt.pivot = new Vector2(0f, 1f);
                 crt.anchoredPosition = new Vector2(col * (cellW + Gap), -(HeaderHeight + Gap + row * (CellHeight + Gap)));
                 crt.sizeDelta = new Vector2(cellW, CellHeight);
-                cell.raycastTarget = false;
                 _cells[i] = cell;
+                int index = i;
+                var cellButton = cell.gameObject.AddComponent<Button>();
+                cellButton.transition = Selectable.Transition.None;
+                cellButton.onClick.AddListener(() => OnCellTapped(index));
 
                 var tag = NewImage("Kind", cell.transform, Color.white);
                 var trt = tag.rectTransform;
@@ -135,8 +140,8 @@ namespace ProjectJ.UI
                 name.horizontalOverflow = HorizontalWrapMode.Wrap;
                 name.verticalOverflow = VerticalWrapMode.Truncate;
                 name.resizeTextForBestFit = true;
-                name.resizeTextMinSize = 14;
-                name.resizeTextMaxSize = 20;
+                name.resizeTextMinSize = 13;
+                name.resizeTextMaxSize = 18;
                 AddOutline(name);
                 _names[i] = name;
 
@@ -163,12 +168,12 @@ namespace ProjectJ.UI
             Anchor(caption.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -24f), new Vector2(Width, 36f));
             caption.text = "탐지 방식";
             caption.color = new Color(1f, 0.92f, 0.65f);
-            var auto = NewButton(popup.transform, "DetectAuto", "자동 탐지\n<size=17>3초마다 · 탭: ON/OFF</size>", 22, Color.white,
+            var auto = NewButton(popup.transform, "DetectAuto", "자동 탐지\n<size=15>3초마다 · 탭: ON/OFF</size>", 22, Color.white,
                 () => ChooseMode(DetectMode.Auto));
             Anchor(auto.background.rectTransform, new Vector2(0.5f, 1f), new Vector2(-104f, -92f), new Vector2(196f, 80f));
             auto.label.supportRichText = true;
             _autoChoiceBg = auto.background;
-            var manual = NewButton(popup.transform, "DetectManual", "수동 탐지\n<size=17>탭할 때마다 재탐지</size>", 22, Color.white,
+            var manual = NewButton(popup.transform, "DetectManual", "수동 탐지\n<size=15>탭할 때마다 재탐지</size>", 22, Color.white,
                 () => ChooseMode(DetectMode.Manual));
             Anchor(manual.background.rectTransform, new Vector2(0.5f, 1f), new Vector2(104f, -92f), new Vector2(196f, 80f));
             manual.label.supportRichText = true;
@@ -233,12 +238,12 @@ namespace ProjectJ.UI
             if (_scanner.Mode == DetectMode.Manual)
             {
                 _buttonBg.color = new Color(0.85f, 0.6f, 0.2f, 0.95f);
-                _buttonLabel.text = "탐지 · 수동\n<size=15>탭: 재탐지 · 꾹: 방식</size>";
+                _buttonLabel.text = "탐지 · 수동\n<size=14>탭: 재탐지 · 꾹: 방식</size>";
             }
             else
             {
                 _buttonBg.color = _scanner.AutoOn ? new Color(0.25f, 0.62f, 0.95f, 0.95f) : new Color(0.22f, 0.24f, 0.3f, 0.95f);
-                _buttonLabel.text = (_scanner.AutoOn ? "탐지 · 자동 ON" : "탐지 · 자동 OFF") + "\n<size=15>탭: ON/OFF · 꾹: 방식</size>";
+                _buttonLabel.text = (_scanner.AutoOn ? "탐지 · 자동 ON" : "탐지 · 자동 OFF") + "\n<size=14>탭: ON/OFF · 꾹: 방식</size>";
             }
         }
 
@@ -246,6 +251,7 @@ namespace ProjectJ.UI
         public void Tick(PlayerController player, bool visible)
         {
             visible &= player != null;
+            _player = player;
             if (_root.activeSelf != visible) _root.SetActive(visible);
             if (!visible) return;
 
@@ -266,6 +272,66 @@ namespace ProjectJ.UI
             {
                 _nextLabelRefresh = Time.unscaledTime + 0.25f;
                 UpdateDistances(player.transform.position);
+                Highlight();
+            }
+        }
+
+        /// <summary>
+        /// 칸 탭: an enemy (몬스터 · 보스 · 적대 플레이어) becomes the 지정 대상 and is chased + attacked;
+        /// anyone else (NPC · 동료 · 호의 플레이어) is walked to.
+        /// </summary>
+        private void OnCellTapped(int index)
+        {
+            if (_player == null || index >= _entries.Count) return;
+            var e = _entries[index];
+            var src = e.Source as Component;
+            var c = src as Combatant;
+            if (src == null || (c != null && c.IsDead))
+            {
+                _toast?.Invoke($"{e.Name}: 이미 사라졌습니다", new Color(1f, 0.6f, 0.5f));
+                return;
+            }
+            bool enemy = e.Kind == DetectKind.Monster || e.Kind == DetectKind.Boss || e.Kind == DetectKind.HostilePlayer;
+            if (enemy && c != null)
+            {
+                if (!_player.Engage(c))
+                {
+                    _toast?.Invoke($"{e.Name}: 지금은 공격할 수 없습니다", new Color(1f, 0.6f, 0.5f));
+                    return;
+                }
+                _selected = c;
+                _toast?.Invoke($"대상 지정: {e.Name}", new Color(1f, 0.8f, 0.5f));
+            }
+            else
+            {
+                Vector3 from = _player.transform.position, to = src.transform.position;
+                Vector3 dir = to - from;
+                dir.y = 0f;
+                float d = dir.magnitude;
+                if (d <= 2f)
+                {
+                    _toast?.Invoke($"{e.Name}: 바로 옆에 있습니다", new Color(0.6f, 0.9f, 1f));
+                    return;
+                }
+                _player.ClearEngage();
+                _player.BeginTravel(new[] { to - dir / d * 1.5f }, e.Name);
+                _selected = src;
+                _toast?.Invoke($"{e.Name}에게 이동", new Color(0.6f, 0.9f, 1f));
+            }
+            Highlight();
+        }
+
+        /// <summary>The 지정 대상 / 이동 대상 cell gets a brighter background.</summary>
+        private void Highlight()
+        {
+            object current = _player != null && _player.EngageTarget != null ? _player.EngageTarget
+                : _player != null && _player.IsTraveling ? _selected : null;
+            if (current == null) _selected = null;
+            for (int i = 0; i < DetectRules.MaxEntries; i++)
+            {
+                if (i >= _entries.Count) continue;
+                bool sel = current != null && ReferenceEquals(_entries[i].Source, current);
+                _cells[i].color = sel ? new Color(0.45f, 0.32f, 0.12f, 0.95f) : new Color(0.1f, 0.12f, 0.16f, 0.85f);
             }
         }
 
@@ -290,6 +356,7 @@ namespace ProjectJ.UI
                 _dists[i].text = $"{e.Distance:0}m";
                 _cells[i].color = new Color(0.1f, 0.12f, 0.16f, 0.85f);
             }
+            Highlight();
             if (!_scanner.Active) _status.text = "자동 탐지 꺼짐";
             else _status.text = count == 0 ? $"반경 {DetectRules.Range:0}m · 없음" : $"반경 {DetectRules.Range:0}m · {count}개";
         }

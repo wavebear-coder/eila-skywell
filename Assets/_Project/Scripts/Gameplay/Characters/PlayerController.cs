@@ -88,6 +88,27 @@ namespace ProjectJ.Gameplay
         public float RecallProgress => IsRecalling ? Mathf.Clamp01((Time.time - _recallStart) / _recallDuration) : 0f;
         public Combatant CurrentTarget { get; private set; }
 
+        /// <summary>지정 대상 (근처 탐지 탭): chased and attacked even with 자동 전투 off, until it dies, moves past this range or the joystick moves.</summary>
+        public const float EngageRange = 45f;
+        private Combatant _engage;
+        public Combatant EngageTarget => _engage != null && !_engage.IsDead ? _engage : null;
+
+        /// <summary>Locks onto <paramref name="target"/> (an enemy): cancels 자동 이동 / 귀환 and fights it.</summary>
+        public bool Engage(Combatant target)
+        {
+            if (_self == null || _self.IsDead || target == null || target == _self || target.IsDead) return false;
+            if (!_self.IsEnemyOf(target) || SafeZone.IsSafe(target)) return false;
+            if (IsRecalling) CancelRecall();
+            if (IsTraveling) CancelTravel();
+            _engage = target;
+            CurrentTarget = target;
+            _huntHome = null;
+            _resting = false;
+            return true;
+        }
+
+        public void ClearEngage() => _engage = null;
+
         /// <summary>Map travel: walking a waypoint route on its own (no auto-combat on the way).</summary>
         public bool IsTraveling => _travel.Count > 0;
         public Vector3 TravelDestination => IsTraveling ? _travel[_travel.Count - 1] : transform.position;
@@ -455,13 +476,14 @@ namespace ProjectJ.Gameplay
                 if (dir.sqrMagnitude > 1f) dir.Normalize();
                 MoveTowards(dir, Mathf.Clamp01(input.magnitude));
                 CurrentTarget = null;
+                _engage = null;
                 _huntHome = null;
                 if (IsTraveling) CancelTravel(); // the joystick takes over
                 return;
             }
             if (TickTravel()) return;
 
-            if (GameSettings.AutoCombat || IsAttackHeld) AutoCombat();
+            if (GameSettings.AutoCombat || IsAttackHeld || EngageTarget != null) AutoCombat();
             else
             {
                 CurrentTarget = null;
@@ -521,13 +543,16 @@ namespace ProjectJ.Gameplay
 
         private void AutoCombat()
         {
-            if (TickRest())
+            var focus = EngageTarget;
+            if (focus != null && CombatantRegistry.FlatDistance(transform.position, focus.transform.position) > EngageRange) focus = _engage = null;
+            if (focus == null && TickRest())
             {
                 CurrentTarget = null;
                 if (!MoveToRestPoint()) Idle();
                 return;
             }
-            if (CurrentTarget == null || CurrentTarget.IsDead ||
+            if (focus != null) CurrentTarget = focus;
+            else if (CurrentTarget == null || CurrentTarget.IsDead ||
                 CombatantRegistry.FlatDistance(transform.position, CurrentTarget.transform.position) > EffectiveChaseRange)
             {
                 CurrentTarget = CombatantRegistry.FindNearestEnemy(_self, EffectiveChaseRange);

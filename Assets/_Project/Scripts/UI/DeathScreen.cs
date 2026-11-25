@@ -84,8 +84,8 @@ namespace ProjectJ.UI
                 int spot = boot != null && boot.HasHuntingGrounds ? boot.LastHuntingSpot : 0;
                 _returnButton.interactable = spot > 0;
                 _returnLabel.text = spot > 0
-                    ? $"마지막 사냥터로 이동\n<size=22><color=#CFE3FF>{HuntingGrounds.SpotName(spot)}</color></size>"
-                    : "마지막 사냥터로 이동\n<size=22><color=#AAAAAA>기록 없음</color></size>";
+                    ? $"마지막 사냥터로 이동\n<size=20><color=#CFE3FF>{HuntingGrounds.SpotName(spot)}</color></size>"
+                    : "마지막 사냥터로 이동\n<size=20><color=#AAAAAA>기록 없음</color></size>";
             }
             int seconds = Mathf.CeilToInt(player.RespawnRemaining);
             if (seconds != _shownSeconds)
@@ -100,7 +100,7 @@ namespace ProjectJ.UI
         {
             if (recap == null || recap.Sources.Count == 0) return "<color=#AAAAAA>사망 원인을 알 수 없습니다.</color>";
             var sb = new StringBuilder();
-            sb.Append($"<size=32>원인: <color=#FF8C78>{recap.Killer}</color></size>\n");
+            sb.Append($"<size=29>원인: <color=#FF8C78>{recap.Killer}</color></size>\n");
             sb.Append($"<color=#AAAAAA>마지막 일격 {recap.KillingBlow:N0} · 최근 {DeathRecap.Window:0}초간 받은 피해 {recap.TotalDamage:N0}</color>\n\n");
             int shown = 0;
             foreach (var s in recap.Sources)

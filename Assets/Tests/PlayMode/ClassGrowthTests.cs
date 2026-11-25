@@ -72,6 +72,29 @@ namespace ProjectJ.Tests.PlayMode
             return m;
         }
 
+        // ---------- 지정 대상 (근처 탐지 탭) ----------
+
+        [UnityTest]
+        public IEnumerator Engage_ChasesAndAttacks_WithAutoCombatOff_JoystickCancels()
+        {
+            yield return Boot(ClassId.BladeDancer);
+            var monster = TankyMonster(new Vector3(12f, 0f, 0f));
+            Assert.IsTrue(Player.Engage(monster));
+            Assert.AreSame(monster, Player.EngageTarget);
+            Assert.IsFalse(Player.Engage(Player.Self), "can't target yourself");
+
+            float start = Vector3.Distance(PlayerPos, monster.transform.position);
+            float until = Time.time + 8f;
+            while (monster.Health >= monster.Stats.MaxHealth && Time.time < until) yield return null;
+            Assert.Less(Vector3.Distance(PlayerPos, monster.transform.position), start, "walks to the target");
+            Assert.Less(monster.Health, monster.Stats.MaxHealth, "attacks it with 자동 전투 off");
+
+            Player.InputOverride = new Vector2(-1f, 0f);
+            yield return null;
+            Player.InputOverride = null;
+            Assert.IsNull(Player.EngageTarget, "the joystick drops the target");
+        }
+
         // ---------- growth ----------
 
         [UnityTest]
@@ -181,7 +204,8 @@ namespace ProjectJ.Tests.PlayMode
             Assert.Greater(shield, 0f);
 
             float hp = Player.Self.Health;
-            CombatService.Hit(monster, Player.Self, 1f);
+            // Direct damage: CombatService.Hit rolls accuracy and can miss, leaving the shield untouched.
+            Player.Self.ReceiveDamage(new DamageResult(5, false), monster);
             Assert.AreEqual(hp, Player.Self.Health, "shield should soak a small hit");
             Assert.Less(Player.Self.ShieldAmount, shield);
         }
