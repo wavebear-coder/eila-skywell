@@ -19,6 +19,8 @@ namespace ProjectJ.Gameplay
         public Color TracerColor = Color.white;
         /// <summary>The raid boss (main target). Falls back to the nearest enemy.</summary>
         public Func<Combatant> PrimaryTarget;
+        /// <summary>Overrides everything while it returns a living target (적대 플레이어 침입: hunt the player).</summary>
+        public Func<Combatant> HuntTarget;
 
         private readonly List<float> _hp = new List<float>();
         private readonly List<bool> _alive = new List<bool>();
@@ -122,6 +124,8 @@ namespace ProjectJ.Gameplay
 
         private Combatant ChooseTarget()
         {
+            var hunt = HuntTarget?.Invoke();
+            if (hunt != null && !hunt.IsDead) return hunt;
             var boss = PrimaryTarget?.Invoke();
             if (CompanionTactics.PrefersAdds(Role))
             {

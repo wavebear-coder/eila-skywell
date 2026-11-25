@@ -14,6 +14,14 @@ namespace ProjectJ.Gameplay
         private MonsterTuning _tuning;
 
         public Vector3 Home { get; set; }
+
+        /// <summary>
+        /// 비선공 (field monsters): never picks a fight — it only fights back against whoever hit it (or taunts it), and
+        /// keeps on that attacker until it dies, gets away (leash) or the monster walks home.
+        /// </summary>
+        public bool Passive { get; set; }
+
+        private Combatant _provoker;
         public MonsterState State { get; private set; } = MonsterState.Idle;
 
         private void Awake()
@@ -52,18 +60,21 @@ namespace ProjectJ.Gameplay
             State = MonsterState.Idle;
             _body.enabled = true;
             _provokedUntil = 0f;
+            _provoker = null;
         }
 
         private void OnDamaged(DamageResult result, Combatant source)
         {
-            if (source != null && _self.IsEnemyOf(source)) _provokedUntil = Time.time + ProvokeSeconds;
+            if (source == null || !_self.IsEnemyOf(source)) return;
+            _provokedUntil = Time.time + ProvokeSeconds;
+            if (_provoker == null || _provoker.IsDead || State == MonsterState.Idle || State == MonsterState.Return) _provoker = source;
         }
 
         private void Update()
         {
             // 도발: the taunter is the target while it lasts.
             var target = _self.Status.Source(StatusKind.Taunt, Time.time) as Combatant;
-            if (target == null || target.IsDead) target = CombatantRegistry.FindNearestEnemy(_self);
+            if (target == null || target.IsDead) target = Passive ? Retaliation() : CombatantRegistry.FindNearestEnemy(_self);
             else _provokedUntil = Mathf.Max(_provokedUntil, Time.time + 0.5f);
             var senses = new MonsterSenses
             {
@@ -113,6 +124,23 @@ namespace ProjectJ.Gameplay
                     }
                     break;
             }
+        }
+
+        /// <summary>비선공 target: the attacker, while provoked or still fighting it.</summary>
+        private Combatant Retaliation()
+        {
+            if (_provoker == null || _provoker.IsDead || SafeZone.IsSafe(_provoker) || State == MonsterState.Return)
+            {
+                _provoker = null;
+                return null;
+            }
+            bool fighting = State == MonsterState.Chase || State == MonsterState.Attack;
+            if (!fighting && Time.time >= _provokedUntil)
+            {
+                _provoker = null;
+                return null;
+            }
+            return _provoker;
         }
 
         private void Move(Vector3 direction, float speedFactor)

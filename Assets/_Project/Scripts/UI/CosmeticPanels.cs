@@ -424,7 +424,10 @@ namespace ProjectJ.UI
             if (c == null) return;
 
             var worn = c.Equipped(_kind);
-            _worn.text = worn != null
+            // Pets: one short line — the worn pet's full stats are the first row of the list right below.
+            _worn.text = worn != null && worn.Def.IsPet
+                ? $"<color=#AAAAAA>착용 중</color>  {CosmeticText.Name(worn)}   <color=#AAAAAA>EXP {worn.Exp:N0}/{CosmeticRules.PetExpToNext(worn.Level):N0} · 능력치는 아래 첫 줄</color>"
+                : worn != null
                 ? $"<color=#AAAAAA>착용 중</color>  {CosmeticText.Name(worn)}   <size=20><color=#CCCCCC>{CosmeticText.Stats(worn, compact: true)}</color></size>"
                 : $"<color=#AAAAAA>착용 중인 {CosmeticCatalog.KindName(_kind)} 없음 — 뽑기 상점에서 얻을 수 있습니다.</color>";
 
@@ -450,7 +453,8 @@ namespace ProjectJ.UI
                 var item = inst;
                 bool isWorn = c.IsEquipped(item.Uid);
                 bool costume = CosmeticText.IsCostume(item.Def);
-                var row = _list.AddRow(costume ? 150f : 92f, isWorn ? new Color(0.45f, 0.4f, 0.75f, 0.3f) : (Color?)null);
+                // Pets list 기본 · 심화 · 특화 on their own lines (name + up to 3 lines).
+                var row = _list.AddRow(costume ? 150f : item.Def.IsPet ? 128f : 92f, isWorn ? new Color(0.45f, 0.4f, 0.75f, 0.3f) : (Color?)null);
                 string extra = "";
                 if (item.Def.IsPet)
                     extra = item.IsMaxLevel ? "  <color=#FFD25A>MAX</color>"

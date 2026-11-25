@@ -120,6 +120,73 @@ namespace ProjectJ.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator Invasion_HostileHuntsThePlayer_AndAutoCombatLeavesItToThePlayer()
+        {
+            yield return Boot();
+            _boot.FieldPlayers.InvadeDelay = 0f;
+            var spot = HuntingGrounds.PositionOf(12);
+            Ground(spot);
+            var player = PrototypeBootstrap.Player;
+            player.Teleport(spot);
+            Combatant invader = null;
+            _boot.FieldPlayers.InvasionStarted += c => invader = c;
+            _boot.FieldPlayers.Tick(); // spawn
+            _boot.FieldPlayers.Tick(); // 침입
+            Assert.IsNotNull(_boot.FieldPlayers.Invader, "침입 시작");
+            Assert.AreSame(_boot.FieldPlayers.Invader, invader);
+            Assert.IsTrue(invader.GetComponent<FieldPlayer>().Hostile);
+            Assert.AreSame(player.Self, invader.GetComponent<CompanionController>().HuntTarget(), "적대 플레이어가 플레이어를 노린다");
+
+            // 자동 전투 never starts PvP: the invader standing next to us is left alone…
+            foreach (var c in CombatantRegistry.Combatants)
+                if (c != null && c.Team == Team.Monster) Object.Destroy(c.gameObject);
+            invader.GetComponent<CompanionController>().enabled = false; // hold still: this part checks the player's targeting
+            if (player.Self.IsDead) player.Self.Revive();
+            player.Self.HealToFull();
+            GameSettings.AutoCombat = true;
+            invader.transform.position = spot + new Vector3(3f, 0f, 0f);
+            for (int i = 0; i < 10; i++) yield return null;
+            Assert.IsTrue(player.CurrentTarget == null || !player.CurrentTarget.IsCharacter, "자동으로 PvP를 시작하지 않음");
+            Assert.IsFalse(player.MayAutoTarget(invader));
+
+            // …until it attacks: then 자동 전투 fights back (반격), like a 선공 monster.
+            player.Self.ReceiveDamage(new ProjectJ.Core.Combat.DamageResult(1, false), invader);
+            for (int i = 0; i < 5; i++) yield return null;
+            Assert.AreSame(invader, player.Aggressor);
+            Assert.AreSame(invader, player.CurrentTarget, "공격받으면 반격");
+
+            // 마을 안: no PvP at all, and the invader stops hunting at once.
+            GameSettings.AutoCombat = false;
+            player.Teleport(_boot.TownCenter);
+            invader.transform.position = _boot.TownCenter + new Vector3(2f, 0f, 0f);
+            float hp = player.Self.Health;
+            ProjectJ.Gameplay.CombatService.Hit(invader, player.Self, 5f, HitKind.Basic);
+            Assert.AreEqual(hp, player.Self.Health, "마을 안에서는 PvP 피해 없음");
+            Assert.IsNull(invader.GetComponent<CompanionController>().HuntTarget(), "마을에 들어가면 침입자는 바로 멈춤");
+            Assert.IsFalse(player.Engage(invader), "마을 안에서는 지정 공격도 불가");
+            _boot.FieldPlayers.Tick();
+            Assert.IsNull(_boot.FieldPlayers.Invader, "마을로 피하면 침입 종료");
+        }
+
+        [UnityTest]
+        public IEnumerator PlayerKills_CountForMissions()
+        {
+            yield return Boot();
+            var spot = HuntingGrounds.PositionOf(3);
+            Ground(spot);
+            var player = PrototypeBootstrap.Player;
+            player.Teleport(spot);
+            yield return null;
+            var monster = _boot.Spawner.SpawnAt(spot + new Vector3(2f, 0f, 0f));
+            monster.GetComponent<MonsterController>().enabled = false;
+            int before = _boot.Missions.WeeklyProgress[0];
+            Assert.IsNotNull(monster);
+            monster.ReceiveDamage(new ProjectJ.Core.Combat.DamageResult(1_000_000, false), player.Self);
+            yield return null;
+            Assert.AreEqual(before + 1, _boot.Missions.WeeklyProgress[0], "몬스터 처치 → 주간 과제");
+        }
+
+        [UnityTest]
         public IEnumerator LowSpot_OnlyFriendly()
         {
             yield return Boot();

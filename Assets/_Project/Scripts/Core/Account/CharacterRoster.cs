@@ -68,6 +68,8 @@ namespace ProjectJ.Core.Account
         /// <summary>Highest item uid any character of this server handed out (uids stay unique across characters).</summary>
         public long LastItemUid;
         public CosmeticCollection Cosmetics = new CosmeticCollection();
+        /// <summary>일일 · 주간 과제 — shared by the server's characters, like the 뽑기권 they pay.</summary>
+        public Missions.MissionBoard Missions = new Missions.MissionBoard();
 
         public CharacterEntry Find(string id) => string.IsNullOrEmpty(id) ? null : Characters.Find(c => c.Id == id);
 
@@ -84,6 +86,8 @@ namespace ProjectJ.Core.Account
                 c.Level = Math.Max(1, c.Level);
             }
             if (Cosmetics == null) Cosmetics = new CosmeticCollection();
+            if (Missions == null) Missions = new Missions.MissionBoard();
+            Missions.Sanitize();
             var last = Find(LastCharacterId);
             if (last == null || last.PendingDelete) LastCharacterId = FirstPlayable()?.Id ?? "";
         }

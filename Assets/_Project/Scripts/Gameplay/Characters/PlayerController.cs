@@ -1,3 +1,4 @@
+using System;
 using ProjectJ.Core.Combat;
 using ProjectJ.Core.Items;
 using UnityEngine;
@@ -178,7 +179,7 @@ namespace ProjectJ.Gameplay
             {
                 if (CombatantRegistry.FlatDistance(transform.position, _travelCheckFrom) < 0.4f)
                 {
-                    _sidestep = Vector3.Cross(Vector3.up, dir) * (Random.value < 0.5f ? -1f : 1f);
+                    _sidestep = Vector3.Cross(Vector3.up, dir) * (UnityEngine.Random.value < 0.5f ? -1f : 1f);
                     _sidestepUntil = Time.time + 0.7f;
                 }
                 _travelCheckFrom = transform.position;
@@ -308,6 +309,12 @@ namespace ProjectJ.Gameplay
 
         private void OnDamaged(DamageResult result, Combatant source)
         {
+            // Another player swung at us (hit or miss): 자동 전투 may fight back, like a 선공 monster.
+            if (source != null && source.IsCharacter && _self.IsEnemyOf(source))
+            {
+                _pvpAggressor = source;
+                _pvpAggressorAt = Time.time;
+            }
             if (IsRecalling && _recallBreaksOnDamage && result.Amount > 0) CancelRecall();
             if (result.IsMiss || result.Amount <= 0) return;
             Dismount();
@@ -541,6 +548,25 @@ namespace ProjectJ.Gameplay
             return false;
         }
 
+        /// <summary>자동 전투 fights back against a player who attacked within this many seconds — never starts PvP itself.</summary>
+        public const float RetaliateWindow = 8f;
+        private Combatant _pvpAggressor;
+        private float _pvpAggressorAt = -999f;
+        private Func<Combatant, bool> _autoSkip;
+
+        /// <summary>The player who attacked us recently (반격 대상), or null.</summary>
+        public Combatant Aggressor => _pvpAggressor != null && !_pvpAggressor.IsDead && !SafeZone.IsSafe(_pvpAggressor) &&
+                                      Time.time - _pvpAggressorAt < RetaliateWindow ? _pvpAggressor : null;
+
+        /// <summary>
+        /// Whether automatic targeting (자동 전투, auto-aimed skills) may pick <paramref name="c"/>: monsters always, other
+        /// players only as 반격 (they attacked first). Hand-picked targets (탐지 탭 · 맞서기 · 공격 버튼) are not limited.
+        /// </summary>
+        public bool MayAutoTarget(Combatant c) => c != null && (!c.IsCharacter || c == Aggressor);
+
+        /// <summary>Skip filter for automatic searches (see <see cref="MayAutoTarget"/>).</summary>
+        public Func<Combatant, bool> AutoTargetSkip => _autoSkip ??= c => !MayAutoTarget(c);
+
         private void AutoCombat()
         {
             var focus = EngageTarget;
@@ -551,11 +577,18 @@ namespace ProjectJ.Gameplay
                 if (!MoveToRestPoint()) Idle();
                 return;
             }
+            var aggressor = Aggressor;
             if (focus != null) CurrentTarget = focus;
+            else if (!IsAttackHeld && aggressor != null && (CurrentTarget == null || !CurrentTarget.IsCharacter) &&
+                     CombatantRegistry.FlatDistance(transform.position, aggressor.transform.position) <= EngageRange)
+                CurrentTarget = aggressor; // 반격: a player attacking us comes before monsters
+            else if (!IsAttackHeld && CurrentTarget != null && !MayAutoTarget(CurrentTarget))
+                CurrentTarget = CombatantRegistry.FindNearestEnemy(_self, EffectiveChaseRange, AutoTargetSkip); // no PvP of our own
             else if (CurrentTarget == null || CurrentTarget.IsDead ||
                 CombatantRegistry.FlatDistance(transform.position, CurrentTarget.transform.position) > EffectiveChaseRange)
             {
-                CurrentTarget = CombatantRegistry.FindNearestEnemy(_self, EffectiveChaseRange);
+                CurrentTarget = CombatantRegistry.FindNearestEnemy(_self, EffectiveChaseRange,
+                    IsAttackHeld ? null : AutoTargetSkip); // 공격 버튼 = 수동: anyone
             }
 
             if (CurrentTarget == null)

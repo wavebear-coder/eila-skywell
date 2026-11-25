@@ -37,6 +37,13 @@ namespace ProjectJ.Gameplay
 
         public static UseResult Use(string id, PlayerController player, Inventory bag)
         {
+            var result = UseInner(id, player, bag);
+            if (result == UseResult.Used) Core.Missions.MissionEvents.Report(Core.Missions.MissionGoal.UsePotions);
+            return result;
+        }
+
+        private static UseResult UseInner(string id, PlayerController player, Inventory bag)
+        {
             var def = ConsumableCatalog.Find(id);
             if (def == null || player == null || bag == null) return UseResult.Unknown;
             if (bag.CountOf(id) <= 0) return UseResult.NoneLeft;

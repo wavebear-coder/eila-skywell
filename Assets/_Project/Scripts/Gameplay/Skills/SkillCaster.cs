@@ -256,7 +256,7 @@ namespace ProjectJ.Gameplay
             {
                 case SkillShape.SingleTarget:
                 {
-                    var target = CombatantRegistry.FindNearestEnemy(_self, skill.Range);
+                    var target = AimTarget(skill.Range);
                     if (target == null) return CastResult.NoTarget;
                     float mult = skill.DamageMultiplier;
                     _self.Facing = CombatService.FlatDirection(transform.position, target.transform.position);
@@ -327,7 +327,7 @@ namespace ProjectJ.Gameplay
                     return CastConstellation(skill);
                 case SkillShape.Trap:
                 {
-                    var aimTarget = CombatantRegistry.FindNearestEnemy(_self, skill.Range);
+                    var aimTarget = AimTarget(skill.Range);
                     Vector3 point = aimTarget != null ? aimTarget.transform.position : transform.position + FacingOrForward() * 1.5f;
                     if (ActiveTraps >= MaxTraps)
                     {
@@ -426,10 +426,15 @@ namespace ProjectJ.Gameplay
 
         // ---------- helpers ----------
 
+        /// <summary>The player's skills never pick another player on their own (반격 / 지정 대상 come through CurrentTarget).</summary>
+        private Func<Combatant, bool> AutoSkip => _host is PlayerController pc ? pc.AutoTargetSkip : null;
+
         private Combatant AimTarget(float range)
         {
             var preferred = _host?.CurrentTarget;
-            return preferred != null && !preferred.IsDead ? preferred : CombatantRegistry.FindNearestEnemy(_self, range);
+            if (preferred != null && !preferred.IsDead &&
+                CombatantRegistry.FlatDistance(transform.position, preferred.transform.position) <= range) return preferred;
+            return CombatantRegistry.FindNearestEnemy(_self, range, AutoSkip);
         }
 
         /// <summary>Skill in a slot (null if empty).</summary>
@@ -495,7 +500,7 @@ namespace ProjectJ.Gameplay
         /// <summary>The aimed enemy's position if within range, otherwise <paramref name="fallbackDistance"/> ahead.</summary>
         private Vector3 AimPoint(float range, float fallbackDistance)
         {
-            var target = CombatantRegistry.FindNearestEnemy(_self, range);
+            var target = AimTarget(range);
             return target != null ? target.transform.position : transform.position + FacingOrForward() * fallbackDistance;
         }
 

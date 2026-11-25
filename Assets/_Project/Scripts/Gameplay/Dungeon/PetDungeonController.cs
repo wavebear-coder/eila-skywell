@@ -170,6 +170,7 @@ namespace ProjectJ.Gameplay
                     if (LastRewards[i] > 0) _boot.Cosmetics.AddPetExpItems((PetExpItem)i, LastRewards[i]);
             }
             else LastRewards = new int[3];
+            Core.Missions.MissionEvents.Report(Core.Missions.MissionGoal.PetDungeon);
             SetState(PetDungeonState.Cleared);
         }
 

@@ -11,6 +11,8 @@ namespace ProjectJ.Gameplay
         public static EnhanceOutcome Attempt(ItemInstance item, Inventory bag, EquipmentSet wearer)
         {
             var outcome = Enhancement.Attempt(item, bag, Random);
+            if (outcome == EnhanceOutcome.Success || outcome == EnhanceOutcome.Failed)
+                Core.Missions.MissionEvents.Report(Core.Missions.MissionGoal.Enhance);
             if (outcome == EnhanceOutcome.Success && wearer != null && wearer.Contains(item)) wearer.NotifyChanged();
             return outcome;
         }

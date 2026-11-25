@@ -41,6 +41,8 @@ namespace ProjectJ.Core.Save
         public int LastTown = -1;
         /// <summary>외형 보관함: costumes, mounts, pets, 샘결정 and 뽑기권 (account-wide).</summary>
         public CosmeticCollection Cosmetics = new CosmeticCollection();
+        /// <summary>일일 · 주간 과제 (character mode: the server account's board).</summary>
+        public Missions.MissionBoard Missions = new Missions.MissionBoard();
 
         public ClassSave FindClass(int classId) => Classes.Find(c => c.ClassId == classId);
 

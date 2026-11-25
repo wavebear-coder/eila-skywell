@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -21,7 +22,7 @@ namespace ProjectJ.Gameplay
 
         internal static void Unregister(Combatant c) => All.Remove(c);
 
-        public static Combatant FindNearestEnemy(Combatant self, float maxRange = float.PositiveInfinity)
+        public static Combatant FindNearestEnemy(Combatant self, float maxRange = float.PositiveInfinity, Func<Combatant, bool> skip = null)
         {
             Combatant best = null;
             float bestSq = maxRange * maxRange;
@@ -30,6 +31,7 @@ namespace ProjectJ.Gameplay
             foreach (var c in All)
             {
                 if (c.IsDead || !self.IsEnemyOf(c) || SafeZone.IsSafe(c)) continue;
+                if (skip != null && skip(c)) continue;
                 float sq = FlatSqrDistance(p, c.transform.position);
                 if (sq <= bestSq)
                 {

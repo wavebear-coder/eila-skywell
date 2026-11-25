@@ -177,6 +177,7 @@ namespace ProjectJ.UI
                         "· 자동 분해: 주운 장비 중 선택 등급 이하를 바로 파편 조각으로 (더 좋은 장비·잠금은 제외)\n" +
                         "· 추적 범위: 자동 전투가 적을 찾아 쫓아가는 거리\n" +
                         "· 탐지 항목: 미니맵 옆 근처 탐지 목록에서 뺄 대상\n" +
+                        "· 적대 플레이어: 자동 전투는 먼저 공격해 온 플레이어에게만 반격 (침입 경고의 맞서기 / 피하기는 직접)\n" +
                         "· 자동 보급: 귀환하면 잡화상 모라에게 걸어가 자동 판매(▲·잠금 제외)와 HP 물약 구매 → 그래도 가방이 가득하면 창고지기 구스타에게 보관(▲·잠금 제외) → 자동 귀환이었으면 사냥터로 복귀";
             RefreshShake();
 
@@ -325,6 +326,7 @@ namespace ProjectJ.UI
             _storeLabel.text = GameSettings.AutoStore ? "판매 후 가득하면 창고 보관 ON" : "판매 후 가득하면 창고 보관 OFF";
             _returnBg.color = On(GameSettings.ReturnAfterSupply);
             _returnLabel.text = GameSettings.ReturnAfterSupply ? "보급 후 사냥터 복귀 ON" : "보급 후 사냥터 복귀 OFF";
+
         }
 
         public void Refresh()

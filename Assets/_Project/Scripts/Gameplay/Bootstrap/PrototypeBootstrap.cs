@@ -133,6 +133,10 @@ namespace ProjectJ.Gameplay
         public Storage Storage => SaveState.Storage ?? (SaveState.Storage = new Storage());
         /// <summary>외형 보관함: costumes, mounts, pets, 샘결정, 뽑기권 (account-wide, saved).</summary>
         public CosmeticCollection Cosmetics => SaveState.Cosmetics ?? (SaveState.Cosmetics = new CosmeticCollection());
+        /// <summary>일일 · 주간 과제 (account-wide in character mode, saved).</summary>
+        public Core.Missions.MissionBoard Missions => SaveState.Missions ?? (SaveState.Missions = new Core.Missions.MissionBoard());
+        /// <summary>Clock for 과제 resets (tests may swap it).</summary>
+        public Func<DateTime> MissionClock { get; set; } = () => DateTime.Now;
         /// <summary>Randomness for 뽑기 / 합성 (tests may swap it).</summary>
         public Core.Combat.IRandomSource CosmeticRandom { get; set; } = new Core.Combat.SystemRandomSource();
         private float _nextAutoPotion;
@@ -182,8 +186,23 @@ namespace ProjectJ.Gameplay
             Application.targetFrameRate = high ? 60 : 30;
         }
 
+        private void OnMissionEvent(Core.Missions.MissionGoal goal, int amount)
+        {
+            Missions.Roll(MissionClock());
+            Missions.Record(goal, amount);
+        }
+
+        /// <summary>과제: monsters the player kills.</summary>
+        private void OnAnyDiedForMissions(Combatant victim, Combatant killer)
+        {
+            if (victim == null || killer == null || Player == null || killer != Player.Self || victim.Team != Team.Monster) return;
+            OnMissionEvent(Core.Missions.MissionGoal.KillMonsters, 1);
+        }
+
         private void OnDestroy()
         {
+            Core.Missions.MissionEvents.Reported -= OnMissionEvent;
+            Combatant.AnyDied -= OnAnyDiedForMissions;
             if (_dirty) SaveNow();
             GameSettings.FrameRateChanged -= ApplyFrameRate;
             if (Instance == this) Instance = null;
@@ -541,6 +560,7 @@ namespace ProjectJ.Gameplay
                 // 오늘의 제작 · 펫 던전 daily limits by the whole account (daily.json). 창고 and the raid lockout are the character's.
                 var account = GameSession.Account;
                 SaveState.Cosmetics = account.Cosmetics;
+                SaveState.Missions = account.Missions ?? (account.Missions = new Core.Missions.MissionBoard());
                 GameSession.Daily = GameSession.Service.LoadDaily();
                 SaveState.Bag.ScrollDailyKey = GameSession.Daily.ScrollDayKey ?? "";
                 SaveState.Bag.ScrollDailyCrafted = GameSession.Daily.ScrollCrafted;
@@ -631,6 +651,10 @@ namespace ProjectJ.Gameplay
             Bag.Changed += MarkDirty;
             Cosmetics.Sanitize();
             Cosmetics.Changed += MarkDirty;
+            Missions.Roll(MissionClock());
+            Missions.Changed += MarkDirty;
+            Core.Missions.MissionEvents.Reported += OnMissionEvent;
+            Combatant.AnyDied += OnAnyDiedForMissions;
             Loot = gameObject.AddComponent<LootDropper>();
             Loot.Bag = Bag;
 

@@ -353,6 +353,7 @@ namespace ProjectJ.Gameplay
                 if (progression != null) progression.GainExp(RewardExp);
             }
             LastRewards = rewards;
+            Core.Missions.MissionEvents.Report(Core.Missions.MissionGoal.Raid);
             SetState(RaidState.Victory);
         }
 

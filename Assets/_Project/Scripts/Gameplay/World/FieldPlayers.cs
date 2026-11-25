@@ -16,7 +16,9 @@ namespace ProjectJ.Gameplay
     }
 
     /// <summary>
-    /// PvP 기초: AI 다른 플레이어 around the hunting spot the player is in. Every spot gets one 호의 플레이어 (hunts monsters,
+    /// PvP 기초: AI 다른 플레이어. 침입: a living 적대 플레이어 near the player starts hunting the player after
+    /// <see cref="InvadeDelay"/> s (침입 경고 on the HUD: 맞서기 / 피하기); it gives up when the player dies, reaches a town or
+    /// gets more than <see cref="InvadeRange"/> m away, and tries again later. around the hunting spot the player is in. Every spot gets one 호의 플레이어 (hunts monsters,
     /// fights 적대 플레이어); spots from Lv.<see cref="PvpRules.MinHostileLevel"/> also get one 적대 플레이어 (attacks the player,
     /// 호의 플레이어 and monsters). They spawn when the player comes near, despawn far away and come back 45 s after dying.
     /// </summary>
@@ -28,6 +30,13 @@ namespace ProjectJ.Gameplay
         public const float CorpseTime = 4f;
         public const ItemGrade GearGrade = ItemGrade.Rare;
         public const int GearEnhance = 5;
+        public const float InvadeRange = 60f;
+
+        /// <summary>Seconds a 적대 플레이어 waits near the player before 침입 (tests set 0).</summary>
+        public float InvadeDelay = 20f;
+
+        /// <summary>Fired when a 적대 플레이어 starts hunting the player.</summary>
+        public event System.Action<Combatant> InvasionStarted;
 
         private static readonly string[] HostileNames = { "붉은송곳니", "검은까마귀", "흑철", "핏빛달", "그림자칼", "독사", "잿빛늑대", "폭풍도끼" };
         private static readonly string[] FriendlyNames = { "푸른바람", "햇살", "들꽃", "은방울", "새벽별", "솔향", "하늘빛", "봄비" };
@@ -40,10 +49,23 @@ namespace ProjectJ.Gameplay
             public Combatant Unit;
             public float DiedAt = -1f;
             public int Spawns;
+            public float InvadeAt;
+            public bool Invading;
         }
 
         private readonly List<Slot> _slots = new List<Slot>();
         private float _nextTick;
+
+        /// <summary>The 적대 플레이어 currently hunting the player (null = no 침입).</summary>
+        public Combatant Invader
+        {
+            get
+            {
+                foreach (var s in _slots)
+                    if (s.Invading && s.Unit != null && !s.Unit.IsDead) return s.Unit;
+                return null;
+            }
+        }
 
         public int ActiveCount
         {
@@ -89,6 +111,7 @@ namespace ProjectJ.Gameplay
                     }
                 }
                 if (s.Unit == null && (s.DiedAt < 0f || Time.time - s.DiedAt >= RespawnDelay)) Spawn(boot, s);
+                if (s.Hostile) UpdateInvasion(s, player);
             }
 
             if (boot.InInstance) return;
@@ -98,6 +121,24 @@ namespace ProjectJ.Gameplay
                 if (s.Level == spot.Level && s.SpotPos == spot.Position) return;
             AddSlot(boot, spot, false);
             if (PvpRules.SpotHasHostile(spot.Level)) AddSlot(boot, spot, true);
+        }
+
+        private void UpdateInvasion(Slot s, PlayerController player)
+        {
+            var me = player.Self;
+            bool alive = s.Unit != null && !s.Unit.IsDead;
+            bool reachable = alive && me != null && !me.IsDead && !SafeZone.IsSafe(me) && !PrototypeBootstrap.Instance.InInstance &&
+                             CombatantRegistry.FlatDistance(me.transform.position, s.Unit.transform.position) <= InvadeRange;
+            if (s.Invading)
+            {
+                if (reachable) return;
+                s.Invading = false; // gave up (player dead / in town / ran away) — try again later
+                s.InvadeAt = Time.time + InvadeDelay;
+                return;
+            }
+            if (!reachable || Time.time < s.InvadeAt) return;
+            s.Invading = true;
+            InvasionStarted?.Invoke(s.Unit);
         }
 
         private void AddSlot(PrototypeBootstrap boot, HuntingSpot spot, bool hostile)
@@ -118,6 +159,8 @@ namespace ProjectJ.Gameplay
             int seed = s.Level * 7 + (s.Hostile ? 3 : 0) + s.Spawns * 5;
             s.Spawns++;
             s.DiedAt = -1f;
+            s.Invading = false;
+            s.InvadeAt = Time.time + InvadeDelay;
             var data = classes[seed % classes.Count];
             var names = s.Hostile ? HostileNames : FriendlyNames;
             string nick = names[(s.Level + s.Spawns) % names.Length];
@@ -139,6 +182,12 @@ namespace ProjectJ.Gameplay
             ai.Role = CompanionController.RoleFor(data.Id);
             ai.RangedBasicAttack = data.RangedBasicAttack;
             ai.TracerColor = s.Hostile ? new Color(1f, 0.55f, 0.2f) : Color.Lerp(data.Color, Color.white, 0.4f);
+            if (s.Hostile)
+                ai.HuntTarget = () =>
+                {
+                    var me = PrototypeBootstrap.Player != null ? PrototypeBootstrap.Player.Self : null;
+                    return s.Invading && me != null && !SafeZone.IsSafe(me) ? me : null; // 마을 안: no PvP, stop at once
+                };
 
             var caster = unit.gameObject.AddComponent<SkillCaster>();
             caster.ReadKeyboard = false;

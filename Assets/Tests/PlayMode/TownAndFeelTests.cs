@@ -76,6 +76,26 @@ namespace ProjectJ.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator FieldMonsters_ArePassive_OnlyFightBack()
+        {
+            yield return Boot();
+            Player.Teleport(new Vector3(7f, 0f, 0f));
+            var monster = SpawnMonster(new Vector3(8.5f, 0f, 0f)); // right next to the player
+            var ai = monster.GetComponent<MonsterController>();
+            Assert.IsTrue(ai.Passive, "필드 몬스터 = 비선공");
+            GameSettings.AutoCombat = false;
+            yield return new WaitForSeconds(1.5f);
+            Assert.AreEqual(Player.Self.Stats.MaxHealth, Player.Self.Health, 1e-3, "먼저 공격하지 않음");
+            Assert.AreEqual(MonsterState.Idle, ai.State);
+
+            monster.ReceiveDamage(new ProjectJ.Core.Combat.DamageResult(1, false), Player.Self);
+            yield return new WaitForSeconds(0.3f);
+            Assert.That(ai.State == MonsterState.Attack || ai.State == MonsterState.Chase, "맞으면 반격");
+            yield return new WaitForSeconds(2.5f);
+            Assert.Less(Player.Self.Health, Player.Self.Stats.MaxHealth, "반격으로 피해");
+        }
+
+        [UnityTest]
         public IEnumerator MonsterChasing_GivesUpWhenPlayerReachesTown()
         {
             yield return Boot();
@@ -83,8 +103,9 @@ namespace ProjectJ.Tests.PlayMode
             var monster = SpawnMonster(new Vector3(9f, 0f, 0f));
             var ai = monster.GetComponent<MonsterController>();
             GameSettings.AutoCombat = false; // the player just stands there and gets hit
+            monster.ReceiveDamage(new ProjectJ.Core.Combat.DamageResult(1, false), Player.Self); // 비선공: provoke it first
             yield return new WaitForSeconds(1.5f);
-            Assert.Less(Player.Self.Health, Player.Self.Stats.MaxHealth, "outside town the monster attacks");
+            Assert.Less(Player.Self.Health, Player.Self.Stats.MaxHealth, "outside town the provoked monster attacks");
 
             Player.Teleport(Vector3.zero);
             yield return new WaitForSeconds(0.3f);

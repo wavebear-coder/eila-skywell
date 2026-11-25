@@ -104,6 +104,7 @@ namespace ProjectJ.Core.Items
             shards = ItemInstance.RollDismantleShards(random ?? DismantleRandom);
             Shards += shards;
             Changed?.Invoke();
+            Missions.MissionEvents.Report(Missions.MissionGoal.Dismantle);
             return true;
         }
 
@@ -152,6 +153,7 @@ namespace ProjectJ.Core.Items
             }
             Shards += shards;
             if (list.Count > 0) Changed?.Invoke();
+            Missions.MissionEvents.Report(Missions.MissionGoal.Dismantle, list.Count);
             return (list.Count, shards);
         }
 

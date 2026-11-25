@@ -102,6 +102,9 @@ namespace ProjectJ.UI
         private InventoryPanel _inventoryPanel;
         private EnhancePanel _enhancePanel;
         private PetDungeonPanel _petDungeonPanel;
+        private MissionPanel _missionPanel;
+        private InvasionAlert _invasion;
+        private Image _missionDot;
         private RaidEntryPanel _raidPanel;
         private SettingsPanel _settingsPanel;
         private RaidOverlay _raidOverlay;
@@ -143,6 +146,10 @@ namespace ProjectJ.UI
             BuildRecall();
             _miniMap = new MiniMap(_canvas, Toast);
             _detection = new DetectionPanel(_canvas, Toast);
+            _invasion = new InvasionAlert(_canvas, Toast, () =>
+            {
+                if (_controller != null && !_controller.IsRecalling) OnRecallPressed(); // 피하기 = 귀환
+            });
             BuildPotionButtons();
             BuildTalkButton();
             _raidOverlay = new RaidOverlay(_canvas); // below the modal panels
@@ -155,6 +162,8 @@ namespace ProjectJ.UI
             _settingsPanel = new SettingsPanel(_canvas);
             _petDungeonPanel = new PetDungeonPanel(_canvas);
             _petDungeonPanel.Message += Toast;
+            _missionPanel = new MissionPanel(_canvas);
+            _missionPanel.Message += Toast;
             _enhancePanel = new EnhancePanel(_canvas);
             _enhancePanel.Message += Toast;
             _enhancePanel.Changed += () => _inventoryPanel.Refresh();
@@ -513,6 +522,8 @@ namespace ProjectJ.UI
             UpdateToasts();
             _enhancePanel.Tick();
             _petDungeonPanel.Tick();
+            _missionPanel.Tick();
+            UpdateMissionDot();
             _upgradePrompt.Tick();
             _levelUpPrompt.Tick();
             _gachaPanel.Tick();
@@ -526,6 +537,7 @@ namespace ProjectJ.UI
             _miniMap.Tick(_controller);
             var detectBoot = PrototypeBootstrap.Instance;
             _detection.Tick(_controller, detectBoot != null && !detectBoot.InInstance);
+            _invasion.Tick(_controller, detectBoot != null && detectBoot.FieldPlayers != null ? detectBoot.FieldPlayers.Invader : null);
             if (_player == null) return;
             UpdateLocation();
 
@@ -651,7 +663,7 @@ namespace ProjectJ.UI
                         break;
                     }
             _bagDot.enabled = any;
-            if (_menuDot != null) _menuDot.enabled = any && !_menuDrawer.activeSelf;
+            RefreshMenuDot();
         }
 
         /// <summary>사냥터 복귀: shown in town once a hunting spot is remembered.</summary>
@@ -1080,6 +1092,13 @@ namespace ProjectJ.UI
             var petDungeon = NewButton(drawer, "PetDungeonButton", "펫 던전", 26, new Color(0.2f, 0.42f, 0.32f, 0.95f), Close(() => _petDungeonPanel.SetOpen(!_petDungeonPanel.IsOpen)));
             Anchor(petDungeon.background.rectTransform, new Vector2(0f, 1f), Next(), MenuSize);
 
+            var missions = NewButton(drawer, "MissionButton", "과제", 28, new Color(0.45f, 0.38f, 0.12f, 0.95f), Close(() => _missionPanel.SetOpen(!_missionPanel.IsOpen)));
+            Anchor(missions.background.rectTransform, new Vector2(0f, 1f), Next(), MenuSize);
+            _missionDot = NewImage("MissionDot", missions.background.transform, new Color(1f, 0.25f, 0.2f), PlaceholderSprites.SoftCircle);
+            Anchor(_missionDot.rectTransform, new Vector2(1f, 1f), new Vector2(-6f, -6f), new Vector2(26f, 26f));
+            _missionDot.raycastTarget = false;
+            _missionDot.enabled = false;
+
             var settings = NewButton(drawer, "SettingsButton", "설정", 28, c, Close(() => _settingsPanel.SetOpen(!_settingsPanel.IsOpen)));
             Anchor(settings.background.rectTransform, new Vector2(0f, 1f), Next(), MenuSize);
 
@@ -1095,7 +1114,33 @@ namespace ProjectJ.UI
             _returnButton.SetActive(false);
         }
 
-        private const int DrawerColumns = 4, DrawerItems = 11;
+        private const int DrawerColumns = 4, DrawerItems = 12;
+
+        /// <summary>메뉴 red dot while closed: a bag upgrade or a 과제 reward waiting.</summary>
+        private void RefreshMenuDot()
+        {
+            if (_menuDot == null || _menuDrawer == null) return;
+            bool any = (_bagDot != null && _bagDot.enabled) || (_missionDot != null && _missionDot.enabled);
+            _menuDot.enabled = any && !_menuDrawer.activeSelf;
+        }
+
+        private float _nextMissionDot;
+
+        private void UpdateMissionDot()
+        {
+            if (_missionDot == null || Time.unscaledTime < _nextMissionDot) return;
+            _nextMissionDot = Time.unscaledTime + 0.5f;
+            var boot = PrototypeBootstrap.Instance;
+            bool any = false;
+            if (boot != null)
+            {
+                boot.Missions.Roll(boot.MissionClock());
+                any = boot.Missions.HasClaimable;
+            }
+            if (_missionDot.enabled == any) return;
+            _missionDot.enabled = any;
+            RefreshMenuDot();
+        }
 
         /// <summary>Drawer slot → button centre, relative to the drawer's top-left (4 columns, 65 per row).</summary>
         private static Vector2 DrawerPos(int slot) => new Vector2(10f + 75f + 150f * (slot % DrawerColumns), -10f - 29f - 65f * (slot / DrawerColumns));
@@ -1111,7 +1156,7 @@ namespace ProjectJ.UI
                 _menuDrawer.transform.SetAsLastSibling();
             }
             if (_menuLabel != null) _menuLabel.text = open ? "닫기" : "메뉴";
-            if (_menuDot != null && _bagDot != null) _menuDot.enabled = !open && _bagDot.enabled;
+            RefreshMenuDot();
         }
 
         /// <summary>강화 탭: enhance the current character's worn and bag equipment anywhere (no NPC).</summary>

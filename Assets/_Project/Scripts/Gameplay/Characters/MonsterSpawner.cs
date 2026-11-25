@@ -17,6 +17,8 @@ namespace ProjectJ.Gameplay
         [Range(0f, 180f)] public float GapWidthDeg;
         [Tooltip("Monsters sleep (deactivated) while the player is farther than this from the spawner. 0 = always active.")]
         [Min(0f)] public float ActiveRange;
+        [Tooltip("비선공: monsters only fight whoever attacks them (field monsters). Off = they attack anyone in aggro range.")]
+        public bool Passive = true;
 
         private const float ActiveCheckInterval = 0.5f;
         private float _nextActiveCheck;
@@ -47,6 +49,7 @@ namespace ProjectJ.Gameplay
             unit.transform.SetParent(transform, true);
             var ai = unit.gameObject.AddComponent<MonsterController>();
             ai.Home = position;
+            ai.Passive = Passive;
             int index = _units.Count;
             _units.Add((unit, -1f));
             unit.Died += () => _units[index] = (unit, Time.time);
