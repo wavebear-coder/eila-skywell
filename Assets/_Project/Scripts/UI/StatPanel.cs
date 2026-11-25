@@ -137,6 +137,7 @@ namespace ProjectJ.UI
                     Row("스킬 방어력 무시(수치)", $"{s.SkillPenetration:0}");
                     Row("일반공격력 증가율", Plus(s.BasicPowerBonus));
                     Row("스킬공격력 증가율", Plus(s.SkillPowerBonus));
+                    Row("PvP 공격력", Plus(s.PvpAttack));
                     Row("명중", $"{s.Accuracy * StatRatings.AccuracyPerPercent * 100f:0} <size=20>({s.Accuracy * 100f:0.#}%)</size>");
                     Row("일반공격 명중", Plus(s.BasicAccuracy));
                     Row("스킬 명중", Plus(s.SkillAccuracy));
@@ -157,6 +158,8 @@ namespace ProjectJ.UI
                     Row("스킬 방어력 증가율", Plus(s.SkillDefenseBonus));
                     Row("일반공격력 무시", $"{s.BasicAttackIgnore:0}");
                     Row("스킬공격력 무시", $"{s.SkillAttackIgnore:0}");
+                    Row("공격력 무시율", Pct(s.AttackIgnore));
+                    Row("PvP 방어력", Plus(s.PvpDefense));
                     Row("받는 피해 감소", Pct(s.DamageReduction));
                     Row("일반공격 받는 피해 감소", Pct(s.BasicDamageReduction));
                     Row("스킬 받는 피해 감소", Pct(s.SkillDamageReduction));

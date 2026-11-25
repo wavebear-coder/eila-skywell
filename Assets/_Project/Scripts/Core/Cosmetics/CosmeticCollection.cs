@@ -9,7 +9,7 @@ namespace ProjectJ.Core.Cosmetics
     public static class CosmeticRules
     {
         /// <summary>뽑기 등급 확률 (%), index = grade 노말 … 신화. Shown in the shop (확률 공개).</summary>
-        public static readonly float[] GachaRates = { 64.948f, 20f, 14f, 1f, 0.05f, 0.002f };
+        public static readonly float[] GachaRates = { 73.948f, 20f, 5f, 1f, 0.05f, 0.002f };
 
         /// <summary>합성: this many of one kind and grade go in…</summary>
         public const int MergeCount = 4;

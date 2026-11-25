@@ -466,46 +466,49 @@ namespace ProjectJ.Core.Cosmetics
         private static readonly float[] PetDeepRating = { 0, 0, 40, 55, 70, 100 };
         /// <summary>펫 특화 옵션 (전설부터 1줄, 종류마다 고정): 전설 3% / 신화 6%.</summary>
         private static readonly float[] PetSpecialPct = { 0, 0, 0, 0, 3, 6 };
+        /// <summary>펫 기본 옵션 (일반/스킬 공격력 · 방어력 중 종류마다 2개) 신화 Lv.30 값; 낮은 등급은 GradeCurve.</summary>
+        private const float PetBaseMythic = 220f;
 
         /// <summary>
         /// One species' option table: 기본 2줄 (level-scaled), 심화 2줄 (명중 · 회피 · HP 자연 회복 · MP 자연 회복 중 2개),
-        /// 특화 1줄. Values per grade; 0 = not on that grade.
+        /// 특화 2줄 (종류별 특화 + PvP 공격력 / 방어력 %). Values per grade; 0 = not on that grade.
         /// </summary>
         public static CostumeOption[] PetOptions(PetSpecies s)
         {
             CostumeOption Deep(ItemStat stat) =>
                 Opt(stat, stat == ItemStat.Accuracy || stat == ItemStat.Evasion ? PetDeepRating : DeepRegen);
+            CostumeOption Base(ItemStat stat) => Opt(stat, CurveUp(PetBaseMythic, 5));
             switch (s)
             {
                 case PetSpecies.ShardFox:
                     return new[]
                     {
-                        Opt(ItemStat.Penetration, Curve(120f, 0)), Opt(ItemStat.HitRatePct, Curve(10f, 1)),
-                        Deep(ItemStat.Accuracy), Deep(ItemStat.Evasion), Opt(ItemStat.ArmorIgnorePct, PetSpecialPct),
+                        Base(ItemStat.BasicAttackPower), Base(ItemStat.SkillAttackPower),
+                        Deep(ItemStat.Evasion), Deep(ItemStat.MpRegenFlat), Opt(ItemStat.ArmorIgnorePct, PetSpecialPct), Opt(ItemStat.PvpAttackPct, PetSpecialPct),
                     };
                 case PetSpecies.MossTurtle:
                     return new[]
                     {
-                        Opt(ItemStat.Defense, CurveUp(220f, 5)), Opt(ItemStat.DamageReductionPct, Curve(10f, 1)),
-                        Deep(ItemStat.Evasion), Deep(ItemStat.HpRegenFlat), Opt(ItemStat.MaxHealthPct, PetSpecialPct),
+                        Base(ItemStat.BasicDefense), Base(ItemStat.SkillDefense),
+                        Deep(ItemStat.Evasion), Deep(ItemStat.HpRegenFlat), Opt(ItemStat.AttackIgnorePct, PetSpecialPct), Opt(ItemStat.PvpDefensePct, PetSpecialPct),
                     };
                 case PetSpecies.StarOwl:
                     return new[]
                     {
-                        Opt(ItemStat.Crit, Curve(180f, 0)), Opt(ItemStat.SkillDamagePct, Curve(10f, 1)),
-                        Deep(ItemStat.Accuracy), Deep(ItemStat.MpRegenFlat), Opt(ItemStat.CritDamagePct, PetSpecialPct),
+                        Base(ItemStat.SkillAttackPower), Base(ItemStat.SkillDefense),
+                        Deep(ItemStat.Accuracy), Deep(ItemStat.MpRegenFlat), Opt(ItemStat.CritDamagePct, PetSpecialPct), Opt(ItemStat.PvpAttackPct, PetSpecialPct),
                     };
                 case PetSpecies.SpringSprite:
                     return new[]
                     {
-                        Opt(ItemStat.HpRegenPct, Curve(3f, 2)), Opt(ItemStat.PotionHealFlat, CurveUp(110f, 5)),
-                        Deep(ItemStat.HpRegenFlat), Deep(ItemStat.MpRegenFlat), Opt(ItemStat.HealingReceivedPct, PetSpecialPct),
+                        Base(ItemStat.SkillAttackPower), Base(ItemStat.BasicDefense),
+                        Deep(ItemStat.MpRegenFlat), Deep(ItemStat.Evasion), Opt(ItemStat.SkillDamagePct, PetSpecialPct), Opt(ItemStat.PvpDefensePct, PetSpecialPct),
                     };
                 default:
                     return new[]
                     {
-                        Opt(ItemStat.Attack, CurveUp(220f, 5)), Opt(ItemStat.BasicAttackDamagePct, Curve(10f, 1)),
-                        Deep(ItemStat.Accuracy), Deep(ItemStat.HpRegenFlat), Opt(ItemStat.BossDamagePct, PetSpecialPct),
+                        Base(ItemStat.BasicAttackPower), Base(ItemStat.BasicDefense),
+                        Deep(ItemStat.Accuracy), Deep(ItemStat.HpRegenFlat), Opt(ItemStat.BossDamagePct, PetSpecialPct), Opt(ItemStat.PvpAttackPct, PetSpecialPct),
                     };
             }
         }
@@ -519,15 +522,15 @@ namespace ProjectJ.Core.Cosmetics
             switch (s)
             {
                 case PetSpecies.ShardFox:
-                    return (stats.ToArray(), "단단한 결정도 꿰뚫는 이빨을 가진 여우. 관통 · 명중률 · 방어 무시.", new[] { 1f, 0.6f, 0.3f });
+                    return (stats.ToArray(), "단단한 결정도 꿰뚫는 이빨을 가진 여우. 일반공격력 · 스킬공격력 · 방어력 무시.", new[] { 1f, 0.6f, 0.3f });
                 case PetSpecies.MossTurtle:
-                    return (stats.ToArray(), "등에 이끼 정원을 지고 다니는 거북. 방어 · 받는 피해 감소 · 최대 HP.", new[] { 0.45f, 0.75f, 0.4f });
+                    return (stats.ToArray(), "등에 이끼 정원을 지고 다니는 거북. 일반 · 스킬 방어력 · 공격력 무시.", new[] { 0.45f, 0.75f, 0.4f });
                 case PetSpecies.StarOwl:
-                    return (stats.ToArray(), "밤하늘 별자리를 읽는 올빼미. 치명타 · 스킬 피해 · 치명타 피해.", new[] { 0.55f, 0.6f, 1f });
+                    return (stats.ToArray(), "밤하늘 별자리를 읽는 올빼미. 스킬공격력 · 스킬 방어력 · 치명타 피해.", new[] { 0.55f, 0.6f, 1f });
                 case PetSpecies.SpringSprite:
-                    return (stats.ToArray(), "샘물이 모여 태어난 작은 정령. HP 재생 · 물약 회복량 · 받는 회복량.", new[] { 0.4f, 0.9f, 1f });
+                    return (stats.ToArray(), "샘물이 모여 태어난 작은 정령. 스킬공격력 · 일반 방어력 · 스킬 피해.", new[] { 0.4f, 0.9f, 1f });
                 default:
-                    return (stats.ToArray(), "꼬리에 꺼지지 않는 불씨를 단 도마뱀. 공격력 · 일반 공격 피해 · 보스 피해.", new[] { 1f, 0.4f, 0.3f });
+                    return (stats.ToArray(), "꼬리에 꺼지지 않는 불씨를 단 도마뱀. 일반공격력 · 일반 방어력 · 보스 피해.", new[] { 1f, 0.4f, 0.3f });
             }
         }
     }

@@ -173,6 +173,12 @@ namespace ProjectJ.Core.Items
         SkillAttackIgnore,
         /// <summary>방어력 무시율 %: both basic and skill hits ignore this share of the target's defense (펫 특화).</summary>
         ArmorIgnorePct,
+        /// <summary>공격력 무시율 %: attackers' attack power on every hit against you is lowered by this share (펫 특화).</summary>
+        AttackIgnorePct,
+        /// <summary>PvP 공격력 %: more damage dealt to players only (PvP 미구현 — 지금은 표시만; 펫 특화).</summary>
+        PvpAttackPct,
+        /// <summary>PvP 방어력 %: less damage taken from players only (PvP 미구현 — 지금은 표시만; 펫 특화).</summary>
+        PvpDefensePct,
     }
 
     /// <summary>Stat window tabs (GDD §5.2): 공격 / 방어 / 보조. Legacy = removed 1차 스탯.</summary>
@@ -265,13 +271,13 @@ namespace ProjectJ.Core.Items
 
     public static class ItemStats
     {
-        public const int Count = (int)ItemStat.ArmorIgnorePct + 1;
+        public const int Count = (int)ItemStat.PvpDefensePct + 1;
 
         /// <summary>HP/MP 재생 values are "% per this many seconds".</summary>
         public const float RegenPeriodSeconds = 5f;
 
         /// <summary>Caps (as fractions).</summary>
-        public const float MaxCooldownReduction = 0.5f, MaxDamageReduction = 0.3f, MaxArmorIgnore = 0.5f,
+        public const float MaxCooldownReduction = 0.5f, MaxDamageReduction = 0.3f, MaxArmorIgnore = 0.5f, MaxAttackIgnore = 0.3f,
             MaxStatusDurationReduction = 0.5f, MaxManaCostReduction = 0.5f;
 
         public static bool IsLegacy(ItemStat stat) => stat >= ItemStat.Strength && stat <= ItemStat.Luck;
@@ -359,6 +365,8 @@ namespace ProjectJ.Core.Items
                 case ItemStat.SkillDefensePct:
                 case ItemStat.BasicAttackIgnore:
                 case ItemStat.SkillAttackIgnore:
+                case ItemStat.AttackIgnorePct:
+                case ItemStat.PvpDefensePct:
                     return StatCategory.Defense;
                 case ItemStat.MaxHealth:
                 case ItemStat.MaxHealthPct:
@@ -465,6 +473,9 @@ namespace ProjectJ.Core.Items
                 case ItemStat.BasicAttackIgnore: return "일반공격력 무시";
                 case ItemStat.SkillAttackIgnore: return "스킬공격력 무시";
                 case ItemStat.ArmorIgnorePct: return "방어력 무시율";
+                case ItemStat.AttackIgnorePct: return "공격력 무시율";
+                case ItemStat.PvpAttackPct: return "PvP 공격력";
+                case ItemStat.PvpDefensePct: return "PvP 방어력";
                 case ItemStat.Strength: return "힘";
                 case ItemStat.Agility: return "민첩";
                 case ItemStat.Intelligence: return "지능";

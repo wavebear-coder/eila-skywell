@@ -58,6 +58,9 @@ namespace ProjectJ.Core.Items
             s.SkillDefenseBonus += P(ItemStat.SkillDefensePct);
             s.BasicAttackIgnore += this[ItemStat.BasicAttackIgnore];
             s.SkillAttackIgnore += this[ItemStat.SkillAttackIgnore];
+            s.AttackIgnore = Math.Min(ItemStats.MaxAttackIgnore, s.AttackIgnore + P(ItemStat.AttackIgnorePct));
+            s.PvpAttack += P(ItemStat.PvpAttackPct);
+            s.PvpDefense += P(ItemStat.PvpDefensePct);
             s.BasicDefense += this[ItemStat.BasicDefense];
             s.SkillDefense += this[ItemStat.SkillDefense];
             s.DamageReduction = Math.Min(ItemStats.MaxDamageReduction, s.DamageReduction + P(ItemStat.DamageReductionPct));

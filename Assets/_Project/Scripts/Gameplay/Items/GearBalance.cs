@@ -123,7 +123,7 @@ namespace ProjectJ.Gameplay
         /// </summary>
         public static float ExpectedHit(CombatStats a, CombatStats d, bool basic)
         {
-            float atk = Math.Max(0f, (a.Attack + (basic ? a.BasicAttackPower : a.SkillAttackPower)) * (1f + (basic ? a.BasicPowerBonus : a.SkillPowerBonus))
+            float atk = Math.Max(0f, (a.Attack + (basic ? a.BasicAttackPower : a.SkillAttackPower)) * (1f + (basic ? a.BasicPowerBonus : a.SkillPowerBonus)) * (1f - d.AttackIgnore)
                                      - (basic ? d.BasicAttackIgnore : d.SkillAttackIgnore));
             float crit = Math.Max(0f, Math.Min(StatFormula.MaxCritChance, a.CritChance + (basic ? a.BasicCritChance : a.SkillCritChance)
                                                                          - d.CritResist - (basic ? d.BasicCritResist : d.SkillCritResist)));

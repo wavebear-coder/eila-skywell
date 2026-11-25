@@ -45,7 +45,7 @@ namespace ProjectJ.Gameplay
             }
 
             var atk = attacker != null ? EffectiveAttack(attacker, defender) : CombatStats.Default;
-            atk.Attack = Mathf.Max(0f, (atk.Attack + (basic ? atk.BasicAttackPower : atk.SkillAttackPower)) * (1f + (basic ? atk.BasicPowerBonus : atk.SkillPowerBonus))
+            atk.Attack = Mathf.Max(0f, (atk.Attack + (basic ? atk.BasicAttackPower : atk.SkillAttackPower)) * (1f + (basic ? atk.BasicPowerBonus : atk.SkillPowerBonus)) * (1f - def.AttackIgnore)
                                        - (basic ? def.BasicAttackIgnore : def.SkillAttackIgnore));
             float resist = def.CritResist + (basic ? def.BasicCritResist : def.SkillCritResist);
             atk.CritChance = Mathf.Clamp(atk.CritChance + (basic ? atk.BasicCritChance : atk.SkillCritChance) - resist, 0f, Core.Growth.StatFormula.MaxCritChance);

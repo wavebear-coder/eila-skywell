@@ -90,6 +90,11 @@ namespace ProjectJ.Core.Combat
         /// <summary>일반 / 스킬 공격력 무시: lowers the attacker's attack power against you (before defense).</summary>
         public float BasicAttackIgnore;
         public float SkillAttackIgnore;
+        /// <summary>공격력 무시율: share of the attacker's attack power ignored on every hit against you.</summary>
+        public float AttackIgnore;
+        /// <summary>PvP 공격력 / 방어력 (fractions): damage dealt to / taken from players only (PvP 미구현).</summary>
+        public float PvpAttack;
+        public float PvpDefense;
         /// <summary>Flat HP added to every HP potion.</summary>
         public float PotionHealFlat;
         /// <summary>Flat HP / MP restored every natural-regen pulse (15 s).</summary>

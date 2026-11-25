@@ -217,6 +217,19 @@ namespace ProjectJ.Tests.EditMode
             guard = d;
             guard.SkillDefenseBonus = 0.07f;
             Assert.Less(ProjectJ.Gameplay.GearBalance.ExpectedHit(a, guard, false), ProjectJ.Gameplay.GearBalance.ExpectedHit(a, d, false), "스킬 방어력 증가율");
+            guard = d;
+            guard.AttackIgnore = 0.06f;
+            Assert.AreEqual(plain * 0.94f, ProjectJ.Gameplay.GearBalance.ExpectedHit(a, guard, true), plain * 1e-4f, "공격력 무시율 (일반)");
+            float skill = ProjectJ.Gameplay.GearBalance.ExpectedHit(a, d, false);
+            Assert.AreEqual(skill * 0.94f, ProjectJ.Gameplay.GearBalance.ExpectedHit(a, guard, false), skill * 1e-4f, "공격력 무시율 (스킬)");
+            var bonus = new StatBonus();
+            bonus.Add(ItemStat.AttackIgnorePct, 6f);
+            bonus.Add(ItemStat.PvpAttackPct, 6f);
+            bonus.Add(ItemStat.PvpDefensePct, 6f);
+            var applied = bonus.ApplyTo(new CombatStats());
+            Assert.AreEqual(0.06f, applied.AttackIgnore, 1e-5f);
+            Assert.AreEqual(0.06f, applied.PvpAttack, 1e-5f);
+            Assert.AreEqual(0.06f, applied.PvpDefense, 1e-5f);
         }
 
         [Test]
@@ -233,11 +246,12 @@ namespace ProjectJ.Tests.EditMode
         {
             Assert.AreEqual(100f, CosmeticRules.GachaRates.Sum(), 1e-3f);
             Assert.AreEqual(ItemGrade.Normal, Gacha.RollGrade(new FixedRandom(0f)));
-            Assert.AreEqual(ItemGrade.Normal, Gacha.RollGrade(new FixedRandom(0.6f)), "노말 64.948%");
-            Assert.AreEqual(ItemGrade.Magic, Gacha.RollGrade(new FixedRandom(0.7f)));
+            Assert.AreEqual(ItemGrade.Normal, Gacha.RollGrade(new FixedRandom(0.6f)), "노말 73.948%");
+            Assert.AreEqual(ItemGrade.Magic, Gacha.RollGrade(new FixedRandom(0.8f)));
+            Assert.AreEqual(ItemGrade.Rare, Gacha.RollGrade(new FixedRandom(0.96f)), "고급 5%");
             Assert.AreEqual(ItemGrade.Legendary, Gacha.RollGrade(new FixedRandom(0.9997f)));
             Assert.AreEqual(ItemGrade.Mythic, Gacha.RollGrade(new FixedRandom(0.99999f)));
-            CollectionAssert.AreEqual(new[] { 64.948f, 20f, 14f, 1f, 0.05f, 0.002f }, CosmeticRules.GachaRates);
+            CollectionAssert.AreEqual(new[] { 73.948f, 20f, 5f, 1f, 0.05f, 0.002f }, CosmeticRules.GachaRates);
             CollectionAssert.AreEqual(new[] { 0.3f, 0.15f, 0.11f, 0.1f, 0.05f }, CosmeticRules.MergeSuccess);
         }
 
@@ -369,14 +383,14 @@ namespace ProjectJ.Tests.EditMode
             var max = new StatBonus();
             c.AddBonusTo(ref max);
             Assert.AreEqual(1f, CosmeticRules.PetStatScale(CosmeticRules.PetMaxLevel), 1e-5f, "기본 option values are the MAX values");
-            Assert.AreEqual(max[ItemStat.Attack] * CosmeticRules.PetStatScale(1), lv1[ItemStat.Attack], 1e-3f);
-            Assert.AreEqual(2.45f, max[ItemStat.Attack] / lv1[ItemStat.Attack], 1e-3f, "Lv.30 = ×2.45 of Lv.1");
-            Assert.Greater(max[ItemStat.BasicAttackDamagePct], lv1[ItemStat.BasicAttackDamagePct]);
+            Assert.AreEqual(max[ItemStat.BasicAttackPower] * CosmeticRules.PetStatScale(1), lv1[ItemStat.BasicAttackPower], 1e-3f);
+            Assert.AreEqual(2.45f, max[ItemStat.BasicAttackPower] / lv1[ItemStat.BasicAttackPower], 1e-3f, "Lv.30 = ×2.45 of Lv.1");
+            Assert.Greater(max[ItemStat.BasicDefense], lv1[ItemStat.BasicDefense]);
         }
 
         /// <summary>
         /// 펫 options: 기본 2줄 (신화 MAX = the values below, lower grades on the costume grade curve, level-scaled),
-        /// 심화 2줄 from 고급 (명중 · 회피 · HP / MP 자연 회복 중 2개, per species), 특화 1줄 from 전설 (3% / 6%, fixed).
+        /// 심화 2줄 from 고급 (명중 · 회피 · HP / MP 자연 회복 중 2개, per species), 특화 2줄 from 전설 (종류별 + PvP 공격력/방어력 %, 3% / 6%, fixed).
         /// </summary>
         [Test]
         public void Pets_MythicMaxValues_DeepFromRare_SpecialFromLegendary()
@@ -388,16 +402,35 @@ namespace ProjectJ.Tests.EditMode
                 return line.Stat == stat ? line.Value : 0f;
             }
             var M = ItemGrade.Mythic;
-            Assert.AreEqual(120f, Max(PetSpecies.ShardFox, M, ItemStat.Penetration));
-            Assert.AreEqual(10f, Max(PetSpecies.ShardFox, M, ItemStat.HitRatePct));
-            Assert.AreEqual(220f, Max(PetSpecies.MossTurtle, M, ItemStat.Defense));
-            Assert.AreEqual(10f, Max(PetSpecies.MossTurtle, M, ItemStat.DamageReductionPct));
-            Assert.AreEqual(180f, Max(PetSpecies.StarOwl, M, ItemStat.Crit));
-            Assert.AreEqual(10f, Max(PetSpecies.StarOwl, M, ItemStat.SkillDamagePct));
-            Assert.AreEqual(3f, Max(PetSpecies.SpringSprite, M, ItemStat.HpRegenPct));
-            Assert.AreEqual(110f, Max(PetSpecies.SpringSprite, M, ItemStat.PotionHealFlat));
-            Assert.AreEqual(220f, Max(PetSpecies.EmberLizard, M, ItemStat.Attack));
-            Assert.AreEqual(10f, Max(PetSpecies.EmberLizard, M, ItemStat.BasicAttackDamagePct));
+            Assert.AreEqual(220f, Max(PetSpecies.ShardFox, M, ItemStat.BasicAttackPower));
+            Assert.AreEqual(220f, Max(PetSpecies.ShardFox, M, ItemStat.SkillAttackPower));
+            Assert.AreEqual(6f, Max(PetSpecies.ShardFox, M, ItemStat.PvpAttackPct), "특화 2번째 줄 = PvP");
+            Assert.AreEqual(3f, Max(PetSpecies.ShardFox, ItemGrade.Legendary, ItemStat.PvpAttackPct));
+            Assert.AreEqual(0f, Max(PetSpecies.ShardFox, ItemGrade.Heroic, ItemStat.PvpAttackPct));
+            Assert.AreEqual(6f, Max(PetSpecies.MossTurtle, M, ItemStat.PvpDefensePct));
+            Assert.AreEqual(220f, Max(PetSpecies.MossTurtle, M, ItemStat.BasicDefense));
+            Assert.AreEqual(220f, Max(PetSpecies.MossTurtle, M, ItemStat.SkillDefense));
+            Assert.AreEqual(6f, Max(PetSpecies.MossTurtle, M, ItemStat.AttackIgnorePct), "이끼거북 특화 = 공격력 무시율");
+            Assert.AreEqual(220f, Max(PetSpecies.StarOwl, M, ItemStat.SkillAttackPower));
+            Assert.AreEqual(220f, Max(PetSpecies.StarOwl, M, ItemStat.SkillDefense));
+            Assert.AreEqual(220f, Max(PetSpecies.SpringSprite, M, ItemStat.SkillAttackPower));
+            Assert.AreEqual(220f, Max(PetSpecies.SpringSprite, M, ItemStat.BasicDefense));
+            Assert.AreEqual(6f, Max(PetSpecies.SpringSprite, M, ItemStat.PvpDefensePct));
+            Assert.AreEqual(6f, Max(PetSpecies.SpringSprite, M, ItemStat.SkillDamagePct), "샘물정령 특화 = 스킬 피해 증가");
+            Assert.AreEqual(220f, Max(PetSpecies.EmberLizard, M, ItemStat.BasicAttackPower));
+            Assert.AreEqual(220f, Max(PetSpecies.EmberLizard, M, ItemStat.BasicDefense));
+            // 4 base stats (일반/스킬 공격력 · 방어력) × 5 pets × 2 lines = 10 lines, 공격 5 · 방어 5.
+            var counts = new System.Collections.Generic.Dictionary<ItemStat, int>();
+            foreach (PetSpecies sp in System.Enum.GetValues(typeof(PetSpecies)))
+            {
+                if (sp == PetSpecies.None) continue;
+                var opts = CosmeticCatalog.PetOptions(sp);
+                for (int i = 0; i < CosmeticRules.PetBaseLines; i++)
+                    counts[opts[i].Stat] = (counts.TryGetValue(opts[i].Stat, out var n) ? n : 0) + 1;
+            }
+            Assert.AreEqual(4, counts.Count, "일반/스킬 공격력 · 방어력 4종을 모두 사용");
+            foreach (var kv in counts) Assert.That(kv.Value, Is.InRange(2, 3), kv.Key.ToString());
+            Assert.AreEqual(5, counts[ItemStat.BasicAttackPower] + counts[ItemStat.SkillAttackPower], "공격 5줄 · 방어 5줄");
 
             foreach (PetSpecies s in System.Enum.GetValues(typeof(PetSpecies)))
             {
@@ -405,9 +438,12 @@ namespace ProjectJ.Tests.EditMode
                 Assert.AreEqual(2, CosmeticCatalog.PetOf(s, ItemGrade.Magic).Stats.Length, "노말 · 매직: 기본만");
                 Assert.AreEqual(4, CosmeticCatalog.PetOf(s, ItemGrade.Rare).Stats.Length, "고급: + 심화 2줄");
                 Assert.AreEqual(4, CosmeticCatalog.PetOf(s, ItemGrade.Heroic).Stats.Length);
-                Assert.AreEqual(5, CosmeticCatalog.PetOf(s, ItemGrade.Legendary).Stats.Length, "전설: + 특화 1줄");
+                Assert.AreEqual(6, CosmeticCatalog.PetOf(s, ItemGrade.Legendary).Stats.Length, "전설: + 특화 2줄");
                 var mythic = CosmeticCatalog.PetOf(s, M).Stats;
-                Assert.AreEqual(5, mythic.Length);
+                Assert.AreEqual(6, mythic.Length);
+                Assert.Contains(mythic[5].Stat, new[] { ItemStat.PvpAttackPct, ItemStat.PvpDefensePct }, "특화 2번째 줄 = PvP");
+                Assert.AreEqual(6f, mythic[5].Value);
+                Assert.AreEqual(3f, CosmeticCatalog.PetOf(s, ItemGrade.Legendary).Stats[5].Value);
                 foreach (var deep in new[] { mythic[2], mythic[3] })
                     Assert.Contains(deep.Stat, new[] { ItemStat.Accuracy, ItemStat.Evasion, ItemStat.HpRegenFlat, ItemStat.MpRegenFlat });
                 Assert.AreEqual(6f, mythic[4].Value, "신화 특화 6%");
