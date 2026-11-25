@@ -9,7 +9,9 @@ namespace ProjectJ.UI
     /// <summary>Settings window: save status, manual save, data reset (two-step confirm), version info.</summary>
     internal sealed class SettingsPanel
     {
-        private readonly GameObject _root, _confirm;
+        private readonly GameObject _root, _confirm, _detectRoot;
+        private readonly Image[] _detectBgs = new Image[Core.Detection.DetectRules.AllKinds.Length];
+        private readonly Text[] _detectLabels = new Text[Core.Detection.DetectRules.AllKinds.Length];
         private readonly Text _status, _shakeLabel;
         private readonly Image _shakeBg, _fpsBg, _potionBg;
         private readonly Text _fpsLabel, _potionLabel, _potionHpLabel;
@@ -159,6 +161,10 @@ namespace ProjectJ.UI
             (_returnBg, _returnLabel) = Toggle("ReturnAfterSupplyToggle", -550f,
                 () => GameSettings.ReturnAfterSupply = !GameSettings.ReturnAfterSupply);
 
+            // 근처 탐지: 탐지하지 않을 항목 고르기.
+            var detect = NewButton(frame, "DetectFilterOpen", "탐지 항목 설정", 26, new Color(0.3f, 0.45f, 0.6f, 0.95f), () => SetDetectOpen(true));
+            Anchor(detect.background.rectTransform, new Vector2(1f, 1f), new Vector2(-190f, -710f), new Vector2(300f, 64f));
+
             var hint = NewText("Hints", frame, 22, TextAnchor.UpperLeft);
             var hrt = hint.rectTransform;
             hrt.anchorMin = hrt.anchorMax = new Vector2(0f, 1f);
@@ -170,6 +176,7 @@ namespace ProjectJ.UI
             hint.text = "· 자동 귀환: HP 물약이 다 떨어지면 마을로 돌아갑니다\n" +
                         "· 자동 분해: 주운 장비 중 선택 등급 이하를 바로 파편 조각으로 (더 좋은 장비·잠금은 제외)\n" +
                         "· 추적 범위: 자동 전투가 적을 찾아 쫓아가는 거리\n" +
+                        "· 탐지 항목: 미니맵 옆 근처 탐지 목록에서 뺄 대상\n" +
                         "· 자동 보급: 귀환하면 잡화상 모라에게 걸어가 자동 판매(▲·잠금 제외)와 HP 물약 구매 → 그래도 가방이 가득하면 창고지기 구스타에게 보관(▲·잠금 제외) → 자동 귀환이었으면 사냥터로 복귀";
             RefreshShake();
 
@@ -193,6 +200,40 @@ namespace ProjectJ.UI
             Anchor(no.background.rectTransform, new Vector2(0.5f, 0f), new Vector2(170f, 90f), new Vector2(280f, 72f));
             _confirm.SetActive(false);
 
+            // 탐지 항목 overlay: one toggle per kind (ON = listed).
+            var detectBg = NewImage("DetectFilter", frame, new Color(0.06f, 0.07f, 0.09f, 1f));
+            Stretch(detectBg.rectTransform);
+            _detectRoot = detectBg.gameObject;
+            var detectTitle = NewText("Title", detectBg.transform, 34, TextAnchor.MiddleCenter);
+            Anchor(detectTitle.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -70f), new Vector2(900f, 60f));
+            detectTitle.text = "근처 탐지 항목";
+            var detectHint = NewText("Hint", detectBg.transform, 22, TextAnchor.MiddleCenter);
+            Anchor(detectHint.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -120f), new Vector2(1100f, 40f));
+            detectHint.text = "OFF로 둔 항목은 탐지 목록(미니맵 옆)에 나오지 않습니다";
+            detectHint.color = new Color(1f, 1f, 1f, 0.6f);
+            var kinds = Core.Detection.DetectRules.AllKinds;
+            for (int i = 0; i < kinds.Length; i++)
+            {
+                var kind = kinds[i];
+                int col = i % 2, row = i / 2;
+                var b = NewButton(detectBg.transform, "Detect" + kind, "", 28, Color.white, () =>
+                {
+                    GameSettings.SetDetectEnabled(kind, !GameSettings.DetectEnabled(kind));
+                    RefreshDetect();
+                });
+                Anchor(b.background.rectTransform, new Vector2(0.5f, 1f), new Vector2(col == 0 ? -220f : 220f, -230f - row * 100f), new Vector2(400f, 76f));
+                b.label.supportRichText = true;
+                _detectBgs[i] = b.background;
+                _detectLabels[i] = b.label;
+            }
+            var detectNote = NewText("Note", detectBg.transform, 20, TextAnchor.MiddleCenter);
+            Anchor(detectNote.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -540f), new Vector2(1100f, 40f));
+            detectNote.text = "적대 · 호의 플레이어는 다른 유저가 들어오면 표시됩니다 (지금은 없음)";
+            detectNote.color = new Color(1f, 1f, 1f, 0.45f);
+            var detectClose = NewButton(detectBg.transform, "DetectFilterClose", "확인", 30, new Color(0.25f, 0.55f, 0.95f), () => SetDetectOpen(false));
+            Anchor(detectClose.background.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 90f), new Vector2(280f, 72f));
+            _detectRoot.SetActive(false);
+
             _root.SetActive(false);
         }
 
@@ -213,10 +254,33 @@ namespace ProjectJ.UI
             RefreshShake();
         }
 
+        private void SetDetectOpen(bool open)
+        {
+            _detectRoot.SetActive(open);
+            if (open)
+            {
+                _detectRoot.transform.SetAsLastSibling();
+                RefreshDetect();
+            }
+        }
+
+        private void RefreshDetect()
+        {
+            var kinds = Core.Detection.DetectRules.AllKinds;
+            for (int i = 0; i < kinds.Length; i++)
+            {
+                bool on = GameSettings.DetectEnabled(kinds[i]);
+                var c = DetectionPanel.KindColor(kinds[i]);
+                _detectBgs[i].color = on ? new Color(c.r * 0.55f, c.g * 0.55f, c.b * 0.55f, 0.95f) : new Color(0.2f, 0.2f, 0.24f, 0.9f);
+                _detectLabels[i].text = $"{Core.Detection.DetectRules.KindName(kinds[i])}  {(on ? "<color=#FFFFFF>ON</color>" : "<color=#888888>OFF</color>")}";
+            }
+        }
+
         public void SetOpen(bool open)
         {
             _root.SetActive(open);
             _confirm.SetActive(false);
+            if (_detectRoot != null) _detectRoot.SetActive(false);
             if (open) Refresh();
         }
 

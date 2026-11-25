@@ -29,7 +29,7 @@ namespace ProjectJ.UI
         };
         private static readonly float[] SkillSizes = { 160f, 160f, 180f, 145f, 145f };
 
-        /// <summary>Top menu row: button centre x by position (능력치 · 직업 · 스킬 · 가방 · 레이드 · 설정 · 귀환 · 절전 · 사냥터 복귀).</summary>
+        /// <summary>Top bar: button centre x by position (메뉴 · 귀환 · 사냥터 복귀); the rest sit in the 메뉴 drawer.</summary>
         private static float MenuX(int index) => 40f + 75f + 150f * index;
         private static readonly Vector2 MenuSize = new Vector2(140f, 58f);
         private static readonly Vector2 AutoTogglePos = new Vector2(-200f, 550f);
@@ -61,6 +61,7 @@ namespace ProjectJ.UI
         private GameObject _recallBar;
         private CanvasGroup _bannerGroup;
         private MiniMap _miniMap;
+        private DetectionPanel _detection;
         private ShopPanel _shopPanel;
         private SkillBookPanel _bookPanel;
         private StoragePanel _storagePanel;
@@ -78,7 +79,9 @@ namespace ProjectJ.UI
         private Text _mountText;
         private int _shownMount = -1;
         private GameObject _returnButton;
-        private Image _bagDot;
+        private Image _bagDot, _menuDot;
+        private GameObject _menuDrawer;
+        private Text _menuLabel;
         private Text _travelText;
         private bool _bagDirty = true;
         private string _shownTravel;
@@ -139,6 +142,7 @@ namespace ProjectJ.UI
             BuildLocation();
             BuildRecall();
             _miniMap = new MiniMap(_canvas, Toast);
+            _detection = new DetectionPanel(_canvas, Toast);
             BuildPotionButtons();
             BuildTalkButton();
             _raidOverlay = new RaidOverlay(_canvas); // below the modal panels
@@ -520,6 +524,8 @@ namespace ProjectJ.UI
             _raidOverlay.Tick();
             UpdateHurtVignette();
             _miniMap.Tick(_controller);
+            var detectBoot = PrototypeBootstrap.Instance;
+            _detection.Tick(_controller, detectBoot != null && !detectBoot.InInstance);
             if (_player == null) return;
             UpdateLocation();
 
@@ -645,6 +651,7 @@ namespace ProjectJ.UI
                         break;
                     }
             _bagDot.enabled = any;
+            if (_menuDot != null) _menuDot.enabled = any && !_menuDrawer.activeSelf;
         }
 
         /// <summary>사냥터 복귀: shown in town once a hunting spot is remembered.</summary>
@@ -1000,16 +1007,35 @@ namespace ProjectJ.UI
 
         private void BuildMenuButtons()
         {
-            var stat = NewButton(_canvas, "StatButton", "능력치", 28, new Color(0.15f, 0.17f, 0.22f, 0.85f),
-                () => _statPanel.SetOpen(!_statPanel.IsOpen));
-            Anchor(stat.background.rectTransform, new Vector2(0f, 1f), new Vector2(MenuX(0), -150f), MenuSize);
+            // 메뉴 모음: one toggle at the top-left; every menu button lives in a drawer that opens below it.
+            var toggle = NewButton(_canvas, "MenuButton", "메뉴", 28, new Color(0.2f, 0.24f, 0.32f, 0.92f), () => SetMenuOpen(!_menuDrawer.activeSelf));
+            Anchor(toggle.background.rectTransform, new Vector2(0f, 1f), new Vector2(MenuX(0), -150f), MenuSize);
+            _menuLabel = toggle.label;
+            _menuDot = NewImage("UpgradeDot", toggle.background.transform, new Color(1f, 0.25f, 0.2f), PlaceholderSprites.SoftCircle);
+            Anchor(_menuDot.rectTransform, new Vector2(1f, 1f), new Vector2(-6f, -6f), new Vector2(26f, 26f));
+            _menuDot.raycastTarget = false;
+            _menuDot.enabled = false;
+
+            int rows = (DrawerItems + DrawerColumns - 1) / DrawerColumns;
+            var drawerBg = NewImage("MenuDrawer", _canvas, new Color(0.05f, 0.06f, 0.09f, 0.88f));
+            Anchor(drawerBg.rectTransform, new Vector2(0f, 1f),
+                new Vector2(MenuX(0) - 75f - 10f + (DrawerColumns * 150f + 10f) * 0.5f, -150f - 29f - 8f - (rows * 65f + 10f) * 0.5f),
+                new Vector2(DrawerColumns * 150f + 10f, rows * 65f + 10f));
+            _menuDrawer = drawerBg.gameObject;
+            var drawer = drawerBg.rectTransform;
+            int slot = 0;
+            Vector2 Next() => DrawerPos(slot++);
+            System.Action Close(System.Action act) => () => { SetMenuOpen(false); act(); };
+            var c = new Color(0.15f, 0.17f, 0.22f, 0.95f);
+
+            var stat = NewButton(drawer, "StatButton", "능력치", 28, c, Close(() => _statPanel.SetOpen(!_statPanel.IsOpen)));
+            Anchor(stat.background.rectTransform, new Vector2(0f, 1f), Next(), MenuSize);
             stat.label.supportRichText = true;
             _statButtonText = stat.label;
 
             // 캐릭터 모드 (title → character): one class per character, so this button returns to 캐릭터 선택 instead.
             bool characterMode = GameSession.Active;
-            var cls = NewButton(_canvas, "ClassButton", characterMode ? "캐릭터" : "직업", 28, new Color(0.15f, 0.17f, 0.22f, 0.85f),
-                () =>
+            var cls = NewButton(drawer, "ClassButton", characterMode ? "캐릭터" : "직업", 28, c, Close(() =>
                 {
                     if (GameSession.Active)
                     {
@@ -1017,52 +1043,62 @@ namespace ProjectJ.UI
                         _characterConfirm.SetActive(!_characterConfirm.activeSelf);
                     }
                     else _classPanel.SetOpen(!_classPanel.IsOpen);
-                });
-            Anchor(cls.background.rectTransform, new Vector2(0f, 1f), new Vector2(MenuX(1), -150f), MenuSize);
+                }));
+            Anchor(cls.background.rectTransform, new Vector2(0f, 1f), Next(), MenuSize);
             BuildCharacterConfirm();
 
-            var skillsButton = NewButton(_canvas, "SkillButton", "스킬", 28, new Color(0.15f, 0.17f, 0.22f, 0.85f),
-                () => _skillPanel.SetOpen(!_skillPanel.IsOpen));
-            Anchor(skillsButton.background.rectTransform, new Vector2(0f, 1f), new Vector2(MenuX(2), -150f), MenuSize);
+            var skillsButton = NewButton(drawer, "SkillButton", "스킬", 28, c, Close(() => _skillPanel.SetOpen(!_skillPanel.IsOpen)));
+            Anchor(skillsButton.background.rectTransform, new Vector2(0f, 1f), Next(), MenuSize);
 
-            var raid = NewButton(_canvas, "RaidButton", "레이드", 28, new Color(0.32f, 0.18f, 0.42f, 0.9f),
-                () => _raidPanel.SetOpen(!_raidPanel.IsOpen));
-            Anchor(raid.background.rectTransform, new Vector2(0f, 1f), new Vector2(MenuX(4), -150f), MenuSize);
-
-            var settings = NewButton(_canvas, "SettingsButton", "설정", 28, new Color(0.15f, 0.17f, 0.22f, 0.85f),
-                () => _settingsPanel.SetOpen(!_settingsPanel.IsOpen));
-            Anchor(settings.background.rectTransform, new Vector2(0f, 1f), new Vector2(MenuX(5), -150f), MenuSize);
-
-
-            var bag = NewButton(_canvas, "BagButton", "가방", 28, new Color(0.15f, 0.17f, 0.22f, 0.85f),
-                () => _inventoryPanel.SetOpen(!_inventoryPanel.IsOpen));
-            Anchor(bag.background.rectTransform, new Vector2(0f, 1f), new Vector2(MenuX(3), -150f), MenuSize);
+            var bag = NewButton(drawer, "BagButton", "가방", 28, c, Close(() => _inventoryPanel.SetOpen(!_inventoryPanel.IsOpen)));
+            Anchor(bag.background.rectTransform, new Vector2(0f, 1f), Next(), MenuSize);
             _bagDot = NewImage("UpgradeDot", bag.background.transform, new Color(1f, 0.25f, 0.2f), PlaceholderSprites.SoftCircle);
             Anchor(_bagDot.rectTransform, new Vector2(1f, 1f), new Vector2(-6f, -6f), new Vector2(26f, 26f));
             _bagDot.raycastTarget = false;
             _bagDot.enabled = false;
 
-            var petDungeon = NewButton(_canvas, "PetDungeonButton", "펫 던전", 26, new Color(0.2f, 0.42f, 0.32f, 0.9f),
-                () => _petDungeonPanel.SetOpen(!_petDungeonPanel.IsOpen));
-            Anchor(petDungeon.background.rectTransform, new Vector2(0f, 1f), new Vector2(MenuX(4), -215f), MenuSize);
+            var enhance = NewButton(drawer, "EnhanceButton", "강화", 28, new Color(0.55f, 0.35f, 0.12f, 0.95f), Close(ToggleEnhance));
+            Anchor(enhance.background.rectTransform, new Vector2(0f, 1f), Next(), MenuSize);
 
-            var enhance = NewButton(_canvas, "EnhanceButton", "강화", 28, new Color(0.55f, 0.35f, 0.12f, 0.9f), ToggleEnhance);
-            Anchor(enhance.background.rectTransform, new Vector2(0f, 1f), new Vector2(MenuX(5), -215f), MenuSize); // second row (귀환 sits at slot 6)
+            var looks = NewButton(drawer, "CollectionButton", "외형", 28, c, Close(() => _collectionPanel.SetOpen(!_collectionPanel.IsOpen)));
+            Anchor(looks.background.rectTransform, new Vector2(0f, 1f), Next(), MenuSize);
 
-            var save = NewButton(_canvas, "PowerSaveButton", "절전", 28, new Color(0.15f, 0.17f, 0.22f, 0.85f), () => _powerSave.SetOn(true));
-            Anchor(save.background.rectTransform, new Vector2(0f, 1f), new Vector2(MenuX(7), -150f), MenuSize);
+            var gacha = NewButton(drawer, "GachaButton", "뽑기", 28, new Color(0.55f, 0.35f, 0.15f, 0.95f), Close(() => _gachaPanel.SetOpen(!_gachaPanel.IsOpen)));
+            Anchor(gacha.background.rectTransform, new Vector2(0f, 1f), Next(), MenuSize);
 
-            var looks = NewButton(_canvas, "CollectionButton", "외형", 28, new Color(0.15f, 0.17f, 0.22f, 0.85f),
-                () => _collectionPanel.SetOpen(!_collectionPanel.IsOpen));
-            Anchor(looks.background.rectTransform, new Vector2(0f, 1f), new Vector2(MenuX(8), -150f), MenuSize);
-            var gacha = NewButton(_canvas, "GachaButton", "뽑기", 28, new Color(0.55f, 0.35f, 0.15f, 0.95f),
-                () => _gachaPanel.SetOpen(!_gachaPanel.IsOpen));
-            Anchor(gacha.background.rectTransform, new Vector2(0f, 1f), new Vector2(MenuX(9), -150f), MenuSize);
+            var raid = NewButton(drawer, "RaidButton", "레이드", 28, new Color(0.32f, 0.18f, 0.42f, 0.95f), Close(() => _raidPanel.SetOpen(!_raidPanel.IsOpen)));
+            Anchor(raid.background.rectTransform, new Vector2(0f, 1f), Next(), MenuSize);
 
+            var petDungeon = NewButton(drawer, "PetDungeonButton", "펫 던전", 26, new Color(0.2f, 0.42f, 0.32f, 0.95f), Close(() => _petDungeonPanel.SetOpen(!_petDungeonPanel.IsOpen)));
+            Anchor(petDungeon.background.rectTransform, new Vector2(0f, 1f), Next(), MenuSize);
+
+            var settings = NewButton(drawer, "SettingsButton", "설정", 28, c, Close(() => _settingsPanel.SetOpen(!_settingsPanel.IsOpen)));
+            Anchor(settings.background.rectTransform, new Vector2(0f, 1f), Next(), MenuSize);
+
+            var save = NewButton(drawer, "PowerSaveButton", "절전", 28, c, Close(() => _powerSave.SetOn(true)));
+            Anchor(save.background.rectTransform, new Vector2(0f, 1f), Next(), MenuSize);
+
+            SetMenuOpen(false);
+
+            // Quick actions stay on the bar next to 메뉴: 귀환 (BuildRecall, slot 1) · 사냥터 복귀 (slot 2, town only).
             var back = NewButton(_canvas, "ReturnToSpotButton", "사냥터 복귀", 28, new Color(0.25f, 0.5f, 0.85f, 0.95f), OnReturnPressed);
-            Anchor(back.background.rectTransform, new Vector2(0f, 1f), new Vector2(MenuX(10) + 30f, -150f), new Vector2(200f, 58f));
+            Anchor(back.background.rectTransform, new Vector2(0f, 1f), new Vector2(MenuX(2) + 30f, -150f), new Vector2(200f, 58f));
             _returnButton = back.background.gameObject;
             _returnButton.SetActive(false);
+        }
+
+        private const int DrawerColumns = 4, DrawerItems = 11;
+
+        /// <summary>Drawer slot → button centre, relative to the drawer's top-left (4 columns, 65 per row).</summary>
+        private static Vector2 DrawerPos(int slot) => new Vector2(10f + 75f + 150f * (slot % DrawerColumns), -10f - 29f - 65f * (slot / DrawerColumns));
+
+        private void SetMenuOpen(bool open)
+        {
+            if (_menuDrawer == null) return;
+            _menuDrawer.SetActive(open);
+            if (open) _menuDrawer.transform.SetAsLastSibling();
+            if (_menuLabel != null) _menuLabel.text = open ? "닫기" : "메뉴";
+            if (_menuDot != null && _bagDot != null) _menuDot.enabled = !open && _bagDot.enabled;
         }
 
         /// <summary>강화 탭: enhance the current character's worn and bag equipment anywhere (no NPC).</summary>
@@ -1105,7 +1141,7 @@ namespace ProjectJ.UI
         private void BuildRecall()
         {
             var b = NewButton(_canvas, "RecallButton", "귀환", 28, new Color(0.22f, 0.42f, 0.32f, 0.9f), OnRecallPressed);
-            Anchor(b.background.rectTransform, new Vector2(0f, 1f), new Vector2(MenuX(6), -150f), MenuSize);
+            Anchor(b.background.rectTransform, new Vector2(0f, 1f), new Vector2(MenuX(1), -150f), MenuSize);
             _recallBg = b.background;
 
             var bar = NewImage("RecallBar", _canvas, new Color(0f, 0f, 0f, 0.6f));

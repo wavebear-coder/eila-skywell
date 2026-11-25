@@ -208,7 +208,7 @@ namespace ProjectJ.Tests.PlayMode
         {
             yield return Boot();
             var pet = Wear(CosmeticCatalog.PetOf(PetSpecies.EmberLizard, ItemGrade.Normal).Id);
-            float attack = Player.Self.Stats.Attack;
+            float attack = Player.Self.Stats.BasicAttackPower;
             int levels = 0;
             var progression = Player.GetComponent<PlayerProgression>();
             progression.PetLevelUp += (_, __) => levels++;
@@ -224,7 +224,7 @@ namespace ProjectJ.Tests.PlayMode
             Assert.GreaterOrEqual(pet.Level, 2);
             Assert.GreaterOrEqual(levels, 1);
             yield return null;
-            Assert.Greater(Player.Self.Stats.Attack, attack, "pet level raises its abilities");
+            Assert.Greater(Player.Self.Stats.BasicAttackPower, attack, "pet level raises its abilities");
         }
     }
 }

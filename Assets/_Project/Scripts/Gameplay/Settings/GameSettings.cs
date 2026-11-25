@@ -298,6 +298,34 @@ namespace ProjectJ.Gameplay
 
         public static void SetBuffAutoKeep(Core.Items.ConsumableKind kind, bool on) => SetInt($"settings.buffKeep.{kind}", on ? 1 : 0);
 
+        // ---------- 근처 탐지 ----------
+        /// <summary>Raised when a 탐지 항목 is switched on/off (the list re-scans at once).</summary>
+        public static event Action DetectFilterChanged;
+
+        /// <summary>탐지 대상 on/off per kind (all on by default).</summary>
+        public static bool DetectEnabled(Core.Detection.DetectKind kind) => GetInt($"settings.detect.{(int)kind}", 1) != 0;
+
+        public static void SetDetectEnabled(Core.Detection.DetectKind kind, bool on)
+        {
+            if (DetectEnabled(kind) == on) return;
+            SetInt($"settings.detect.{(int)kind}", on ? 1 : 0);
+            DetectFilterChanged?.Invoke();
+        }
+
+        /// <summary>탐지 방식: 자동 (default) or 수동.</summary>
+        public static Core.Detection.DetectMode DetectMode
+        {
+            get => GetInt("settings.detectMode", 0) == 1 ? Core.Detection.DetectMode.Manual : Core.Detection.DetectMode.Auto;
+            set => SetInt("settings.detectMode", value == Core.Detection.DetectMode.Manual ? 1 : 0);
+        }
+
+        /// <summary>자동 탐지 ON/OFF (default on).</summary>
+        public static bool DetectAutoOn
+        {
+            get => GetInt("settings.detectAutoOn", 1) != 0;
+            set => SetInt("settings.detectAutoOn", value ? 1 : 0);
+        }
+
         private const string LastClassKey = "player.lastClass";
 
         public static ClassId LastClass(ClassId fallback)
@@ -328,6 +356,7 @@ namespace ProjectJ.Gameplay
             AutoCombatChanged = null;
             AutoCombatModeChanged = null;
             FrameRateChanged = null;
+            DetectFilterChanged = null;
             _autoPotion = null;
             _autoPotionHp = null;
             _autoDismantle = null;
