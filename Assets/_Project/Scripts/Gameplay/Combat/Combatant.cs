@@ -101,7 +101,11 @@ namespace ProjectJ.Gameplay
         /// <summary>True when a hit from <paramref name="b"/> on <paramref name="a"/> does nothing: town rule or 구역 등급.</summary>
         public static bool CombatBlocked(Combatant a, Combatant b) => SafeZone.IsSafe(a) || SafeZone.IsSafe(b) || PvpBlocked(a, b);
 
-        /// <summary>True when this death was dealt by another player (set before <see cref="Died"/>, kept until the next death).</summary>
+        /// <summary>
+        /// True when this death was dealt by a character of another side (set before <see cref="Died"/>, kept until the next
+        /// death). Recorded for every combatant, monsters killed by players included: it is not a reward check. 명예 must
+        /// also test that the victim is a 적대 <see cref="FieldPlayer"/> and who the killer was. Last hit decides.
+        /// </summary>
         public bool KilledByPlayer { get; private set; }
         /// <summary><see cref="FieldPlayer.Id"/> of that player (null for PvE deaths).</summary>
         public string KillerPlayerId { get; private set; }

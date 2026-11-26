@@ -3,6 +3,8 @@ namespace ProjectJ.Core.Combat
     /// <summary>
     /// Fixed identity of an AI 다른 플레이어. It follows from the hunting spot and the side only, so the same opponent comes
     /// back after dying, despawning or restarting the game. Names repeat between spots: tell opponents apart by <see cref="Id"/>.
+    /// The Id is unique only while there is one hunting spot per level. Name and class are derived, so they change if the
+    /// class list changes: a saved record must keep its own copy of them next to the Id.
     /// </summary>
     public readonly struct FieldPlayerIdentity
     {
