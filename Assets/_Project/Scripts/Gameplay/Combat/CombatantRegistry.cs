@@ -30,7 +30,7 @@ namespace ProjectJ.Gameplay
             if (SafeZone.IsSafe(p)) return null; // nobody picks fights from inside town
             foreach (var c in All)
             {
-                if (c.IsDead || !self.IsEnemyOf(c) || SafeZone.IsSafe(c)) continue;
+                if (c.IsDead || !self.IsEnemyOf(c) || SafeZone.IsSafe(c) || Combatant.PvpBlocked(self, c)) continue;
                 if (skip != null && skip(c)) continue;
                 float sq = FlatSqrDistance(p, c.transform.position);
                 if (sq <= bestSq)
@@ -49,7 +49,7 @@ namespace ProjectJ.Gameplay
             float rSq = radius * radius;
             foreach (var c in All)
             {
-                if (c.IsDead || !self.IsEnemyOf(c) || SafeZone.IsSafe(c)) continue;
+                if (c.IsDead || !self.IsEnemyOf(c) || SafeZone.IsSafe(c) || Combatant.PvpBlocked(self, c)) continue;
                 if (FlatSqrDistance(center, c.transform.position) <= rSq) results.Add(c);
             }
         }

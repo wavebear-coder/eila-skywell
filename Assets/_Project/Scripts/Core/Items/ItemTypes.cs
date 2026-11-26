@@ -175,9 +175,9 @@ namespace ProjectJ.Core.Items
         ArmorIgnorePct,
         /// <summary>공격력 무시율 %: attackers' attack power on every hit against you is lowered by this share (펫 특화).</summary>
         AttackIgnorePct,
-        /// <summary>PvP 공격력 %: more damage dealt to players only (PvP 미구현 — 지금은 표시만; 펫 특화).</summary>
+        /// <summary>PvP 공격력 %: more damage dealt to players only (applied in combat; 펫 특화).</summary>
         PvpAttackPct,
-        /// <summary>PvP 방어력 %: less damage taken from players only (PvP 미구현 — 지금은 표시만; 펫 특화).</summary>
+        /// <summary>PvP 방어력 %: less damage taken from players only (applied in combat; 펫 특화).</summary>
         PvpDefensePct,
     }
 

@@ -92,7 +92,7 @@ namespace ProjectJ.Core.Combat
         public float SkillAttackIgnore;
         /// <summary>공격력 무시율: share of the attacker's attack power ignored on every hit against you.</summary>
         public float AttackIgnore;
-        /// <summary>PvP 공격력 / 방어력 (fractions): damage dealt to / taken from players only (PvP 미구현).</summary>
+        /// <summary>PvP 공격력 / 방어력 (fractions): damage dealt to / taken from players only (<see cref="PvpRules.DamageScale"/>).</summary>
         public float PvpAttack;
         public float PvpDefense;
         /// <summary>Flat HP added to every HP potion.</summary>

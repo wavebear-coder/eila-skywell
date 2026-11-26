@@ -98,7 +98,7 @@ namespace ProjectJ.Gameplay
         public bool Engage(Combatant target)
         {
             if (_self == null || _self.IsDead || target == null || target == _self || target.IsDead) return false;
-            if (!_self.IsEnemyOf(target) || SafeZone.IsSafe(target)) return false;
+            if (!_self.IsEnemyOf(target) || SafeZone.IsSafe(target) || Combatant.PvpBlocked(_self, target)) return false;
             if (IsRecalling) CancelRecall();
             if (IsTraveling) CancelTravel();
             _engage = target;
@@ -317,6 +317,7 @@ namespace ProjectJ.Gameplay
             }
             if (IsRecalling && _recallBreaksOnDamage && result.Amount > 0) CancelRecall();
             if (result.IsMiss || result.Amount <= 0) return;
+            _lastDamageSource = source; // Damaged comes before Died: this is the killer when the hit was fatal
             Dismount();
             float now = Time.time;
             _lastHurtAt = now;
@@ -380,8 +381,20 @@ namespace ProjectJ.Gameplay
             RecallEnded?.Invoke(false);
         }
 
+        private Combatant _lastDamageSource;
+
+        /// <summary>True when the last death was dealt by another player (PvP 사망). No death has a penalty.</summary>
+        public bool LastDeathWasPvp { get; private set; }
+        /// <summary><see cref="FieldPlayer.Id"/> of the player who killed us last (null for PvE deaths).</summary>
+        public string LastPvpKillerId { get; private set; }
+
         private void OnDied()
         {
+            var killer = _lastDamageSource;
+            _lastDamageSource = null;
+            LastDeathWasPvp = killer != null && killer.IsCharacter && _self.IsEnemyOf(killer);
+            var opponent = LastDeathWasPvp ? killer.GetComponent<FieldPlayer>() : null;
+            LastPvpKillerId = opponent != null ? opponent.Id : null;
             LastDeath = BuildRecap();
             _recentHits.Clear();
             CancelRecall();
@@ -556,7 +569,7 @@ namespace ProjectJ.Gameplay
 
         /// <summary>The player who attacked us recently (반격 대상), or null.</summary>
         public Combatant Aggressor => _pvpAggressor != null && !_pvpAggressor.IsDead && !SafeZone.IsSafe(_pvpAggressor) &&
-                                      Time.time - _pvpAggressorAt < RetaliateWindow ? _pvpAggressor : null;
+                                      !Combatant.PvpBlocked(_self, _pvpAggressor) && Time.time - _pvpAggressorAt < RetaliateWindow ? _pvpAggressor : null;
 
         /// <summary>
         /// Whether automatic targeting (자동 전투, auto-aimed skills) may pick <paramref name="c"/>: monsters always, other

@@ -25,6 +25,32 @@ namespace ProjectJ.Tests.EditMode
         }
 
         [Test]
+        public void DamageScale_IsClamped()
+        {
+            Assert.AreEqual(0.3f, PvpRules.DamageScale(0f, 0.9f), 1e-5f);
+            Assert.AreEqual(2.0f, PvpRules.DamageScale(3f, 0f), 1e-5f);
+        }
+
+        [Test]
+        public void SpotGrade_SafeBelowLevelTen()
+        {
+            Assert.IsFalse(PvpRules.SpotAllowsPvp(9));
+            Assert.IsTrue(PvpRules.SpotAllowsPvp(10));
+        }
+
+        [Test]
+        public void Identity_IsFixedPerSpotAndSide()
+        {
+            var a = FieldPlayerIdentity.For(12, true, 5);
+            var b = FieldPlayerIdentity.For(12, true, 5);
+            Assert.AreEqual("rival:12", a.Id);
+            Assert.AreEqual(a.Nickname, b.Nickname);
+            Assert.AreEqual(a.ClassSlot, b.ClassSlot);
+            Assert.AreNotEqual(a.Id, FieldPlayerIdentity.For(12, false, 5).Id);
+            Assert.AreNotEqual(a.Id, FieldPlayerIdentity.For(13, true, 5).Id);
+        }
+
+        [Test]
         public void Hostiles_OnlyFromLevelTen()
         {
             Assert.IsFalse(PvpRules.SpotHasHostile(1));

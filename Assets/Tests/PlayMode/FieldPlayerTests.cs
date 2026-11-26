@@ -187,6 +187,99 @@ namespace ProjectJ.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator Respawn_KeepsTheSameIdentity()
+        {
+            yield return Boot();
+            var spot = HuntingGrounds.PositionOf(12);
+            Ground(spot);
+            var player = PrototypeBootstrap.Player;
+            player.Teleport(spot);
+            _boot.FieldPlayers.Tick();
+            var before = Identities(spot);
+            Assert.AreEqual(2, before.Count);
+
+            player.Teleport(_boot.TownCenter);
+            _boot.FieldPlayers.Tick(); // far away: despawn
+            yield return null;
+            Assert.AreEqual(0, _boot.FieldPlayers.ActiveCount);
+
+            player.Teleport(spot);
+            _boot.FieldPlayers.Tick();
+            CollectionAssert.AreEquivalent(before, Identities(spot));
+        }
+
+        private static List<string> Identities(Vector3 at)
+        {
+            var list = new List<string>();
+            foreach (var c in FieldPlayersNear(at))
+            {
+                var tag = c.GetComponent<FieldPlayer>();
+                list.Add($"{tag.Id}|{tag.Nickname}|{c.GetComponent<PlayerProgression>().Class.Id}");
+            }
+            return list;
+        }
+
+        [UnityTest]
+        public IEnumerator SafeSpot_BlocksPvp_ButNotInPvpSpot()
+        {
+            yield return Boot();
+            var spot = HuntingGrounds.PositionOf(12);
+            Ground(spot);
+            var player = PrototypeBootstrap.Player;
+            player.Teleport(spot);
+            _boot.FieldPlayers.Tick();
+            Combatant hostile = null;
+            foreach (var c in FieldPlayersNear(spot)) if (c.GetComponent<FieldPlayer>().Hostile) hostile = c;
+            Assert.IsNotNull(hostile);
+            hostile.GetComponent<CompanionController>().enabled = false;
+            Assert.IsFalse(Combatant.PvpBlocked(player.Self, hostile));
+
+            var safe = HuntingGrounds.PositionOf(3);
+            Ground(safe);
+            player.Teleport(safe);
+            hostile.transform.position = safe + new Vector3(2f, 0f, 0f);
+            player.Self.HealToFull();
+            float hp = player.Self.Health, theirs = hostile.Health;
+            player.Self.ReceiveDamage(new ProjectJ.Core.Combat.DamageResult(50, false), hostile);
+            hostile.ReceiveDamage(new ProjectJ.Core.Combat.DamageResult(50, false), player.Self);
+            Assert.AreEqual(hp, player.Self.Health, "안전 구역: 피격 없음");
+            Assert.AreEqual(theirs, hostile.Health, "안전 구역: 공격 불가");
+            Assert.IsFalse(player.Engage(hostile));
+        }
+
+        [UnityTest]
+        public IEnumerator PvpDeath_IsMarked_WithoutPenalty()
+        {
+            yield return Boot();
+            var spot = HuntingGrounds.PositionOf(12);
+            Ground(spot);
+            var player = PrototypeBootstrap.Player;
+            player.Teleport(spot);
+            _boot.FieldPlayers.Tick();
+            Combatant hostile = null;
+            foreach (var c in FieldPlayersNear(spot)) if (c.GetComponent<FieldPlayer>().Hostile) hostile = c;
+            Assert.IsNotNull(hostile);
+
+            var prog = player.GetComponent<PlayerProgression>();
+            long exp = prog.Progress.Exp;
+            int level = prog.Progress.Level;
+            player.Self.ReceiveDamage(new ProjectJ.Core.Combat.DamageResult(1_000_000, false), hostile);
+            yield return null;
+            Assert.IsTrue(player.Self.IsDead);
+            Assert.IsTrue(player.LastDeathWasPvp);
+            Assert.AreEqual("rival:12", player.LastPvpKillerId);
+            Assert.AreEqual(exp, prog.Progress.Exp);
+            Assert.AreEqual(level, prog.Progress.Level);
+
+            Assert.IsTrue(player.RespawnInTown());
+            player.Teleport(spot);
+            player.Self.ReceiveDamage(new ProjectJ.Core.Combat.DamageResult(1_000_000, false), null);
+            Assert.IsTrue(player.Self.IsDead);
+            Assert.IsFalse(player.LastDeathWasPvp, "PvE 사망");
+            Assert.IsNull(player.LastPvpKillerId);
+        }
+
+        [UnityTest]
         public IEnumerator LowSpot_OnlyFriendly()
         {
             yield return Boot();

@@ -135,6 +135,7 @@ namespace ProjectJ.Gameplay
         public static void ApplyStatus(SkillData skill, Combatant target, Combatant source)
         {
             if (skill.Status == StatusKind.None || target.IsDead) return;
+            if (Combatant.PvpBlocked(source, target)) return; // 안전 구역: no PvP 상태이상 either
             float duration = skill.StatusDuration;
             bool control = skill.Status == StatusKind.Stun || skill.Status == StatusKind.Root || skill.Status == StatusKind.Slow;
             if (control && target != source)

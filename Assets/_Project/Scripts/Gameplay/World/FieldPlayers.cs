@@ -10,6 +10,8 @@ namespace ProjectJ.Gameplay
     public sealed class FieldPlayer : MonoBehaviour
     {
         public bool Hostile;
+        /// <summary>Fixed identity key (<see cref="FieldPlayerIdentity.Id"/>).</summary>
+        public string Id;
         public string Nickname;
         public int Level;
         public string DisplayName => $"{Nickname} Lv.{Level}";
@@ -38,9 +40,6 @@ namespace ProjectJ.Gameplay
         /// <summary>Fired when a 적대 플레이어 starts hunting the player.</summary>
         public event System.Action<Combatant> InvasionStarted;
 
-        private static readonly string[] HostileNames = { "붉은송곳니", "검은까마귀", "흑철", "핏빛달", "그림자칼", "독사", "잿빛늑대", "폭풍도끼" };
-        private static readonly string[] FriendlyNames = { "푸른바람", "햇살", "들꽃", "은방울", "새벽별", "솔향", "하늘빛", "봄비" };
-
         private sealed class Slot
         {
             public int Level;
@@ -48,7 +47,6 @@ namespace ProjectJ.Gameplay
             public bool Hostile;
             public Combatant Unit;
             public float DiedAt = -1f;
-            public int Spawns;
             public float InvadeAt;
             public bool Invading;
         }
@@ -128,6 +126,7 @@ namespace ProjectJ.Gameplay
             var me = player.Self;
             bool alive = s.Unit != null && !s.Unit.IsDead;
             bool reachable = alive && me != null && !me.IsDead && !SafeZone.IsSafe(me) && !PrototypeBootstrap.Instance.InInstance &&
+                             !Combatant.PvpBlocked(s.Unit, me) &&
                              CombatantRegistry.FlatDistance(me.transform.position, s.Unit.transform.position) <= InvadeRange;
             if (s.Invading)
             {
@@ -156,20 +155,19 @@ namespace ProjectJ.Gameplay
                     if (c != null) classes.Add(c);
             if (classes.Count == 0) return;
 
-            int seed = s.Level * 7 + (s.Hostile ? 3 : 0) + s.Spawns * 5;
-            s.Spawns++;
             s.DiedAt = -1f;
             s.Invading = false;
             s.InvadeAt = Time.time + InvadeDelay;
-            var data = classes[seed % classes.Count];
-            var names = s.Hostile ? HostileNames : FriendlyNames;
-            string nick = names[(s.Level + s.Spawns) % names.Length];
+            var identity = FieldPlayerIdentity.For(s.Level, s.Hostile, classes.Count);
+            var data = classes[identity.ClassSlot];
+            string nick = identity.Nickname;
             Vector3 offset = s.Hostile ? new Vector3(5f, 0f, 3f) : new Vector3(-5f, 0f, -3f);
 
             var body = data.Body != null ? data.Body : DefaultContent.CreateClass(data.Id).Body;
             var unit = CharacterFactory.Create(body, s.Hostile ? Team.Rival : Team.Player, s.SpotPos + offset, nick);
             var tag = unit.gameObject.AddComponent<FieldPlayer>();
             tag.Hostile = s.Hostile;
+            tag.Id = identity.Id;
             tag.Nickname = nick;
             tag.Level = s.Level;
 
@@ -186,7 +184,8 @@ namespace ProjectJ.Gameplay
                 ai.HuntTarget = () =>
                 {
                     var me = PrototypeBootstrap.Player != null ? PrototypeBootstrap.Player.Self : null;
-                    return s.Invading && me != null && !SafeZone.IsSafe(me) ? me : null; // 마을 안: no PvP, stop at once
+                    // 마을 안 · 안전 사냥터: no PvP, stop at once
+                    return s.Invading && me != null && !SafeZone.IsSafe(me) && !Combatant.PvpBlocked(unit, me) ? me : null;
                 };
 
             var caster = unit.gameObject.AddComponent<SkillCaster>();

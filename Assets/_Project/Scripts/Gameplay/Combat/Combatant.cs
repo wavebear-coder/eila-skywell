@@ -98,6 +98,17 @@ namespace ProjectJ.Gameplay
         /// <summary>A character (player, 동료, 다른 플레이어) rather than a monster: PvP applies between characters of different sides.</summary>
         public bool IsCharacter => _team != Team.Monster;
 
+        /// <summary>
+        /// 구역 등급: players of different sides can't fight when either stands in a 안전 구역 (the nearest hunting spot is
+        /// below <see cref="PvpRules.MinHostileLevel"/>). Separate from the town rule (<see cref="SafeZone"/>).
+        /// </summary>
+        public static bool PvpBlocked(Combatant a, Combatant b) =>
+            a != null && b != null && PvpRules.IsPvp(a.IsCharacter, b.IsCharacter, a._team == b._team) &&
+            (!InPvpArea(a) || !InPvpArea(b));
+
+        private static bool InPvpArea(Combatant c) =>
+            PvpRules.SpotAllowsPvp(HuntingGrounds.NearestSpot(c.transform.position).Level);
+
         public bool CanMove => !IsDead && Status.CanMove(Time.time);
         public bool CanAct => !IsDead && Status.CanAct(Time.time);
         public float SpeedFactor => Status.SpeedFactor(Time.time);
@@ -107,6 +118,7 @@ namespace ProjectJ.Gameplay
             if (IsDead) return;
             // Town rule: no combat inside a safe zone, in either direction.
             if (SafeZone.IsSafe(this) || SafeZone.IsSafe(source)) return;
+            if (PvpBlocked(this, source)) return;
             if (result.IsMiss)
             {
                 // Dodged: listeners still hear about it ("MISS" popup), nothing else changes.
