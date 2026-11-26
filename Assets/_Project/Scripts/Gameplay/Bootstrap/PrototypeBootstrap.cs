@@ -964,12 +964,11 @@ namespace ProjectJ.Gameplay
             return $"{HuntingGrounds.SpotName(level)} — {monster}";
         }
 
-        /// <summary>HUD 구역 등급: "안전 지역" / "PvP 지역" out in the hunting grounds; null in towns and instances.</summary>
-        public string PvpAreaLabel(Vector3 p)
+        /// <summary>HUD 구역 등급 out in the hunting grounds (true = PvP 가능, false = PvP 불가); null in towns and instances.</summary>
+        public bool? PvpStateAt(Vector3 p)
         {
-            if (!HasHuntingGrounds || SafeZone.At(p) != null) return null;
-            if ((Raid != null && Raid.IsActive) || (PetDungeon != null && PetDungeon.IsActive)) return null;
-            return Combatant.InPvpArea(p) ? "PvP 지역" : "안전 지역";
+            if (!HasHuntingGrounds || InInstance || SafeZone.At(p) != null) return null;
+            return HuntingGrounds.InPvpArea(p);
         }
 
         /// <summary>Region label for the HUD: town name, or the hunting ground the position is in.</summary>

@@ -377,7 +377,7 @@ namespace ProjectJ.Gameplay
             _hits.Clear();
             foreach (var c in CombatantRegistry.Combatants)
             {
-                if (c.IsDead || !_self.IsEnemyOf(c)) continue;
+                if (c.IsDead || !_self.IsEnemyOf(c) || Combatant.PvpBlocked(_self, c)) continue;
                 var p = c.transform.position;
                 bool onLine = false;
                 for (int i = 0; i < segments && !onLine; i++)
@@ -432,7 +432,7 @@ namespace ProjectJ.Gameplay
         private Combatant AimTarget(float range)
         {
             var preferred = _host?.CurrentTarget;
-            if (preferred != null && !preferred.IsDead &&
+            if (preferred != null && !preferred.IsDead && !Combatant.PvpBlocked(_self, preferred) &&
                 CombatantRegistry.FlatDistance(transform.position, preferred.transform.position) <= range) return preferred;
             return CombatantRegistry.FindNearestEnemy(_self, range, AutoSkip);
         }
@@ -527,7 +527,7 @@ namespace ProjectJ.Gameplay
             _hits.Clear();
             foreach (var c in CombatantRegistry.Combatants)
             {
-                if (c.IsDead || !_self.IsEnemyOf(c)) continue;
+                if (c.IsDead || !_self.IsEnemyOf(c) || Combatant.PvpBlocked(_self, c)) continue;
                 var p = c.transform.position;
                 if (Geometry2D.DistancePointToSegment(p.x, p.z, start.x, start.z, end.x, end.z) <= halfWidth) _hits.Add(c);
             }

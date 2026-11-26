@@ -439,6 +439,20 @@ namespace ProjectJ.Gameplay
             return p.z;
         }
 
+        /// <summary>
+        /// 구역 등급: false = 안전 (PvP 불가). The safe area runs from the start of the first zone up to the edge of the first
+        /// PvP region, so the whole town band between them is safe; everything past that edge allows PvP.
+        /// </summary>
+        public static bool InPvpArea(Vector3 p)
+        {
+            int region = RegionOf(ProjectJ.Core.Combat.PvpRules.MinHostileLevel);
+            int zone = Regions[region].Zone;
+            int at = ZoneAt(p);
+            if (at != zone) return at > zone;
+            RegionBounds(region, out float north, out float south);
+            return Zones[zone].SouthToNorth ? p.z >= south : p.z <= north;
+        }
+
         /// <summary>The spot whose centre is closest to <paramref name="p"/>.</summary>
         public static HuntingSpot NearestSpot(Vector3 p)
         {

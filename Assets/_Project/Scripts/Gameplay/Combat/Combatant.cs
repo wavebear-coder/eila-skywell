@@ -98,16 +98,21 @@ namespace ProjectJ.Gameplay
         /// <summary>A character (player, 동료, 다른 플레이어) rather than a monster: PvP applies between characters of different sides.</summary>
         public bool IsCharacter => _team != Team.Monster;
 
+        /// <summary>True when a hit from <paramref name="b"/> on <paramref name="a"/> does nothing: town rule or 구역 등급.</summary>
+        public static bool CombatBlocked(Combatant a, Combatant b) => SafeZone.IsSafe(a) || SafeZone.IsSafe(b) || PvpBlocked(a, b);
+
+        /// <summary>True when this death was dealt by another player (set before <see cref="Died"/>, kept until the next death).</summary>
+        public bool KilledByPlayer { get; private set; }
+        /// <summary><see cref="FieldPlayer.Id"/> of that player (null for PvE deaths).</summary>
+        public string KillerPlayerId { get; private set; }
+
         /// <summary>
-        /// 구역 등급: players of different sides can't fight when either stands in a 안전 구역 (the nearest hunting spot is
-        /// below <see cref="PvpRules.MinHostileLevel"/>). Separate from the town rule (<see cref="SafeZone"/>).
+        /// 구역 등급: players of different sides can't fight when either stands in a 안전 구역
+        /// (<see cref="HuntingGrounds.InPvpArea"/>). Separate from the town rule (<see cref="SafeZone"/>).
         /// </summary>
         public static bool PvpBlocked(Combatant a, Combatant b) =>
             a != null && b != null && PvpRules.IsPvp(a.IsCharacter, b.IsCharacter, a._team == b._team) &&
-            (!InPvpArea(a.transform.position) || !InPvpArea(b.transform.position));
-
-        /// <summary>구역 등급 at <paramref name="position"/>: true = PvP 지역.</summary>
-        public static bool InPvpArea(Vector3 position) => PvpRules.SpotAllowsPvp(HuntingGrounds.NearestSpot(position).Level);
+            (!HuntingGrounds.InPvpArea(a.transform.position) || !HuntingGrounds.InPvpArea(b.transform.position));
 
         public bool CanMove => !IsDead && Status.CanMove(Time.time);
         public bool CanAct => !IsDead && Status.CanAct(Time.time);
@@ -117,8 +122,7 @@ namespace ProjectJ.Gameplay
         {
             if (IsDead) return;
             // Town rule: no combat inside a safe zone, in either direction.
-            if (SafeZone.IsSafe(this) || SafeZone.IsSafe(source)) return;
-            if (PvpBlocked(this, source)) return;
+            if (CombatBlocked(this, source)) return;
             if (result.IsMiss)
             {
                 // Dodged: listeners still hear about it ("MISS" popup), nothing else changes.
@@ -134,6 +138,10 @@ namespace ProjectJ.Gameplay
             if (!IsDead) return;
             Status.Clear();
             Shield.Clear();
+            // Decided before anyone hears of the death, so every Died listener reads the same answer.
+            KilledByPlayer = source != null && source.IsCharacter && IsEnemyOf(source);
+            var opponent = KilledByPlayer ? source.GetComponent<FieldPlayer>() : null;
+            KillerPlayerId = opponent != null ? opponent.Id : null;
             Died?.Invoke();
             AnyDied?.Invoke(this, source);
         }

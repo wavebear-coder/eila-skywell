@@ -289,6 +289,7 @@ namespace ProjectJ.Gameplay
             _attack.Enable();
             _self.Died += OnDied;
             _self.Damaged += OnDamaged;
+            _self.Revived += ForgetAttackers;
             _self.Attacked += OnAttackedDismount;
         }
 
@@ -298,6 +299,7 @@ namespace ProjectJ.Gameplay
             _attack.Disable();
             _self.Died -= OnDied;
             _self.Damaged -= OnDamaged;
+            _self.Revived -= ForgetAttackers;
             _self.Attacked -= OnAttackedDismount;
         }
 
@@ -317,7 +319,6 @@ namespace ProjectJ.Gameplay
             }
             if (IsRecalling && _recallBreaksOnDamage && result.Amount > 0) CancelRecall();
             if (result.IsMiss || result.Amount <= 0) return;
-            _lastDamageSource = source; // Damaged comes before Died: this is the killer when the hit was fatal
             Dismount();
             float now = Time.time;
             _lastHurtAt = now;
@@ -381,20 +382,20 @@ namespace ProjectJ.Gameplay
             RecallEnded?.Invoke(false);
         }
 
-        private Combatant _lastDamageSource;
-
         /// <summary>True when the last death was dealt by another player (PvP 사망). No death has a penalty.</summary>
-        public bool LastDeathWasPvp { get; private set; }
+        public bool LastDeathWasPvp => _self != null && _self.KilledByPlayer;
         /// <summary><see cref="FieldPlayer.Id"/> of the player who killed us last (null for PvE deaths).</summary>
-        public string LastPvpKillerId { get; private set; }
+        public string LastPvpKillerId => _self != null ? _self.KillerPlayerId : null;
+
+        /// <summary>A new life starts without old grudges: no 반격 on whoever hit us before dying.</summary>
+        private void ForgetAttackers()
+        {
+            _pvpAggressor = null;
+            _lastAttacker = null;
+        }
 
         private void OnDied()
         {
-            var killer = _lastDamageSource;
-            _lastDamageSource = null;
-            LastDeathWasPvp = killer != null && killer.IsCharacter && _self.IsEnemyOf(killer);
-            var opponent = LastDeathWasPvp ? killer.GetComponent<FieldPlayer>() : null;
-            LastPvpKillerId = opponent != null ? opponent.Id : null;
             LastDeath = BuildRecap();
             _recentHits.Clear();
             CancelRecall();
@@ -582,6 +583,9 @@ namespace ProjectJ.Gameplay
 
         private void AutoCombat()
         {
+            // 구역 등급 is checked again every frame: a target held from before crossing the border is dropped.
+            if (Combatant.PvpBlocked(_self, _engage)) _engage = null;
+            if (Combatant.PvpBlocked(_self, CurrentTarget)) CurrentTarget = null;
             var focus = EngageTarget;
             if (focus != null && CombatantRegistry.FlatDistance(transform.position, focus.transform.position) > EngageRange) focus = _engage = null;
             if (focus == null && TickRest())

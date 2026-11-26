@@ -56,6 +56,7 @@ namespace ProjectJ.UI
         private Image _hpFill, _shieldFill, _expFill, _autoBg, _attackBg;
         private Text _nameText, _hpText, _expText, _mechanicText, _autoText;
         private Text _locationText, _bannerText, _recallText;
+        private bool? _wasInPvp;
         private Image _hurtVignette, _recallFill, _recallBg;
         private float _hurtAt = -10f, _bannerAt = -10f;
         private GameObject _recallBar;
@@ -448,8 +449,11 @@ namespace ProjectJ.UI
             }
             _wasSafe = safe;
             string label = safe ? $"<color=#8CFFA0>안전 지대</color>  ·  {area}" : $"<color=#FF7A68>위험 지대</color>  ·  {area}";
-            string grade = boot.PvpAreaLabel(_controller.transform.position);
-            if (grade != null) label += $"  ·  <color={(grade == "PvP 지역" ? "#FFB35A" : "#8CD8FF")}>{grade}</color>";
+            bool? pvp = boot.PvpStateAt(_controller.transform.position);
+            if (pvp.HasValue) label += pvp.Value ? "  ·  <color=#FFB35A>PvP 가능</color>" : "  ·  <color=#8CD8FF>PvP 불가</color>";
+            bool inPvp = pvp == true;
+            if (_wasInPvp == false && inPvp) Toast("PvP 가능 지역에 들어섰습니다", new Color(1f, 0.7f, 0.35f));
+            _wasInPvp = inPvp;
             if (_locationText.text != label) _locationText.text = label;
         }
 

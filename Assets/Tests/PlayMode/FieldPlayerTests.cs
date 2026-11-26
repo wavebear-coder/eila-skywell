@@ -304,23 +304,23 @@ namespace ProjectJ.Tests.PlayMode
             yield return Boot();
             var hostile = HostileAtPvpSpot(out _);
             var player = PrototypeBootstrap.Player;
-            var stun = ScriptableObject.CreateInstance<SkillData>();
-            stun.Status = ProjectJ.Core.Combat.StatusKind.Mark; // marks can't be resisted: no randomness
-            stun.StatusDuration = 5f;
+            var mark = ScriptableObject.CreateInstance<SkillData>();
+            mark.Status = ProjectJ.Core.Combat.StatusKind.Mark; // marks can't be resisted: no randomness
+            mark.StatusDuration = 5f;
 
             var safe = HuntingGrounds.PositionOf(3);
             Ground(safe);
             player.Teleport(safe);
             hostile.transform.position = safe + new Vector3(2f, 0f, 0f);
-            CombatService.ApplyStatus(stun, player.Self, hostile);
-            Assert.IsFalse(player.Self.Status.Has(stun.Status, Time.time), "안전 구역: 상태이상 없음");
+            CombatService.ApplyStatus(mark, player.Self, hostile);
+            Assert.IsFalse(player.Self.Status.Has(mark.Status, Time.time), "안전 구역: 상태이상 없음");
 
             var spot = HuntingGrounds.PositionOf(12);
             player.Teleport(spot);
             hostile.transform.position = spot + new Vector3(2f, 0f, 0f);
-            CombatService.ApplyStatus(stun, player.Self, hostile);
-            Assert.IsTrue(player.Self.Status.Has(stun.Status, Time.time), "PvP 구역: 적용");
-            Object.Destroy(stun);
+            CombatService.ApplyStatus(mark, player.Self, hostile);
+            Assert.IsTrue(player.Self.Status.Has(mark.Status, Time.time), "PvP 구역: 적용");
+            Object.Destroy(mark);
         }
 
         [UnityTest]
@@ -367,12 +367,77 @@ namespace ProjectJ.Tests.PlayMode
             Assert.Less(CombatantRegistry.FlatDistance(p, high), FieldPlayerSpawner.InvadeRange);
             player.Teleport(p);
             invader.transform.position = p + new Vector3(2f, 0f, 0f);
-            Assert.AreEqual("안전 지역", _boot.PvpAreaLabel(p));
-            Assert.AreEqual("PvP 지역", _boot.PvpAreaLabel(high));
+            Assert.AreEqual(false, _boot.PvpStateAt(p));
+            Assert.AreEqual(true, _boot.PvpStateAt(high));
+            // The northern half of the town band is safe too, although the Lv.10 spot is the nearer one there.
+            var northHalf = Vector3.Lerp(low, high, 0.6f);
+            Assert.IsNull(SafeZone.At(northHalf));
+            Assert.GreaterOrEqual(HuntingGrounds.NearestSpot(northHalf).Level, 10);
+            Assert.IsFalse(HuntingGrounds.InPvpArea(northHalf));
             Assert.IsNull(invader.GetComponent<CompanionController>().HuntTarget());
             _boot.FieldPlayers.Tick();
             Assert.IsFalse(invader.IsDead);
             Assert.IsNull(_boot.FieldPlayers.Invader, "안전 구역으로 피하면 침입 종료");
+        }
+
+        [UnityTest]
+        public IEnumerator SafeSpot_BlockedHit_GivesNoLifesteal()
+        {
+            yield return Boot();
+            var hostile = HostileAtPvpSpot(out _);
+            var self = PrototypeBootstrap.Player.Self;
+            var stats = self.Stats;
+            stats.Lifesteal = 1f;
+            self.SetStats(stats);
+            self.ReceiveDamage(new ProjectJ.Core.Combat.DamageResult(Mathf.RoundToInt(self.Stats.MaxHealth * 0.5f), false), null);
+            float hurt = self.Health;
+            for (int i = 0; i < 30 && self.Health <= hurt; i++) CombatService.Hit(self, hostile, 0.1f, HitKind.Basic);
+            Assert.Greater(self.Health, hurt, "PvP 구역: 흡혈");
+
+            var safe = HuntingGrounds.PositionOf(3);
+            Ground(safe);
+            PrototypeBootstrap.Player.Teleport(safe);
+            hostile.transform.position = safe + new Vector3(2f, 0f, 0f);
+            self.ReceiveDamage(new ProjectJ.Core.Combat.DamageResult(10, false), null);
+            hurt = self.Health;
+            for (int i = 0; i < 30; i++) CombatService.Hit(self, hostile, 0.1f, HitKind.Basic);
+            Assert.AreEqual(hurt, self.Health, "안전 구역: 흡혈 없음");
+        }
+
+        [UnityTest]
+        public IEnumerator HeldTarget_IsDroppedInSafeArea()
+        {
+            yield return Boot();
+            var hostile = HostileAtPvpSpot(out _);
+            var player = PrototypeBootstrap.Player;
+            Assert.IsTrue(player.Engage(hostile));
+
+            var safe = HuntingGrounds.PositionOf(3);
+            Ground(safe);
+            player.Teleport(safe);
+            hostile.transform.position = safe + new Vector3(2f, 0f, 0f);
+            Assert.AreSame(hostile, player.EngageTarget, "still held until the next combat frame");
+            for (int i = 0; i < 3; i++) yield return null;
+            Assert.IsNull(player.EngageTarget);
+            Assert.AreNotSame(hostile, player.CurrentTarget);
+        }
+
+        [UnityTest]
+        public IEnumerator PvpDeath_IsKnownToEveryListener_AndGrudgeEndsOnRevive()
+        {
+            yield return Boot();
+            var hostile = HostileAtPvpSpot(out _);
+            var player = PrototypeBootstrap.Player;
+            var self = player.Self;
+            // Reads straight from the Died event, whatever order listeners subscribed in.
+            bool seen = false;
+            self.Died += () => seen = player.LastDeathWasPvp;
+            self.ReceiveDamage(new ProjectJ.Core.Combat.DamageResult(1_000_000, false), hostile);
+            Assert.IsTrue(seen);
+
+            Assert.IsTrue(player.RespawnInTown());
+            player.Teleport(hostile.transform.position);
+            Assert.IsNull(player.Aggressor, "부활 후에는 반격 대상 없음");
         }
 
         [UnityTest]

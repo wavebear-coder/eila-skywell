@@ -133,7 +133,7 @@ namespace ProjectJ.Gameplay
                 float best = float.MaxValue;
                 foreach (var c in CombatantRegistry.Combatants)
                 {
-                    if (c.IsDead || c == boss || !_self.IsEnemyOf(c)) continue;
+                    if (c.IsDead || c == boss || !_self.IsEnemyOf(c) || Combatant.PvpBlocked(_self, c)) continue;
                     float d = CombatantRegistry.FlatSqrDistance(transform.position, c.transform.position);
                     if (d < best && d < 30f * 30f)
                     {

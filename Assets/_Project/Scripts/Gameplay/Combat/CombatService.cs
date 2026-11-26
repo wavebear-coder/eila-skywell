@@ -33,6 +33,8 @@ namespace ProjectJ.Gameplay
         /// <param name="kind">일반 공격 or 스킬.</param>
         public static DamageResult Hit(Combatant attacker, Combatant defender, float multiplier, HitKind kind = HitKind.Skill)
         {
+            // Blocked (마을 · 안전 구역): no damage, and no lifesteal or on-hit set effects either.
+            if (Combatant.CombatBlocked(defender, attacker)) return DamageResult.Miss;
             float now = Time.time;
             bool basic = kind == HitKind.Basic;
             var def = EffectiveDefense(defender, now);
