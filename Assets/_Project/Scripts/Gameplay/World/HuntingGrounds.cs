@@ -237,6 +237,19 @@ namespace ProjectJ.Gameplay
             _rowZ = rows;
         }
 
+        /// <summary>Index (in <see cref="Towns"/>) of the town just before <paramref name="region"/> on the way through its zone.</summary>
+        public static int TownBefore(int region)
+        {
+            int town = -1;
+            for (int z = 0; z < ZoneBands.Length; z++)
+                foreach (int band in ZoneBands[z])
+                {
+                    if (band < 0) town++;
+                    else if (band == region) return Mathf.Max(0, town);
+                }
+            return 0;
+        }
+
         private static int RowCount(int region) => (Regions[region].MaxLevel - Regions[region].MinLevel) / Columns + 1;
 
         /// <summary>Region index for a level (clamped to the first / last region).</summary>

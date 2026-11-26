@@ -220,18 +220,19 @@ namespace ProjectJ.UI
     }
 
     /// <summary>
-    /// 과제 추적 (top-right side tab): today's daily 과제 and the 3 weekly ones with progress, compact. Tap = open the 과제 window.
+    /// 퀘스트 · 과제 추적 (top-right side tab): the current main quest step, today's daily 과제 and the 3 weekly ones with
+    /// progress, compact. Tap the quest row = 퀘스트 자동 이동 (<paramref name="quest"/>), the others = open the 과제 window.
     /// </summary>
     internal sealed class MissionTracker
     {
         private const float Width = 420f, RowHeight = 50f, HeaderHeight = 48f, Gap = 4f;
 
         private readonly GameObject _root;
-        private readonly Text[] _rows = new Text[1 + 3];
-        private readonly Image[] _rowBgs = new Image[1 + 3];
+        private readonly Text[] _rows = new Text[1 + 1 + 3];
+        private readonly Image[] _rowBgs = new Image[1 + 1 + 3];
         private float _next;
 
-        public MissionTracker(RectTransform canvas, Action open)
+        public MissionTracker(RectTransform canvas, Action open, Action quest)
         {
             float height = HeaderHeight + Gap + _rows.Length * (RowHeight + Gap);
             var bg = NewImage("MissionTracker", canvas, new Color(0.05f, 0.07f, 0.09f, 0.6f));
@@ -248,7 +249,7 @@ namespace ProjectJ.UI
             trt.anchoredPosition = new Vector2(14f, 0f);
             trt.sizeDelta = new Vector2(Width - 28f, HeaderHeight);
             title.supportRichText = true;
-            title.text = "<color=#FFD25A>과제</color>  <size=18><color=#AAAAAA>눌러서 과제 창 열기</color></size>";
+            title.text = "<color=#FFD25A>퀘스트 · 과제</color>  <size=18><color=#AAAAAA>퀘스트를 누르면 자동 이동</color></size>";
             AddOutline(title);
 
             for (int i = 0; i < _rows.Length; i++)
@@ -260,7 +261,8 @@ namespace ProjectJ.UI
                 r.sizeDelta = new Vector2(Width, RowHeight);
                 var button = row.gameObject.AddComponent<Button>();
                 button.targetGraphic = row;
-                button.onClick.AddListener(() => open?.Invoke());
+                if (i == 0) button.onClick.AddListener(() => quest?.Invoke());
+                else button.onClick.AddListener(() => open?.Invoke());
                 var t = NewText("Text", row.transform, 21, TextAnchor.MiddleLeft);
                 Stretch(t.rectTransform, 10f);
                 t.supportRichText = true;
@@ -283,6 +285,8 @@ namespace ProjectJ.UI
             var board = boot.Missions;
             board.Roll(boot.MissionClock());
 
+            Set(0, QuestRow(boot, out var questBar), questBar);
+
             // Daily: the chosen one, or a nudge to choose.
             string daily;
             Color bar = new Color(0.1f, 0.12f, 0.16f, 0.85f);
@@ -298,17 +302,32 @@ namespace ProjectJ.UI
                 }
                 else daily = $"<color=#8FD3FF>일일</color>  {def.Name}  <color=#FFFFFF>{board.DailyProgress:N0}/{def.Target:N0}</color>";
             }
-            Set(0, daily, bar);
+            Set(1, daily, bar);
 
-            for (int i = 0; i < MissionRules.Weekly.Length && i + 1 < _rows.Length; i++)
+            for (int i = 0; i < MissionRules.Weekly.Length && i + 2 < _rows.Length; i++)
             {
                 var def = MissionRules.Weekly[i];
                 bool done = board.WeeklyDone(i), claimed = board.WeeklyClaimed[i];
                 string text = claimed ? $"<color=#C8A0FF>주간</color>  <color=#888888>{def.Name} · 완료</color>"
                     : done ? $"<color=#C8A0FF>주간</color>  {def.Name}  <color=#FFD25A>받기</color>"
                     : $"<color=#C8A0FF>주간</color>  {def.Name}  <color=#FFFFFF>{board.WeeklyProgress[i]:N0}/{def.Target:N0}</color>";
-                Set(i + 1, text, done && !claimed ? new Color(0.32f, 0.27f, 0.12f, 0.9f) : new Color(0.1f, 0.12f, 0.16f, 0.85f));
+                Set(i + 2, text, done && !claimed ? new Color(0.32f, 0.27f, 0.12f, 0.9f) : new Color(0.1f, 0.12f, 0.16f, 0.85f));
             }
+        }
+
+        /// <summary>메인 퀘스트 row: current step and progress, or the level it waits for.</summary>
+        private static string QuestRow(PrototypeBootstrap boot, out Color bar)
+        {
+            bar = new Color(0.16f, 0.14f, 0.08f, 0.9f);
+            var book = boot.QuestBook;
+            var def = boot.Quests.CurrentMain(book);
+            if (def == null) return "<color=#FFD25A>메인</color>  <color=#888888>모든 퀘스트 완료</color>";
+            if (boot.PlayerLevel < def.Level)
+            {
+                bar = new Color(0.1f, 0.12f, 0.16f, 0.85f);
+                return $"<color=#FFD25A>메인</color>  {def.Title}  <color=#FF8A7A>Lv.{def.Level} 필요</color>";
+            }
+            return $"<color=#FFD25A>메인</color>  {def.Objective}  <color=#FFFFFF>{boot.Quests.MainProgress:N0}/{def.Target:N0}</color>";
         }
 
         private void Set(int i, string text, Color bar)

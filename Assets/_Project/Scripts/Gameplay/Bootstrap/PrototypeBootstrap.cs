@@ -14,7 +14,7 @@ namespace ProjectJ.Gameplay
     /// Keeps each class's growth in memory so switching classes and back keeps levels (saved to disk in Phase 6).
     /// Missing data references fall back to DefaultContent so the scene (and tests) always run.
     /// </summary>
-    public sealed class PrototypeBootstrap : MonoBehaviour
+    public sealed partial class PrototypeBootstrap : MonoBehaviour
     {
         public static event Action<PlayerController> PlayerSpawned;
         public static PlayerController Player { get; private set; }
@@ -190,6 +190,7 @@ namespace ProjectJ.Gameplay
         {
             Missions.Roll(MissionClock());
             Missions.Record(goal, amount);
+            ForwardMissionToQuests(goal, amount);
         }
 
         /// <summary>과제: monsters the player kills.</summary>
@@ -197,12 +198,14 @@ namespace ProjectJ.Gameplay
         {
             if (victim == null || killer == null || Player == null || killer != Player.Self || victim.Team != Team.Monster) return;
             OnMissionEvent(Core.Missions.MissionGoal.KillMonsters, 1);
+            RecordQuest(Core.Quests.QuestGoal.KillMonsters, victim.Data != null ? victim.Data.Level : 1);
         }
 
         private void OnDestroy()
         {
             Core.Missions.MissionEvents.Reported -= OnMissionEvent;
             Combatant.AnyDied -= OnAnyDiedForMissions;
+            Core.Quests.QuestEvents.Reported -= OnQuestEvent;
             if (_dirty) SaveNow();
             GameSettings.FrameRateChanged -= ApplyFrameRate;
             if (Instance == this) Instance = null;
@@ -276,6 +279,11 @@ namespace ProjectJ.Gameplay
                     MarkDirty();
                 }
                 Player.SpawnPoint = TownArrivalPoint(townHere);
+            }
+            if (inTown && alive && Time.time >= _nextQuestTownCheck)
+            {
+                _nextQuestTownCheck = Time.time + 0.5f;
+                RecordQuest(Core.Quests.QuestGoal.VisitTown, _towns.IndexOf(townHere)); // 퀘스트: 마을 도착
             }
             if (_lastPotionCount >= 0 && count < _lastPotionCount && Array.IndexOf(PotionWarnCounts, count) >= 0)
             {
@@ -655,6 +663,9 @@ namespace ProjectJ.Gameplay
             Missions.Changed += MarkDirty;
             Core.Missions.MissionEvents.Reported += OnMissionEvent;
             Combatant.AnyDied += OnAnyDiedForMissions;
+            Quests.Sanitize(QuestBook);
+            Quests.Changed += MarkDirty;
+            Core.Quests.QuestEvents.Reported += OnQuestEvent;
             Loot = gameObject.AddComponent<LootDropper>();
             Loot.Bag = Bag;
 
@@ -1045,6 +1056,7 @@ namespace ProjectJ.Gameplay
             Player = controller;
             controller.RecallEnded += OnPlayerRecallEnded;
             controller.TravelEnded += OnPlayerTravelEnded;
+            if (Quests.Begin(QuestBook, progression.Level)) MarkDirty();
             PlayerSpawned?.Invoke(controller);
         }
 

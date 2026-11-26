@@ -354,6 +354,7 @@ namespace ProjectJ.Gameplay
             }
             LastRewards = rewards;
             Core.Missions.MissionEvents.Report(Core.Missions.MissionGoal.Raid);
+            Core.Quests.QuestEvents.Report(Core.Quests.QuestGoal.ClearRaid, Current.Level);
             SetState(RaidState.Victory);
         }
 

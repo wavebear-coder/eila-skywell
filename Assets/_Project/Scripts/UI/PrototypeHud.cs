@@ -108,6 +108,7 @@ namespace ProjectJ.UI
         private EnhancePanel _enhancePanel;
         private PetDungeonPanel _petDungeonPanel;
         private MissionPanel _missionPanel;
+        private QuestPanel _questPanel;
         private InvasionAlert _invasion;
         private Image _missionDot;
         private RaidEntryPanel _raidPanel;
@@ -151,7 +152,7 @@ namespace ProjectJ.UI
             BuildRecall();
             _miniMap = new MiniMap(_canvas, Toast);
             _detection = new DetectionPanel(_canvas, Toast);
-            _missionTracker = new MissionTracker(_canvas, () => _missionPanel.SetOpen(true));
+            _missionTracker = new MissionTracker(_canvas, () => _missionPanel.SetOpen(true), OnQuestTrackerPressed);
             BuildSideTabs();
             _invasion = new InvasionAlert(_canvas, Toast, () =>
             {
@@ -171,6 +172,8 @@ namespace ProjectJ.UI
             _petDungeonPanel.Message += Toast;
             _missionPanel = new MissionPanel(_canvas);
             _missionPanel.Message += Toast;
+            _questPanel = new QuestPanel(_canvas);
+            _questPanel.Message += Toast;
             _enhancePanel = new EnhancePanel(_canvas);
             _enhancePanel.Message += Toast;
             _enhancePanel.Changed += () => _inventoryPanel.Refresh();
@@ -538,6 +541,7 @@ namespace ProjectJ.UI
             _enhancePanel.Tick();
             _petDungeonPanel.Tick();
             _missionPanel.Tick();
+            _questPanel.Tick();
             UpdateMissionDot();
             _upgradePrompt.Tick();
             _levelUpPrompt.Tick();
@@ -1101,6 +1105,7 @@ namespace ProjectJ.UI
             m.Tile("EnhanceButton", "enhance", "강화", ToggleEnhance);
             m.Tile("CollectionButton", "looks", "외형", () => _collectionPanel.SetOpen(!_collectionPanel.IsOpen));
             m.Section("콘텐츠");
+            m.Tile("QuestMenuButton", "quest", "퀘스트", () => _questPanel.SetOpen(true));
             m.Tile("RaidButton", "raid", "레이드", () => _raidPanel.SetOpen(!_raidPanel.IsOpen));
             m.Tile("PetDungeonButton", "pet", "펫 던전", () => _petDungeonPanel.SetOpen(!_petDungeonPanel.IsOpen));
             _menuMissionDot = m.Tile("MissionMenuButton", "mission", "과제", () => _missionPanel.SetOpen(true));
@@ -1216,6 +1221,19 @@ namespace ProjectJ.UI
             _menuDot.enabled = (bag || mission) && !_mainMenu.IsOpen;
             if (_menuBagDot != null) _menuBagDot.enabled = bag;
             if (_menuMissionDot != null) _menuMissionDot.enabled = mission;
+        }
+
+        /// <summary>Tracker quest row: 자동 이동 to the current main step; the quest window when there is nothing to walk to.</summary>
+        private void OnQuestTrackerPressed()
+        {
+            var boot = PrototypeBootstrap.Instance;
+            if (boot == null) return;
+            if (boot.TravelToQuest(out string message))
+            {
+                if (!string.IsNullOrEmpty(message)) Toast(message, new Color(0.6f, 0.9f, 1f));
+                return;
+            }
+            _questPanel.SetOpen(true);
         }
 
         private float _nextMissionDot;

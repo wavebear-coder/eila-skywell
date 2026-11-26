@@ -273,6 +273,13 @@ namespace ProjectJ.Gameplay
                         new Part(p => Box(p, 30f, 54f, 19f, 3f) || Box(p, 30f, 10f, 19f, 3f), Leather),
                         new Part(p => Box(p, 30f, 32f, 16f, 21f), paper),
                     });
+                case "quest":
+                    return Get("menu:quest", () => new[]
+                    {
+                        new Part(p => Box(p, 32f, 38f, 3.2f, 11f) || Circle(p, 32f, 18f, 3.6f), new Color(0.95f, 0.65f, 0.1f)),
+                        new Part(p => Circle(p, 14f, 52f, 5f) || Circle(p, 50f, 12f, 5f), Leather),
+                        new Part(p => Box(p, 32f, 32f, 18f, 22f), paper),
+                    });
                 case "menu":
                     return Get("menu:menu", () => new[]
                     {

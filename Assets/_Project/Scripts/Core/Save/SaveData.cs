@@ -43,6 +43,8 @@ namespace ProjectJ.Core.Save
         public CosmeticCollection Cosmetics = new CosmeticCollection();
         /// <summary>일일 · 주간 과제 (character mode: the server account's board).</summary>
         public Missions.MissionBoard Missions = new Missions.MissionBoard();
+        /// <summary>메인 · 서브 퀘스트 (the character's own).</summary>
+        public Quests.QuestLog Quests = new Quests.QuestLog();
 
         public ClassSave FindClass(int classId) => Classes.Find(c => c.ClassId == classId);
 

@@ -1,0 +1,252 @@
+using System;
+using ProjectJ.Core.Quests;
+using ProjectJ.Gameplay;
+using UnityEngine;
+using UnityEngine.UI;
+using static ProjectJ.UI.HudKit;
+
+namespace ProjectJ.UI
+{
+    /// <summary>
+    /// 퀘스트 창 (메뉴 ▸ 퀘스트). Left: the current main step — chapter, story, goal, progress, reward and 자동 이동.
+    /// Right: every sub quest with its level, progress and reward. Quests finish and pay on their own (no claim button).
+    /// </summary>
+    internal sealed class QuestPanel
+    {
+        private const float SubRowHeight = 66f, SubRowGap = 6f;
+        private static readonly Color Card = new Color(0.14f, 0.16f, 0.21f, 0.97f);
+        private static readonly Color CardDone = new Color(0.12f, 0.2f, 0.14f, 0.95f);
+        private static readonly Color CardLocked = new Color(0.1f, 0.1f, 0.12f, 0.9f);
+        private static readonly Color Go = new Color(0.25f, 0.55f, 0.95f);
+        private static readonly Color Off = new Color(0.25f, 0.25f, 0.28f);
+
+        private readonly GameObject _root;
+        private readonly Text _chapter, _mainTitle, _mainStory, _mainGoal, _mainReward, _mainCount, _subHeader;
+        private readonly Image _barFill;
+        private readonly Button _goButton;
+        private readonly Image _goBg;
+        private readonly Text _goLabel;
+        private readonly RectTransform _subContent;
+        private Image[] _subBg = new Image[0];
+        private Text[] _subText = new Text[0];
+        private Text[] _subState = new Text[0];
+        private QuestLog _bound;
+        private bool _dirty;
+
+        public event Action<string, Color> Message;
+        public bool IsOpen => _root.activeSelf;
+
+        private static PrototypeBootstrap Boot => PrototypeBootstrap.Instance;
+
+        public QuestPanel(RectTransform canvas)
+        {
+            var dim = NewImage("QuestPanel", canvas, new Color(0f, 0f, 0f, 0.5f));
+            Stretch(dim.rectTransform);
+            _root = dim.gameObject;
+            var frame = NewImage("Frame", dim.transform, new Color(0.08f, 0.09f, 0.12f, 0.97f)).rectTransform;
+            Anchor(frame, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1400f, 860f));
+            var title = NewText("Title", frame, 40, TextAnchor.MiddleLeft);
+            Anchor(title.rectTransform, new Vector2(0f, 1f), new Vector2(200f, -55f), new Vector2(300f, 60f));
+            title.text = "퀘스트";
+            var close = NewButton(frame, "Close", "닫기", 30, new Color(0.5f, 0.3f, 0.3f), () => SetOpen(false));
+            Anchor(close.background.rectTransform, new Vector2(1f, 1f), new Vector2(-100f, -55f), new Vector2(140f, 60f));
+
+            // ---- 메인 (left) ----
+            var main = NewImage("Main", frame, Card).rectTransform;
+            Anchor(main, new Vector2(0f, 1f), new Vector2(50f + 300f, -110f - 340f), new Vector2(600f, 680f));
+            _chapter = Line(main, "Chapter", 26, -40f, 52f);
+            _mainCount = NewText("Count", main, 20, TextAnchor.MiddleRight);
+            Anchor(_mainCount.rectTransform, new Vector2(1f, 1f), new Vector2(-150f, -40f), new Vector2(260f, 40f));
+            _mainCount.supportRichText = true;
+            _mainTitle = Line(main, "QuestTitle", 34, -110f, 60f);
+            _mainStory = Line(main, "Story", 24, -220f, 140f);
+            _mainStory.horizontalOverflow = HorizontalWrapMode.Wrap;
+            _mainStory.alignment = TextAnchor.UpperLeft;
+            _mainGoal = Line(main, "Goal", 26, -340f, 48f);
+            var bar = NewImage("Bar", main, new Color(0.05f, 0.05f, 0.07f, 1f)).rectTransform;
+            Anchor(bar, new Vector2(0.5f, 1f), new Vector2(0f, -395f), new Vector2(540f, 22f));
+            _barFill = NewImage("Fill", bar, new Color(0.95f, 0.75f, 0.25f));
+            var frt = _barFill.rectTransform;
+            frt.anchorMin = Vector2.zero;
+            frt.anchorMax = new Vector2(0f, 1f);
+            frt.pivot = new Vector2(0f, 0.5f);
+            frt.offsetMin = frt.offsetMax = Vector2.zero;
+            _mainReward = Line(main, "Reward", 24, -460f, 80f);
+            _mainReward.horizontalOverflow = HorizontalWrapMode.Wrap;
+            var go = NewButton(main, "Go", "자동 이동", 30, Go, OnGo);
+            Anchor(go.background.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 70f), new Vector2(300f, 76f));
+            _goButton = go.button;
+            _goBg = go.background;
+            _goLabel = go.label;
+
+            // ---- 서브 (right, scroll) ----
+            _subHeader = NewText("SubHeader", frame, 28, TextAnchor.MiddleLeft);
+            Anchor(_subHeader.rectTransform, new Vector2(0f, 1f), new Vector2(680f + 340f, -130f), new Vector2(680f, 44f));
+            _subHeader.supportRichText = true;
+            var view = NewImage("SubView", frame, new Color(0f, 0f, 0f, 0.15f)).rectTransform;
+            Anchor(view, new Vector2(0f, 1f), new Vector2(680f + 340f, -160f - 300f), new Vector2(680f, 600f));
+            view.gameObject.AddComponent<RectMask2D>();
+            var scroll = view.gameObject.AddComponent<ScrollRect>();
+            scroll.horizontal = false;
+            scroll.movementType = ScrollRect.MovementType.Clamped;
+            scroll.scrollSensitivity = 40f;
+            _subContent = NewRect("Content", view);
+            _subContent.anchorMin = new Vector2(0f, 1f);
+            _subContent.anchorMax = new Vector2(1f, 1f);
+            _subContent.pivot = new Vector2(0.5f, 1f);
+            _subContent.anchoredPosition = Vector2.zero;
+            scroll.content = _subContent;
+            scroll.viewport = view;
+            _root.SetActive(false);
+        }
+
+        private static Text Line(RectTransform parent, string name, int size, float y, float height)
+        {
+            var t = NewText(name, parent, size, TextAnchor.MiddleLeft);
+            Anchor(t.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, y), new Vector2(540f, height));
+            t.supportRichText = true;
+            return t;
+        }
+
+        public void SetOpen(bool open)
+        {
+            _root.SetActive(open);
+            if (!open) return;
+            _root.transform.SetAsLastSibling();
+            Refresh();
+        }
+
+        public void Tick()
+        {
+            if (!IsOpen) return;
+            var log = Boot != null ? Boot.Quests : null;
+            if (log != _bound)
+            {
+                if (_bound != null) _bound.Changed -= MarkDirty;
+                _bound = log;
+                if (_bound != null) _bound.Changed += MarkDirty;
+                _dirty = true;
+            }
+            if (_dirty || Time.frameCount % 30 == 0) Refresh(); // level-ups unlock steps without a log change
+        }
+
+        private void MarkDirty() => _dirty = true;
+
+        private void EnsureSubRows(int count)
+        {
+            if (_subBg.Length == count) return;
+            for (int i = _subContent.childCount - 1; i >= 0; i--) UnityEngine.Object.Destroy(_subContent.GetChild(i).gameObject);
+            _subBg = new Image[count];
+            _subText = new Text[count];
+            _subState = new Text[count];
+            for (int i = 0; i < count; i++)
+            {
+                var row = NewImage($"Sub{i}", _subContent, Card);
+                var rt = row.rectTransform;
+                rt.anchorMin = new Vector2(0f, 1f);
+                rt.anchorMax = new Vector2(1f, 1f);
+                rt.pivot = new Vector2(0.5f, 1f);
+                rt.anchoredPosition = new Vector2(0f, -i * (SubRowHeight + SubRowGap));
+                rt.sizeDelta = new Vector2(-12f, SubRowHeight);
+                var text = NewText("Text", row.transform, 21, TextAnchor.MiddleLeft);
+                var trt = text.rectTransform;
+                trt.anchorMin = Vector2.zero;
+                trt.anchorMax = Vector2.one;
+                trt.offsetMin = new Vector2(14f, 2f);
+                trt.offsetMax = new Vector2(-150f, -2f);
+                text.supportRichText = true;
+                var state = NewText("State", row.transform, 22, TextAnchor.MiddleRight);
+                var srt = state.rectTransform;
+                srt.anchorMin = new Vector2(1f, 0f);
+                srt.anchorMax = Vector2.one;
+                srt.pivot = new Vector2(1f, 0.5f);
+                srt.offsetMin = new Vector2(-150f, 0f);
+                srt.offsetMax = new Vector2(-14f, 0f);
+                state.supportRichText = true;
+                _subBg[i] = row;
+                _subText[i] = text;
+                _subState[i] = state;
+            }
+            _subContent.sizeDelta = new Vector2(0f, count * (SubRowHeight + SubRowGap));
+        }
+
+        public void Refresh()
+        {
+            _dirty = false;
+            if (!IsOpen) return;
+            var boot = Boot;
+            if (boot == null) return;
+            var book = boot.QuestBook;
+            var log = boot.Quests;
+            log.Sanitize(book);
+            int level = boot.PlayerLevel;
+
+            // 메인
+            var def = log.CurrentMain(book);
+            int done = log.MainCompleted(book);
+            _mainCount.text = $"<color=#AAAAAA>메인 진행 {done:N0} / {book.Main.Count:N0}</color>";
+            if (def == null)
+            {
+                _chapter.text = "<color=#FFD25A>메인 퀘스트</color>";
+                _mainTitle.text = "모든 메인 퀘스트 완료";
+                _mainStory.text = "<color=#BBBBBB>균열의 근원을 끊었습니다. 다음 이야기는 레벨 확장과 함께 이어집니다.</color>";
+                _mainGoal.text = "";
+                _mainReward.text = "";
+                SetFill(1f);
+                SetGo(false, "완료");
+            }
+            else
+            {
+                bool locked = level < def.Level;
+                _chapter.text = $"<color=#FFD25A>메인 · {def.Chapter}</color>";
+                _mainTitle.text = def.Title;
+                _mainStory.text = $"<color=#CCCCCC>{def.Story}</color>";
+                _mainGoal.text = locked
+                    ? $"<color=#FF8A7A>Lv.{def.Level} 달성 후 진행</color>  <color=#888888>(지금 Lv.{level})</color>"
+                    : $"{def.Objective}   <color=#FFFFFF>{log.MainProgress:N0} / {def.Target:N0}</color>";
+                _mainReward.text = $"<color=#8FD3FF>보상: {QuestCatalog.RewardText(def.Reward)}</color>";
+                SetFill(locked ? 0f : (float)log.MainProgress / Mathf.Max(1, def.Target));
+                SetGo(!locked && (def.Goal == QuestGoal.VisitTown || def.Goal == QuestGoal.KillMonsters), locked ? $"Lv.{def.Level} 필요" : "자동 이동");
+            }
+
+            // 서브
+            int subs = book.Sub.Count;
+            EnsureSubRows(subs);
+            _subHeader.text = $"<color=#C8A0FF>서브 퀘스트</color>  <size=20><color=#AAAAAA>완료 {log.SubCompleted()} / {subs} · 조건을 채우면 자동 완료</color></size>";
+            for (int i = 0; i < subs; i++)
+            {
+                var sub = book.Sub[i];
+                bool subDone = log.SubDone[i], subLocked = !subDone && log.SubLocked(book, i, level);
+                _subBg[i].color = subDone ? CardDone : subLocked ? CardLocked : Card;
+                string head = subLocked ? $"<color=#888888>{sub.Title}</color>" : sub.Title;
+                _subText[i].text = $"{head}  <size=18><color=#AAAAAA>{sub.Objective}</color></size>\n" +
+                                   $"<size=18><color={(subLocked ? "#666666" : "#8FD3FF")}>보상: {QuestCatalog.RewardText(sub.Reward)}</color></size>";
+                _subState[i].text = subDone ? "<color=#7FE08A>완료</color>"
+                    : subLocked ? $"<color=#FF8A7A>Lv.{sub.Level}</color>"
+                    : $"{log.SubProgress[i]:N0} / {sub.Target:N0}";
+            }
+        }
+
+        private void SetFill(float t)
+        {
+            var rt = _barFill.rectTransform;
+            rt.anchorMax = new Vector2(Mathf.Clamp01(t), 1f);
+        }
+
+        private void SetGo(bool on, string label)
+        {
+            _goButton.interactable = on;
+            _goBg.color = on ? Go : Off;
+            _goLabel.text = label;
+        }
+
+        private void OnGo()
+        {
+            var boot = Boot;
+            if (boot == null) return;
+            bool ok = boot.TravelToQuest(out string message);
+            if (!string.IsNullOrEmpty(message)) Message?.Invoke(message, ok ? new Color(0.6f, 0.9f, 1f) : new Color(1f, 0.6f, 0.5f));
+            if (ok) SetOpen(false);
+        }
+    }
+}

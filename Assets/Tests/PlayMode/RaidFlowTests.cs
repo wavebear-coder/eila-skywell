@@ -45,6 +45,7 @@ namespace ProjectJ.Tests.PlayMode
         private IEnumerator Boot(ClassId cls = ClassId.BladeDancer, int clearsUsed = 0)
         {
             _boot = new GameObject("Boot").AddComponent<PrototypeBootstrap>();
+            _boot.QuestsEnabled = false; // 레이드 토벌 서브 퀘스트 would add its own 뽑기권
             _boot.MonsterCount = 0;
             _boot.StartingClass = cls;
             yield return null;
@@ -263,6 +264,7 @@ namespace ProjectJ.Tests.PlayMode
         public IEnumerator BelowLv30_CannotStart()
         {
             _boot = new GameObject("Boot").AddComponent<PrototypeBootstrap>();
+            _boot.QuestsEnabled = false; // 레이드 토벌 서브 퀘스트 would add its own 뽑기권
             _boot.MonsterCount = 0;
             yield return null;
             _store = new MemoryLockoutStore { WeekKey = WeeklyLockout.WeekKeyFor(DateTime.Now), Clears = 0 };
