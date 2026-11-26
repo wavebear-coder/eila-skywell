@@ -263,8 +263,12 @@ namespace ProjectJ.Tests.PlayMode
             var prog = player.GetComponent<PlayerProgression>();
             long exp = prog.Progress.Exp;
             int level = prog.Progress.Level;
+            _boot.Bag.AddCurrency(500, 0);
+            int gold = _boot.Bag.Gold, items = _boot.Bag.Items.Count;
             player.Self.ReceiveDamage(new ProjectJ.Core.Combat.DamageResult(1_000_000, false), hostile);
             yield return null;
+            Assert.AreEqual(gold, _boot.Bag.Gold, "골드 손실 없음");
+            Assert.AreEqual(items, _boot.Bag.Items.Count, "인벤토리 손실 없음");
             Assert.IsTrue(player.Self.IsDead);
             Assert.IsTrue(player.LastDeathWasPvp);
             Assert.AreEqual("rival:12", player.LastPvpKillerId);
@@ -277,6 +281,98 @@ namespace ProjectJ.Tests.PlayMode
             Assert.IsTrue(player.Self.IsDead);
             Assert.IsFalse(player.LastDeathWasPvp, "PvE 사망");
             Assert.IsNull(player.LastPvpKillerId);
+        }
+
+        /// <summary>Spawns the Lv.12 pair and returns the 적대 플레이어, standing still next to the player.</summary>
+        private Combatant HostileAtPvpSpot(out Vector3 spot)
+        {
+            spot = HuntingGrounds.PositionOf(12);
+            Ground(spot);
+            PrototypeBootstrap.Player.Teleport(spot);
+            _boot.FieldPlayers.Tick();
+            Combatant hostile = null;
+            foreach (var c in FieldPlayersNear(spot)) if (c.GetComponent<FieldPlayer>().Hostile) hostile = c;
+            Assert.IsNotNull(hostile);
+            hostile.GetComponent<CompanionController>().enabled = false;
+            hostile.transform.position = spot + new Vector3(2f, 0f, 0f);
+            return hostile;
+        }
+
+        [UnityTest]
+        public IEnumerator SafeSpot_BlocksPvpStatus()
+        {
+            yield return Boot();
+            var hostile = HostileAtPvpSpot(out _);
+            var player = PrototypeBootstrap.Player;
+            var stun = ScriptableObject.CreateInstance<SkillData>();
+            stun.Status = ProjectJ.Core.Combat.StatusKind.Mark; // marks can't be resisted: no randomness
+            stun.StatusDuration = 5f;
+
+            var safe = HuntingGrounds.PositionOf(3);
+            Ground(safe);
+            player.Teleport(safe);
+            hostile.transform.position = safe + new Vector3(2f, 0f, 0f);
+            CombatService.ApplyStatus(stun, player.Self, hostile);
+            Assert.IsFalse(player.Self.Status.Has(stun.Status, Time.time), "안전 구역: 상태이상 없음");
+
+            var spot = HuntingGrounds.PositionOf(12);
+            player.Teleport(spot);
+            hostile.transform.position = spot + new Vector3(2f, 0f, 0f);
+            CombatService.ApplyStatus(stun, player.Self, hostile);
+            Assert.IsTrue(player.Self.Status.Has(stun.Status, Time.time), "PvP 구역: 적용");
+            Object.Destroy(stun);
+        }
+
+        [UnityTest]
+        public IEnumerator SafeSpot_ExcludesPlayersFromTargetSearch()
+        {
+            yield return Boot();
+            var hostile = HostileAtPvpSpot(out var spot);
+            var self = PrototypeBootstrap.Player.Self;
+            System.Func<Combatant, bool> monsters = c => !c.IsCharacter;
+            var hits = new List<Combatant>();
+            Assert.AreSame(hostile, CombatantRegistry.FindNearestEnemy(self, 5f, monsters));
+            CombatantRegistry.FindEnemiesInRadius(self, spot, 5f, hits);
+            CollectionAssert.Contains(hits, hostile);
+
+            var safe = HuntingGrounds.PositionOf(3);
+            Ground(safe);
+            PrototypeBootstrap.Player.Teleport(safe);
+            hostile.transform.position = safe + new Vector3(2f, 0f, 0f);
+            Assert.IsNull(CombatantRegistry.FindNearestEnemy(self, 5f, monsters));
+            CombatantRegistry.FindEnemiesInRadius(self, safe, 5f, hits);
+            CollectionAssert.DoesNotContain(hits, hostile);
+        }
+
+        [UnityTest]
+        public IEnumerator SafeSpot_StopsInvasion()
+        {
+            yield return Boot();
+            _boot.FieldPlayers.InvadeDelay = 0f;
+            var low = HuntingGrounds.PositionOf(9);
+            var high = HuntingGrounds.PositionOf(10);
+            Ground(high);
+            var player = PrototypeBootstrap.Player;
+            player.Teleport(high);
+            _boot.FieldPlayers.Tick(); // spawn
+            _boot.FieldPlayers.Tick(); // 침입
+            var invader = _boot.FieldPlayers.Invader;
+            Assert.IsNotNull(invader);
+            invader.GetComponent<CompanionController>().enabled = false;
+
+            // Just across the border: out of town and still within reach, so only the 구역 등급 can end the 침입.
+            var p = Vector3.Lerp(low, high, 0.4f);
+            Assert.IsNull(SafeZone.At(p));
+            Assert.Less(HuntingGrounds.NearestSpot(p).Level, 10);
+            Assert.Less(CombatantRegistry.FlatDistance(p, high), FieldPlayerSpawner.InvadeRange);
+            player.Teleport(p);
+            invader.transform.position = p + new Vector3(2f, 0f, 0f);
+            Assert.AreEqual("안전 지역", _boot.PvpAreaLabel(p));
+            Assert.AreEqual("PvP 지역", _boot.PvpAreaLabel(high));
+            Assert.IsNull(invader.GetComponent<CompanionController>().HuntTarget());
+            _boot.FieldPlayers.Tick();
+            Assert.IsFalse(invader.IsDead);
+            Assert.IsNull(_boot.FieldPlayers.Invader, "안전 구역으로 피하면 침입 종료");
         }
 
         [UnityTest]

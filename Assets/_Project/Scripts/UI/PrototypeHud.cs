@@ -448,6 +448,8 @@ namespace ProjectJ.UI
             }
             _wasSafe = safe;
             string label = safe ? $"<color=#8CFFA0>안전 지대</color>  ·  {area}" : $"<color=#FF7A68>위험 지대</color>  ·  {area}";
+            string grade = boot.PvpAreaLabel(_controller.transform.position);
+            if (grade != null) label += $"  ·  <color={(grade == "PvP 지역" ? "#FFB35A" : "#8CD8FF")}>{grade}</color>";
             if (_locationText.text != label) _locationText.text = label;
         }
 
@@ -1270,7 +1272,7 @@ namespace ProjectJ.UI
         private void BuildLocation()
         {
             _locationText = NewText("Location", _canvas, 26, TextAnchor.MiddleCenter);
-            Anchor(_locationText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -86f), new Vector2(700f, 40f));
+            Anchor(_locationText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -86f), new Vector2(900f, 40f));
             _locationText.supportRichText = true;
             AddOutline(_locationText);
 

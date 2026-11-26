@@ -104,10 +104,10 @@ namespace ProjectJ.Gameplay
         /// </summary>
         public static bool PvpBlocked(Combatant a, Combatant b) =>
             a != null && b != null && PvpRules.IsPvp(a.IsCharacter, b.IsCharacter, a._team == b._team) &&
-            (!InPvpArea(a) || !InPvpArea(b));
+            (!InPvpArea(a.transform.position) || !InPvpArea(b.transform.position));
 
-        private static bool InPvpArea(Combatant c) =>
-            PvpRules.SpotAllowsPvp(HuntingGrounds.NearestSpot(c.transform.position).Level);
+        /// <summary>구역 등급 at <paramref name="position"/>: true = PvP 지역.</summary>
+        public static bool InPvpArea(Vector3 position) => PvpRules.SpotAllowsPvp(HuntingGrounds.NearestSpot(position).Level);
 
         public bool CanMove => !IsDead && Status.CanMove(Time.time);
         public bool CanAct => !IsDead && Status.CanAct(Time.time);
