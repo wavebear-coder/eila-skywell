@@ -10,14 +10,24 @@ using static ProjectJ.UI.HudKit;
 namespace ProjectJ.UI
 {
     /// <summary>
-    /// Modal bag window: equipment slots (left), shared bag grid (middle) with ▲ on upgrades and 잠금 badges, selected item
-    /// detail with equip/unequip, lock and dismantle (right), plus 정렬 · 일괄 분해. Selling only happens at the 잡화상
-    /// (town NPC). Rebuilt from data on every change; placeholder visuals.
+    /// 가방 = right-side drawer (the game stays visible on the left). 4-column scrolling grid with vertical category tabs on
+    /// its right (전체 · 무기 · 방어구 · 장신구 · 착용 · 물약), 칸 수 + 칸 확장 and 정렬 · 일괄 분해 · 최적 장착 at the bottom.
+    /// Tapping an item opens its detail card left of the drawer (장착/해제 · 강화 · 잠금 · 분해); tap it again to close.
+    /// Selling only happens at the 잡화상 (town NPC).
     /// </summary>
     internal sealed class InventoryPanel
     {
-        private const int Columns = 8;
-        private const float Cell = 100f, Gap = 8f, EquipCell = 120f;
+        private const int Columns = 4, VisibleRows = 6;
+        private const float EquipCell = 110f, DrawerWidth = 620f, GridLeft = 28f, GridTop = -140f;
+        private static readonly Color TabOn = new Color(0.25f, 0.45f, 0.75f, 0.95f), TabOff = new Color(0.12f, 0.14f, 0.19f, 0.9f);
+
+        private enum Tab { All, Weapons, Armor, Accessories, Worn }
+
+        private static readonly (Tab tab, string icon, string caption)[] Tabs =
+        {
+            (Tab.All, "all", "전체"), (Tab.Weapons, "weapon", "무기"), (Tab.Armor, "armor", "방어구"),
+            (Tab.Accessories, "accessory", "장신구"), (Tab.Worn, "worn", "착용"),
+        };
 
         /// <summary>Captions by EquipSlot value.</summary>
         private static readonly string[] SlotNames = { "무기", "보조", "투구", "갑옷", "장갑", "신발", "목걸이", "반지", "반지", "어깨", "팔찌", "바지" };
@@ -31,15 +41,20 @@ namespace ProjectJ.UI
             EquipSlot.Bracelet, EquipSlot.Ring1, EquipSlot.Ring2,
         };
 
-        private readonly GameObject _root;
-        private readonly RectTransform _bagRoot;
+        private readonly GameObject _root, _detailCard;
+        private readonly RectTransform _equipTab, _bagTab;
+        private readonly Image[] _tabBgs = new Image[5];
+        private readonly ItemGrid _grid;
+        private readonly GameObject _expandPopup;
+        private readonly Text _expandText, _count;
+        private readonly Button _expand1, _expand10;
         private readonly Text _header, _detail;
         private readonly (Image bg, Text text)[] _equipCells = new (Image, Text)[EquipmentSet.SlotCount];
         private readonly Button _primary, _lock, _dismantle, _enhance;
         private readonly Text _primaryLabel, _lockLabel;
         private readonly BulkActionPopup _bulk;
-        private (Image bg, Text text, Image frame, Text upgrade, GameObject locked)[] _bagCells =
-            Array.Empty<(Image, Text, Image, Text, GameObject)>();
+        private readonly List<ItemInstance> _view = new List<ItemInstance>();
+        private Tab _tab = Tab.All;
 
         private Inventory _bag;
         private PlayerProgression _progression;
@@ -57,35 +72,66 @@ namespace ProjectJ.UI
 
         public InventoryPanel(RectTransform canvas)
         {
-            var dim = NewImage("InventoryPanel", canvas, new Color(0f, 0f, 0f, 0.45f));
-            Stretch(dim.rectTransform);
-            _root = dim.gameObject;
+            // Root: full screen but transparent (no backdrop), so the field stays visible and only the drawer/card take taps.
+            var root = NewRect("InventoryPanel", canvas);
+            Stretch(root);
+            _root = root.gameObject;
 
-            var frame = NewImage("Frame", dim.transform, new Color(0.08f, 0.09f, 0.12f, 0.96f)).rectTransform;
-            Anchor(frame, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1760f, 860f));
+            var drawer = NewImage("Drawer", root, new Color(0.07f, 0.08f, 0.12f, 1f)).rectTransform;
+            drawer.anchorMin = new Vector2(1f, 0f);
+            drawer.anchorMax = new Vector2(1f, 1f);
+            drawer.pivot = new Vector2(1f, 0.5f);
+            drawer.anchoredPosition = Vector2.zero;
+            drawer.sizeDelta = new Vector2(DrawerWidth, 0f);
+            var edge = NewImage("Edge", drawer, new Color(1f, 0.82f, 0.45f, 0.25f));
+            var ert = edge.rectTransform;
+            ert.anchorMin = new Vector2(0f, 0f);
+            ert.anchorMax = new Vector2(0f, 1f);
+            ert.pivot = new Vector2(0f, 0.5f);
+            ert.sizeDelta = new Vector2(3f, 0f);
+            edge.raycastTarget = false;
 
-            _header = NewText("Header", frame, 34, TextAnchor.MiddleLeft);
-            Anchor(_header.rectTransform, new Vector2(0f, 1f), new Vector2(560f, -50f), new Vector2(1040f, 60f));
+            // Header: 가방 · 물약 · 닫기, currencies under it.
+            var title = NewText("Title", drawer, 36, TextAnchor.MiddleLeft);
+            Anchor(title.rectTransform, new Vector2(0f, 1f), new Vector2(GridLeft + 100f, -52f), new Vector2(200f, 60f));
+            title.text = "가방";
+            var close = IconButton(drawer, "Close", ItemIcons.Menu("close"), null, new Vector2(84f, 72f), () => SetOpen(false));
+            Anchor(close.background.rectTransform, new Vector2(1f, 1f), new Vector2(-24f - 42f, -52f), new Vector2(84f, 72f));
+            var potions = IconButton(drawer, "Potions", ItemIcons.Menu("potion"), null, new Vector2(84f, 72f), () => PotionsRequested?.Invoke(),
+                new Color(0.2f, 0.36f, 0.3f, 0.9f));
+            Anchor(potions.background.rectTransform, new Vector2(1f, 1f), new Vector2(-24f - 42f - 96f, -52f), new Vector2(84f, 72f));
+            _header = NewText("Currencies", drawer, 22, TextAnchor.MiddleLeft);
+            Anchor(_header.rectTransform, new Vector2(0f, 1f), new Vector2(GridLeft + 282f, -108f), new Vector2(564f, 40f));
             _header.supportRichText = true;
+            _header.resizeTextForBestFit = true;
+            _header.resizeTextMinSize = 14;
+            _header.resizeTextMaxSize = 22;
 
-            var close = NewButton(frame, "Close", "닫기", 30, new Color(0.5f, 0.3f, 0.3f), () => SetOpen(false));
-            Anchor(close.background.rectTransform, new Vector2(1f, 1f), new Vector2(-100f, -50f), new Vector2(140f, 60f));
-            var potions = NewButton(frame, "Potions", "물약", 30, new Color(0.3f, 0.5f, 0.4f), () => PotionsRequested?.Invoke());
-            Anchor(potions.background.rectTransform, new Vector2(1f, 1f), new Vector2(-260f, -50f), new Vector2(140f, 60f));
+            // Vertical category tabs on the drawer's right edge.
+            float tabX = GridLeft + ItemGrid.WidthFor(Columns) + 18f + 55f;
+            for (int i = 0; i < Tabs.Length; i++)
+            {
+                var tab = Tabs[i].tab;
+                var t = IconButton(drawer, $"Tab{tab}", ItemIcons.Menu(Tabs[i].icon), Tabs[i].caption, new Vector2(110f, 96f), () => ShowTab(tab), TabOff, 20);
+                Anchor(t.background.rectTransform, new Vector2(0f, 1f), new Vector2(tabX, GridTop - 48f - i * 104f), new Vector2(110f, 96f));
+                _tabBgs[i] = t.background;
+            }
 
-            // Equipment: 3 × 4 grid on the left.
+            // 착용 tab: the 12 worn slots, 3 × 4.
+            _equipTab = NewRect("EquipmentTab", drawer);
+            Stretch(_equipTab);
             for (int p = 0; p < GridOrder.Length; p++)
             {
                 var slot = GridOrder[p];
                 int i = (int)slot;
                 int col = p % 3, row = p / 3;
-                var b = NewButton(frame, $"Equip{i}", "", 24, Color.white, () => SelectEquipped(slot));
+                var b = NewButton(_equipTab, $"Equip{i}", "", 24, Color.white, () => SelectEquipped(slot));
                 Anchor(b.background.rectTransform, new Vector2(0f, 1f),
-                    new Vector2(60f + EquipCell * 0.5f + col * (EquipCell + 14f), -165f - row * (EquipCell + 40f)),
+                    new Vector2(GridLeft + EquipCell * 0.5f + 10f + col * (EquipCell + 34f), GridTop - EquipCell * 0.5f - row * (EquipCell + 44f)),
                     new Vector2(EquipCell, EquipCell));
                 b.label.supportRichText = true;
                 var caption = NewText("Caption", b.background.transform, 20, TextAnchor.UpperCenter);
-                Anchor(caption.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, -18f), new Vector2(EquipCell, 26f));
+                Anchor(caption.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, -16f), new Vector2(EquipCell, 26f));
                 caption.text = SlotNames[i];
                 caption.color = new Color(1f, 1f, 1f, 0.55f);
                 LongPressTooltip.Attach(b.background.gameObject,
@@ -93,53 +139,113 @@ namespace ProjectJ.UI
                 _equipCells[i] = (b.background, b.label);
             }
 
-            // Bag grid in the middle.
-            _bagRoot = NewRect("Bag", frame);
-            _bagRoot.anchorMin = _bagRoot.anchorMax = new Vector2(0f, 1f);
-            _bagRoot.pivot = new Vector2(0f, 1f);
-            _bagRoot.anchoredPosition = new Vector2(520f, -110f);
-            _bagRoot.sizeDelta = new Vector2(Columns * (Cell + Gap), 5 * (Cell + Gap));
+            // Item tabs: 4 columns, scrolls down (150 칸 at first, up to 550).
+            _bagTab = NewRect("BagTab", drawer);
+            Stretch(_bagTab);
+            _grid = new ItemGrid(_bagTab, "Bag", new Vector2(GridLeft, GridTop), Columns, VisibleRows)
+            {
+                Capacity = () => _tab == Tab.All ? (_bag != null ? _bag.Capacity : 0) : Math.Max(Columns * VisibleRows, _view.Count),
+                ItemAt = i => i < _view.Count ? _view[i] : null,
+                IsSelected = item => item.Uid == _selectedUid,
+                ShowUpgrade = item => _progression != null && IsUpgrade(item, _progression),
+                Tooltip = item => ItemTooltips.EquipmentWithComparison(item, _progression),
+            };
+            _grid.Clicked += i =>
+            {
+                var item = i < _view.Count ? _view[i] : null;
+                if (item == null) return;
+                _selectedUid = item.Uid == _selectedUid ? -1 : item.Uid; // tap again = close the card
+                _selectedSlot = null;
+                Refresh();
+            };
 
-            // Detail column on the right.
-            _detail = NewText("Detail", frame, 24, TextAnchor.UpperLeft);
-            _detail.rectTransform.anchorMin = _detail.rectTransform.anchorMax = new Vector2(1f, 1f);
+            // Bottom: 칸 수 + 칸 확장, then 정렬 · 일괄 분해 · 최적 장착.
+            _count = NewText("Count", drawer, 28, TextAnchor.MiddleLeft);
+            var crt = _count.rectTransform;
+            crt.anchorMin = crt.anchorMax = new Vector2(0f, 0f);
+            crt.pivot = new Vector2(0f, 0.5f);
+            crt.anchoredPosition = new Vector2(GridLeft + 4f, 140f);
+            crt.sizeDelta = new Vector2(260f, 50f);
+            _count.supportRichText = true;
+            var expand = NewButton(drawer, "ExpandBag", "칸 확장", 26, new Color(0.35f, 0.45f, 0.7f), () => SetExpandOpen(true));
+            Anchor(expand.background.rectTransform, new Vector2(1f, 0f), new Vector2(-24f - 90f, 140f), new Vector2(180f, 56f));
+            float bw = (DrawerWidth - GridLeft - 24f - 20f) / 3f;
+            (string name, string text, Color color, Action act)[] buttons =
+            {
+                ("Sort", "정렬", new Color(0.3f, 0.34f, 0.42f), OnSort),
+                ("BulkDismantle", "일괄 분해", new Color(0.3f, 0.45f, 0.6f), OnBulkDismantle),
+                ("EquipBest", "최적 장착", new Color(0.25f, 0.55f, 0.95f), OnEquipBest),
+            };
+            for (int i = 0; i < buttons.Length; i++)
+            {
+                var b = NewButton(drawer, buttons[i].name, buttons[i].text, 26, buttons[i].color, buttons[i].act);
+                Anchor(b.background.rectTransform, new Vector2(0f, 0f), new Vector2(GridLeft + bw * 0.5f + i * (bw + 10f), 64f), new Vector2(bw, 62f));
+            }
+
+            // Detail card (left of the drawer) — only while an item is selected.
+            var card = NewImage("DetailCard", root, new Color(0.08f, 0.09f, 0.13f, 0.97f)).rectTransform;
+            card.anchorMin = card.anchorMax = new Vector2(1f, 1f);
+            card.pivot = new Vector2(1f, 1f);
+            card.anchoredPosition = new Vector2(-DrawerWidth - 16f, GridTop + 10f);
+            card.sizeDelta = new Vector2(440f, 700f);
+            _detailCard = card.gameObject;
+            var cardClose = IconButton(card, "DetailClose", ItemIcons.Menu("close"), null, new Vector2(60f, 56f), () =>
+            {
+                ClearSelection();
+                Refresh();
+            }, new Color(0f, 0f, 0f, 0f));
+            Anchor(cardClose.background.rectTransform, new Vector2(1f, 1f), new Vector2(-36f, -34f), new Vector2(60f, 56f));
+            _detail = NewText("Detail", card, 24, TextAnchor.UpperLeft);
+            _detail.rectTransform.anchorMin = _detail.rectTransform.anchorMax = new Vector2(0f, 1f);
             _detail.rectTransform.pivot = new Vector2(0f, 1f);
-            _detail.rectTransform.anchoredPosition = new Vector2(-370f, -120f);
-            _detail.rectTransform.sizeDelta = new Vector2(340f, 440f);
+            _detail.rectTransform.anchoredPosition = new Vector2(24f, -20f);
+            _detail.rectTransform.sizeDelta = new Vector2(350f, 420f);
             _detail.horizontalOverflow = HorizontalWrapMode.Wrap;
             _detail.supportRichText = true;
 
-            var enhance = NewButton(frame, "Enhance", "강화", 30, new Color(0.85f, 0.55f, 0.2f), OnEnhance);
-            Anchor(enhance.background.rectTransform, new Vector2(1f, 0f), new Vector2(-200f, 265f), new Vector2(320f, 64f));
+            var enhance = NewButton(card, "Enhance", "강화", 30, new Color(0.85f, 0.55f, 0.2f), OnEnhance);
+            Anchor(enhance.background.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 196f), new Vector2(392f, 62f));
             _enhance = enhance.button;
-
-            var primary = NewButton(frame, "PrimaryAction", "장착", 30, new Color(0.25f, 0.55f, 0.95f), OnPrimary);
-            Anchor(primary.background.rectTransform, new Vector2(1f, 0f), new Vector2(-200f, 190f), new Vector2(320f, 64f));
+            var primary = NewButton(card, "PrimaryAction", "장착", 30, new Color(0.25f, 0.55f, 0.95f), OnPrimary);
+            Anchor(primary.background.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 122f), new Vector2(392f, 62f));
             _primary = primary.button;
             _primaryLabel = primary.label;
-            var lockButton = NewButton(frame, "Lock", "잠금", 28, new Color(0.45f, 0.42f, 0.3f), OnLock);
-            Anchor(lockButton.background.rectTransform, new Vector2(1f, 0f), new Vector2(-285f, 105f), new Vector2(150f, 60f));
+            var lockButton = NewButton(card, "Lock", "잠금", 28, new Color(0.45f, 0.42f, 0.3f), OnLock);
+            Anchor(lockButton.background.rectTransform, new Vector2(0.5f, 0f), new Vector2(-100f, 48f), new Vector2(192f, 60f));
             _lock = lockButton.button;
             _lockLabel = lockButton.label;
-            var dismantle = NewButton(frame, "Dismantle", "분해", 28, new Color(0.3f, 0.45f, 0.6f), OnDismantle);
-            Anchor(dismantle.background.rectTransform, new Vector2(1f, 0f), new Vector2(-115f, 105f), new Vector2(150f, 60f));
+            var dismantle = NewButton(card, "Dismantle", "분해", 28, new Color(0.3f, 0.45f, 0.6f), OnDismantle);
+            Anchor(dismantle.background.rectTransform, new Vector2(0.5f, 0f), new Vector2(100f, 48f), new Vector2(192f, 60f));
             _dismantle = dismantle.button;
+            _detailCard.SetActive(false);
 
-            // Under the bag grid: 정렬 · 일괄 분해 (selling is at the 잡화상 only).
-            var sort = NewButton(frame, "Sort", "정렬", 28, new Color(0.3f, 0.34f, 0.42f), OnSort);
-            Anchor(sort.background.rectTransform, new Vector2(0f, 1f), new Vector2(600f, -710f), new Vector2(160f, 60f));
-            var bulk = NewButton(frame, "BulkDismantle", "일괄 분해", 28, new Color(0.3f, 0.45f, 0.6f), OnBulkDismantle);
-            Anchor(bulk.background.rectTransform, new Vector2(0f, 1f), new Vector2(790f, -710f), new Vector2(190f, 60f));
-            var best = NewButton(frame, "EquipBest", "최적 장착", 28, new Color(0.25f, 0.55f, 0.95f), OnEquipBest);
-            Anchor(best.background.rectTransform, new Vector2(0f, 1f), new Vector2(990f, -710f), new Vector2(190f, 60f));
-            var hint = NewText("SellHint", frame, 20, TextAnchor.MiddleLeft);
-            Anchor(hint.rectTransform, new Vector2(0f, 1f), new Vector2(1240f, -710f), new Vector2(280f, 60f));
-            hint.text = "판매는 마을 잡화상 모라에게서";
-            hint.color = new Color(1f, 1f, 1f, 0.5f);
-
-            _bulk = new BulkActionPopup(frame);
+            // Popups cover the whole screen.
+            _bulk = new BulkActionPopup(root);
             _bulk.Message += (m, c) => Message?.Invoke(m, c);
 
+            // 칸 확장 popup: +1칸 / +10칸 for 샘결정.
+            var popDim = NewImage("ExpandPopup", root, new Color(0f, 0f, 0f, 0.55f));
+            Stretch(popDim.rectTransform);
+            _expandPopup = popDim.gameObject;
+            var pop = NewImage("Frame", popDim.transform, new Color(0.11f, 0.12f, 0.16f, 0.98f)).rectTransform;
+            Anchor(pop, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(760f, 400f));
+            _expandText = NewText("Text", pop, 28, TextAnchor.UpperCenter);
+            Anchor(_expandText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -110f), new Vector2(700f, 170f));
+            _expandText.supportRichText = true;
+            _expandText.horizontalOverflow = HorizontalWrapMode.Wrap;
+            var e1 = NewButton(pop, "Expand1", "", 26, new Color(0.25f, 0.55f, 0.95f), () => OnExpand(1));
+            Anchor(e1.background.rectTransform, new Vector2(0.5f, 0f), new Vector2(-240f, 70f), new Vector2(220f, 70f));
+            e1.label.supportRichText = true;
+            _expand1 = e1.button;
+            var e10 = NewButton(pop, "Expand10", "", 26, new Color(0.25f, 0.55f, 0.95f), () => OnExpand(10));
+            Anchor(e10.background.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 70f), new Vector2(220f, 70f));
+            e10.label.supportRichText = true;
+            _expand10 = e10.button;
+            var popClose = NewButton(pop, "Close", "닫기", 26, new Color(0.5f, 0.3f, 0.3f), () => SetExpandOpen(false));
+            Anchor(popClose.background.rectTransform, new Vector2(0.5f, 0f), new Vector2(240f, 70f), new Vector2(220f, 70f));
+            _expandPopup.SetActive(false);
+
+            ShowTab(Tab.All);
             _root.SetActive(false);
         }
 
@@ -156,8 +262,16 @@ namespace ProjectJ.UI
         public void SetOpen(bool open)
         {
             _root.SetActive(open);
-            if (open) Refresh();
-            else _bulk.Close();
+            if (open)
+            {
+                _root.transform.SetAsLastSibling();
+                Refresh();
+            }
+            else
+            {
+                _bulk.Close();
+                _expandPopup.SetActive(false);
+            }
         }
 
         public void Refresh()
@@ -165,8 +279,9 @@ namespace ProjectJ.UI
             if (!IsOpen || _bag == null || _progression == null) return;
             var equipment = _progression.Equipment;
 
-            _header.text = $"가방 {_bag.Items.Count}/{_bag.Capacity}    <color=#FFD25A>골드 {_bag.Gold:N0}</color>    " +
-                           $"<color=#8CD8FF>파편 조각 {_bag.Shards:N0}</color>    <color=#E39CFF>균열 핵 {_bag.RiftCores:N0}</color>    " +
+            _count.text = $"<color=#AAAAAA>칸</color> {_bag.Items.Count} / {_bag.Capacity}";
+            _header.text = $"<color=#FFD25A>골드 {_bag.Gold:N0}</color>   " +
+                           $"<color=#8CD8FF>파편 조각 {_bag.Shards:N0}</color>   <color=#E39CFF>균열 핵 {_bag.RiftCores:N0}</color>   " +
                            $"<color=#FFB066>주문서 {_bag.WeaponScrolls:N0}·{_bag.ArmorScrolls:N0}·{_bag.AccessoryScrolls:N0}</color>";
 
             for (int i = 0; i < EquipmentSet.SlotCount; i++)
@@ -182,21 +297,14 @@ namespace ProjectJ.UI
                     item != null ? Color.white : new Color(0.22f, 0.24f, 0.3f, 0.6f));
             }
 
-            RebuildBagCells(_bag.Capacity);
-            for (int i = 0; i < _bagCells.Length; i++)
+            if (_tab != Tab.Worn)
             {
-                var (bg, text, frame, upgrade, locked) = _bagCells[i];
-                var item = i < _bag.Items.Count ? _bag.Items[i] : null;
-                bool selected = item != null && item.Uid == _selectedUid;
-                bg.color = item != null ? CellColor(item.Grade, selected) : new Color(0.15f, 0.16f, 0.2f, 0.8f);
-                frame.enabled = selected;
-                text.text = "";
-                ItemSlot.Decorate(bg, item != null ? ItemIcons.For(item) : null, EnhanceTag(item), null);
-                upgrade.enabled = item != null && IsUpgrade(item, _progression);
-                upgrade.transform.SetAsLastSibling();
-                locked.SetActive(item != null && item.Locked);
-                locked.transform.SetAsLastSibling();
+                _view.Clear();
+                foreach (var item in _bag.Items)
+                    if (InTab(item, _tab)) _view.Add(item);
+                _grid.Refresh();
             }
+            RefreshExpand();
 
             RefreshDetail(equipment);
         }
@@ -209,10 +317,10 @@ namespace ProjectJ.UI
             _enhance.gameObject.SetActive(item != null);
             _lock.gameObject.SetActive(item != null && !equipped);
             _dismantle.gameObject.SetActive(item != null && !equipped);
+            if (_detailCard.activeSelf != (item != null)) _detailCard.SetActive(item != null);
             if (item == null)
             {
                 ClearSelection();
-                _detail.text = "<color=#999999>아이템을 선택하세요</color>";
                 return;
             }
 
@@ -253,49 +361,49 @@ namespace ProjectJ.UI
             _detail.text = sb.ToString();
         }
 
-        private void RebuildBagCells(int capacity)
+        // ---------- 칸 확장 ----------
+
+        private static Core.Cosmetics.CosmeticCollection Wallet => PrototypeBootstrap.Instance != null ? PrototypeBootstrap.Instance.Cosmetics : null;
+
+        private void SetExpandOpen(bool open)
         {
-            if (_bagCells.Length == capacity) return;
-            foreach (var c in _bagCells) UnityEngine.Object.Destroy(c.bg.gameObject);
-            _bagCells = new (Image, Text, Image, Text, GameObject)[capacity];
-            for (int i = 0; i < capacity; i++)
+            _expandPopup.SetActive(open);
+            if (open)
             {
-                int index = i;
-                var b = NewButton(_bagRoot, $"Cell{i}", "", 22, Color.white, () => SelectBag(index));
-                var rt = b.background.rectTransform;
-                rt.anchorMin = rt.anchorMax = new Vector2(0f, 1f);
-                rt.pivot = new Vector2(0f, 1f);
-                rt.anchoredPosition = new Vector2((i % Columns) * (Cell + Gap), -(i / Columns) * (Cell + Gap));
-                rt.sizeDelta = new Vector2(Cell, Cell);
-                b.label.supportRichText = true;
-                var frame = NewImage("Selected", rt, new Color(1f, 1f, 1f, 0.9f), PlaceholderSprites.Ring);
-                Stretch(frame.rectTransform, -6f);
-                frame.raycastTarget = false;
-                frame.enabled = false;
-                // ▲ = stronger than what the current character wears (green, top-right).
-                var up = NewText("Upgrade", rt, 30, TextAnchor.UpperRight);
-                Stretch(up.rectTransform, 4f);
-                up.text = "▲";
-                up.color = new Color(0.45f, 1f, 0.55f);
-                AddOutline(up);
-                up.enabled = false;
-                // 잠금 badge (bottom-left).
-                var lockBadge = NewImage("Locked", rt, new Color(0.1f, 0.1f, 0.12f, 0.85f));
-                var lrt = lockBadge.rectTransform;
-                lrt.anchorMin = lrt.anchorMax = new Vector2(0f, 0f);
-                lrt.pivot = new Vector2(0f, 0f);
-                lrt.anchoredPosition = new Vector2(3f, 3f);
-                lrt.sizeDelta = new Vector2(44f, 24f);
-                lockBadge.raycastTarget = false;
-                var lockText = NewText("Text", lrt, 16, TextAnchor.MiddleCenter);
-                Stretch(lockText.rectTransform);
-                lockText.text = "잠금";
-                lockText.color = new Color(1f, 0.85f, 0.4f);
-                lockBadge.gameObject.SetActive(false);
-                LongPressTooltip.Attach(b.background.gameObject, () =>
-                    _bag != null && index < _bag.Items.Count ? ItemTooltips.EquipmentWithComparison(_bag.Items[index], _progression) : null);
-                _bagCells[i] = (b.background, b.label, frame, up, lockBadge.gameObject);
+                _expandPopup.transform.SetAsLastSibling();
+                RefreshExpand();
             }
+        }
+
+        private void RefreshExpand()
+        {
+            if (!_expandPopup.activeSelf || _bag == null) return;
+            int crystals = Wallet != null ? Wallet.Crystals : 0;
+            int left = _bag.ExpandableSlots;
+            _expandText.text = $"<size=34>가방 칸 확장</size>\n\n가방 {_bag.Capacity} / 최대 {Inventory.MaxCapacity}칸\n" +
+                               $"1칸 <color=#8FD3FF>샘결정 {Inventory.ExpandCostPerSlot}</color>    보유 <color=#8FD3FF>샘결정 {crystals:N0}</color>" +
+                               (left <= 0 ? "\n<color=#FFD25A>최대 칸 수입니다</color>" : "");
+            SetExpandButton(_expand1, 1, left, crystals);
+            SetExpandButton(_expand10, 10, left, crystals);
+        }
+
+        private static void SetExpandButton(Button button, int slots, int left, int crystals)
+        {
+            int n = Math.Min(slots, left);
+            var label = button.GetComponentInChildren<Text>();
+            label.text = n > 0 ? $"+{n}칸\n<size=20>샘결정 {n * Inventory.ExpandCostPerSlot}</size>" : $"+{slots}칸";
+            button.interactable = n > 0 && crystals >= n * Inventory.ExpandCostPerSlot;
+        }
+
+        private void OnExpand(int slots)
+        {
+            if (_bag == null) return;
+            int bought = _bag.Expand(Wallet, slots);
+            if (bought > 0) Message?.Invoke($"가방 +{bought}칸 ({_bag.Capacity}/{Inventory.MaxCapacity})", new Color(0.55f, 0.85f, 1f));
+            else if (_bag.ExpandableSlots <= 0) Message?.Invoke("가방이 최대 칸 수입니다", new Color(1f, 0.6f, 0.5f));
+            else Message?.Invoke("샘결정이 부족합니다", new Color(1f, 0.55f, 0.45f));
+            Refresh();
+            RefreshExpand();
         }
 
         private static Color CellColor(ItemGrade grade, bool selected) =>
@@ -307,18 +415,35 @@ namespace ProjectJ.UI
 
         // ---------- selection & actions ----------
 
-        private void SelectBag(int index)
+        private static bool InTab(ItemInstance item, Tab tab)
         {
-            if (_bag == null || index >= _bag.Items.Count) return;
-            _selectedUid = _bag.Items[index].Uid;
-            _selectedSlot = null;
+            switch (tab)
+            {
+                case Tab.Weapons: return item.SlotType == ItemSlotType.Weapon || item.SlotType == ItemSlotType.Offhand;
+                case Tab.Accessories:
+                    return item.SlotType == ItemSlotType.Necklace || item.SlotType == ItemSlotType.Ring || item.SlotType == ItemSlotType.Bracelet;
+                case Tab.Armor: return !InTab(item, Tab.Weapons) && !InTab(item, Tab.Accessories);
+                default: return true;
+            }
+        }
+
+        /// <summary>Category tab (or 착용 = worn slots). Switching closes the detail card and scrolls to the top.</summary>
+        private void ShowTab(Tab tab)
+        {
+            _tab = tab;
+            bool worn = tab == Tab.Worn;
+            _equipTab.gameObject.SetActive(worn);
+            _bagTab.gameObject.SetActive(!worn);
+            for (int i = 0; i < Tabs.Length; i++) _tabBgs[i].color = Tabs[i].tab == tab ? TabOn : TabOff;
+            _grid.ScrollToTop();
+            ClearSelection();
             Refresh();
         }
 
         private void SelectEquipped(EquipSlot slot)
         {
             if (_progression == null || _progression.Equipment[slot] == null) return;
-            _selectedSlot = slot;
+            _selectedSlot = _selectedSlot == slot ? (EquipSlot?)null : slot; // tap again = close the card
             _selectedUid = -1;
             Refresh();
         }

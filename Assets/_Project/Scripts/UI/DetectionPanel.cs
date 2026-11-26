@@ -50,7 +50,7 @@ namespace ProjectJ.UI
         /// <summary>Right edge: right next to the minimap frame (306 wide, centred 180 from the screen edge → left edge at 333).</summary>
         private const float RightInset = 333f + 6f;
         /// <summary>Top edge: level with the minimap frame's top (27 from the screen top).</summary>
-        private const float TopInset = 27f;
+        private const float TopInset = 27f + HudTop.IconRowHeight; // under the top-right icon row
 
         private readonly GameObject _root, _modePopup;
         private readonly Image _buttonBg, _autoChoiceBg, _manualChoiceBg;

@@ -109,6 +109,18 @@ namespace ProjectJ.Tests.EditMode
         }
 
         [Test]
+        public void DailyPool_FinishesWithinFifteenMinutes()
+        {
+            const double minutes = 15.0;
+            double kills = minutes * 60.0 / ProjectJ.Core.Growth.GrowthPace.SecondsPerKill;
+            foreach (var def in MissionRules.DailyPool)
+            {
+                if (def.Goal == MissionGoal.KillMonsters) Assert.LessOrEqual(def.Target, kills, def.Name);
+                if (def.Goal == MissionGoal.Dismantle) Assert.LessOrEqual(def.Target, kills * new ProjectJ.Core.Items.LootTable().ItemChance, def.Name);
+            }
+        }
+
+        [Test]
         public void Events_ReachSubscribers()
         {
             MissionGoal got = MissionGoal.Raid;

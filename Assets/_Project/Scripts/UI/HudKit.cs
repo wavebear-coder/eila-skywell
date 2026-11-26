@@ -85,5 +85,63 @@ namespace ProjectJ.UI
             AddOutline(label);
             return (button, bg, label);
         }
+
+        /// <summary>
+        /// Icon tile: <paramref name="icon"/> on top, small caption under it (menu grid, HUD shortcuts).
+        /// Background colour is faint so the icon reads; pass <paramref name="caption"/> null for icon only.
+        /// </summary>
+        public static (Button button, Image background, Text label, Image icon) IconButton(Transform parent, string name, Sprite icon,
+            string caption, Vector2 size, Action onClick, Color? background = null, int fontSize = 22)
+        {
+            var bg = NewImage(name, parent, background ?? new Color(0.1f, 0.12f, 0.16f, 0.72f));
+            bg.rectTransform.sizeDelta = size;
+            var button = bg.gameObject.AddComponent<Button>();
+            button.targetGraphic = bg;
+            if (onClick != null) button.onClick.AddListener(() => onClick());
+            var img = NewImage("Icon", bg.transform, Color.white, icon);
+            img.raycastTarget = false;
+            img.preserveAspect = true;
+            float iconSize = Mathf.Min(size.x, size.y) * (caption != null ? 0.58f : 0.72f);
+            var irt = img.rectTransform;
+            irt.anchorMin = irt.anchorMax = new Vector2(0.5f, caption != null ? 0.6f : 0.5f);
+            irt.pivot = new Vector2(0.5f, 0.5f);
+            irt.anchoredPosition = Vector2.zero;
+            irt.sizeDelta = new Vector2(iconSize, iconSize);
+            Text label = null;
+            if (caption != null)
+            {
+                label = NewText("Label", bg.transform, fontSize, TextAnchor.LowerCenter);
+                var lrt = label.rectTransform;
+                lrt.anchorMin = new Vector2(0f, 0f);
+                lrt.anchorMax = new Vector2(1f, 0f);
+                lrt.pivot = new Vector2(0.5f, 0f);
+                lrt.anchoredPosition = new Vector2(0f, 4f);
+                lrt.sizeDelta = new Vector2(0f, fontSize + 6f);
+                label.text = caption;
+                AddOutline(label);
+            }
+            return (button, bg, label, img);
+        }
+
+        /// <summary>Small red notification dot in a tile's top-right corner (hidden by default).</summary>
+        public static Image Dot(Transform parent)
+        {
+            var dot = NewImage("Dot", parent, new Color(1f, 0.25f, 0.2f), PlaceholderSprites.SoftCircle);
+            Anchor(dot.rectTransform, new Vector2(1f, 1f), new Vector2(-8f, -8f), new Vector2(24f, 24f));
+            dot.raycastTarget = false;
+            dot.enabled = false;
+            return dot;
+        }
+    }
+
+    /// <summary>Shared top-of-screen layout: the top-right icon row (가방 · 뽑기 · 과제 · 메뉴) and what sits under it.</summary>
+    internal static class HudTop
+    {
+        /// <summary>Height reserved at the top-right for the icon row; the minimap and the detection list start below it.</summary>
+        public const float IconRowHeight = 112f;
+        public const float IconSize = 100f, IconStep = 112f, IconY = -58f;
+
+        /// <summary>Centre x (anchored top-right) of icon <paramref name="index"/>, 0 = rightmost.</summary>
+        public static float IconX(int index) => -30f - IconSize * 0.5f - IconStep * index;
     }
 }

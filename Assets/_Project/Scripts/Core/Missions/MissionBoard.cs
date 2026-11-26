@@ -39,14 +39,17 @@ namespace ProjectJ.Core.Missions
         public const int DailyOffers = 3;
         public const int TicketReward = 1;
 
+        /// <summary>
+        /// Each finishes within ~15 minutes of normal play (GrowthPace: 10 s a kill → 90 kills; 20% gear drop → ~18 items).
+        /// </summary>
         public static readonly MissionDef[] DailyPool =
         {
-            new MissionDef(MissionGoal.KillMonsters, 150, "몬스터 150마리 처치"),
+            new MissionDef(MissionGoal.KillMonsters, 80, "몬스터 80마리 처치"),
             new MissionDef(MissionGoal.Enhance, 5, "장비 강화 5회 시도"),
-            new MissionDef(MissionGoal.Dismantle, 20, "장비 20개 분해"),
+            new MissionDef(MissionGoal.Dismantle, 12, "장비 12개 분해"),
             new MissionDef(MissionGoal.PetDungeon, 1, "펫 경험치 던전 1회 클리어"),
-            new MissionDef(MissionGoal.UsePotions, 15, "물약 15개 사용"),
-            new MissionDef(MissionGoal.KillMonsters, 300, "몬스터 300마리 처치"),
+            new MissionDef(MissionGoal.UsePotions, 10, "물약 10개 사용"),
+            new MissionDef(MissionGoal.KillMonsters, 50, "몬스터 50마리 처치"),
         };
 
         /// <summary>Weekly 과제; index i pays a <see cref="GachaBanner"/> i 뽑기권 (코스튬 · 탈것 · 펫).</summary>

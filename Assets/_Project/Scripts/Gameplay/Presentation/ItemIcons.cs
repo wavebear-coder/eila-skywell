@@ -241,6 +241,155 @@ namespace ProjectJ.Gameplay
             }
         }
 
+        /// <summary>HUD / menu icons by key (bag, gacha, mission, menu, stat, character, skill, enhance, looks, raid, pet,
+        /// settings, powersave, recall, hunt, potion, swap, close, weapon, armor, accessory, worn). Null for unknown keys.</summary>
+        public static Sprite Menu(string key)
+        {
+            var paper = new Color(0.93f, 0.88f, 0.72f);
+            var ink = new Color(0.45f, 0.35f, 0.22f);
+            var red = new Color(0.95f, 0.4f, 0.35f);
+            switch (key)
+            {
+                case "bag":
+                    return Get("menu:bag", () => new[]
+                    {
+                        new Part(p => Box(p, 32f, 36f, 4f, 4f), Gold),
+                        new Part(p => Box(p, 32f, 41f, 19f, 6f), LeatherDark),
+                        new Part(p => Box(p, 32f, 24f, 19f, 17f), Leather),
+                        new Part(p => Circle(p, 32f, 50f, 10f) && !Circle(p, 32f, 50f, 6f), LeatherDark),
+                    });
+                case "gacha":
+                    return Get("menu:gacha", () => new[]
+                    {
+                        new Part(p => Math.Abs(p.x - 27f) / 5f + Math.Abs(p.y - 38f) / 7f <= 1f, new Color(1f, 1f, 1f)),
+                        new Part(p => Math.Abs(p.x - 32f) / 19f + Math.Abs(p.y - 32f) / 26f <= 1f && p.x < 32f, Gem),
+                        new Part(p => Math.Abs(p.x - 32f) / 19f + Math.Abs(p.y - 32f) / 26f <= 1f, new Color(0.3f, 0.7f, 0.95f)),
+                    });
+                case "mission":
+                    return Get("menu:mission", () => new[]
+                    {
+                        new Part(p => Segment(p, 36f, 24f, 41f, 18f, 2.4f) || Segment(p, 41f, 18f, 52f, 32f, 2.4f), new Color(0.35f, 0.8f, 0.4f)),
+                        new Part(p => Box(p, 28f, 42f, 11f, 1.4f) || Box(p, 28f, 34f, 11f, 1.4f) || Box(p, 24f, 26f, 7f, 1.4f), ink),
+                        new Part(p => Box(p, 30f, 54f, 19f, 3f) || Box(p, 30f, 10f, 19f, 3f), Leather),
+                        new Part(p => Box(p, 30f, 32f, 16f, 21f), paper),
+                    });
+                case "menu":
+                    return Get("menu:menu", () => new[]
+                    {
+                        new Part(p => Box(p, 32f, 18f, 20f, 3.5f) || Box(p, 32f, 32f, 20f, 3.5f) || Box(p, 32f, 46f, 20f, 3.5f), Steel),
+                    });
+                case "stat":
+                    return Get("menu:stat", () => new[]
+                    {
+                        new Part(p => Box(p, 18f, 20f, 6f, 10f), Gem),
+                        new Part(p => Box(p, 32f, 26f, 6f, 16f), Gold),
+                        new Part(p => Box(p, 46f, 32f, 6f, 22f), red),
+                        new Part(p => Box(p, 32f, 8f, 22f, 2f), Steel),
+                    });
+                case "character":
+                    return Get("menu:character", () => new[]
+                    {
+                        new Part(p => Circle(p, 32f, 44f, 10f), new Color(0.95f, 0.8f, 0.65f)),
+                        new Part(p => Ellipse(p, 32f, 14f, 19f, 15f) && p.y < 28f, Steel),
+                    });
+                case "skill":
+                    return Get("menu:skill", () => new[]
+                    {
+                        new Part(p => Circle(p, 32f, 32f, 7f), new Color(1f, 1f, 1f)),
+                        new Part(p => Circle(p, 32f, 32f, 12f), Gem),
+                        new Part(p => Segment(p, 32f, 6f, 32f, 58f, 2.4f) || Segment(p, 6f, 32f, 58f, 32f, 2.4f)
+                                      || Segment(p, 14f, 14f, 50f, 50f, 1.8f) || Segment(p, 14f, 50f, 50f, 14f, 1.8f), new Color(0.6f, 0.85f, 1f)),
+                    });
+                case "enhance":
+                    return Get("menu:enhance", () => new[]
+                    {
+                        new Part(p => Circle(p, 50f, 18f, 3f) || Circle(p, 56f, 28f, 2.4f) || Circle(p, 44f, 10f, 2.2f), Gold),
+                        new Part(p => Segment(p, 31f, 55f, 51f, 35f, 3f), SteelDark),
+                        new Part(p => Segment(p, 29f, 57f, 53f, 33f, 7.5f), Steel),
+                        new Part(p => Segment(p, 10f, 10f, 40f, 44f, 3f), Leather),
+                    });
+                case "looks":
+                    return Equipment(ItemSlotType.Armor);
+                case "raid":
+                    return Get("menu:raid", () => new[]
+                    {
+                        new Part(p => Circle(p, 25f, 36f, 4.5f) || Circle(p, 39f, 36f, 4.5f) || Box(p, 32f, 26f, 2f, 3f), new Color(0.12f, 0.1f, 0.12f)),
+                        new Part(p => Circle(p, 32f, 36f, 17f) || Box(p, 32f, 16f, 10f, 7f), new Color(0.9f, 0.88f, 0.82f)),
+                    });
+                case "pet":
+                    return Get("menu:pet", () => new[]
+                    {
+                        new Part(p => Ellipse(p, 32f, 22f, 13f, 10f) || Circle(p, 17f, 38f, 5.5f) || Circle(p, 27f, 46f, 5.5f)
+                                      || Circle(p, 37f, 46f, 5.5f) || Circle(p, 47f, 38f, 5.5f), new Color(1f, 0.7f, 0.45f)),
+                    });
+                case "settings":
+                    return Get("menu:settings", () => new[]
+                    {
+                        new Part(p => Circle(p, 32f, 32f, 6f), new Color(0.2f, 0.22f, 0.28f)),
+                        new Part(p => Circle(p, 32f, 32f, 15f) || Segment(p, 32f, 8f, 32f, 56f, 4f) || Segment(p, 8f, 32f, 56f, 32f, 4f)
+                                      || Segment(p, 15f, 15f, 49f, 49f, 4f) || Segment(p, 15f, 49f, 49f, 15f, 4f), Steel),
+                    });
+                case "powersave":
+                    return Get("menu:powersave", () => new[]
+                    {
+                        new Part(p => Circle(p, 30f, 32f, 18f) && !Circle(p, 40f, 40f, 15f), Gold),
+                    });
+                case "recall":
+                    return Get("menu:recall", () => new[]
+                    {
+                        new Part(p => Box(p, 32f, 18f, 4f, 7f), LeatherDark),
+                        new Part(p => p.y >= 30f && p.y <= 54f && Math.Abs(p.x - 32f) <= (54f - p.y) * 1.05f, red),
+                        new Part(p => Box(p, 32f, 20f, 15f, 12f), paper),
+                    });
+                case "hunt":
+                    return Get("menu:hunt", () => new[]
+                    {
+                        new Part(p => Segment(p, 12f, 12f, 50f, 50f, 3.2f) || Segment(p, 12f, 50f, 50f, 12f, 3.2f), Steel),
+                        new Part(p => Segment(p, 10f, 22f, 22f, 10f, 2.6f) || Segment(p, 42f, 10f, 54f, 22f, 2.6f), Gold),
+                    });
+                case "potion":
+                    return Potion(ConsumableKind.HealHp);
+                case "swap":
+                    return Get("menu:swap", () => new[]
+                    {
+                        new Part(p => Segment(p, 14f, 40f, 48f, 40f, 3f) || Segment(p, 48f, 40f, 40f, 48f, 3f) || Segment(p, 48f, 40f, 40f, 32f, 3f), Gem),
+                        new Part(p => Segment(p, 16f, 24f, 50f, 24f, 3f) || Segment(p, 16f, 24f, 24f, 32f, 3f) || Segment(p, 16f, 24f, 24f, 16f, 3f), Gold),
+                    });
+                case "close":
+                    return Get("menu:close", () => new[]
+                    {
+                        new Part(p => Segment(p, 16f, 16f, 48f, 48f, 3.5f) || Segment(p, 16f, 48f, 48f, 16f, 3.5f), Steel),
+                    });
+                case "weapon":
+                    return Equipment(ItemSlotType.Weapon);
+                case "armor":
+                    return Equipment(ItemSlotType.Helmet);
+                case "accessory":
+                    return Equipment(ItemSlotType.Ring);
+                case "worn":
+                    return Get("menu:worn", () => new[]
+                    {
+                        new Part(p => Circle(p, 32f, 46f, 9f), new Color(0.95f, 0.8f, 0.65f)),
+                        new Part(p => Box(p, 32f, 20f, 15f, 14f), Gold),
+                        new Part(p => Box(p, 32f, 20f, 19f, 16f), SteelDark),
+                    });
+                case "gold":
+                    return Get("menu:gold", () => new[]
+                    {
+                        new Part(p => Box(p, 32f, 32f, 3f, 9f), new Color(0.75f, 0.55f, 0.15f)),
+                        new Part(p => Circle(p, 32f, 32f, 13f), new Color(1f, 0.88f, 0.45f)),
+                        new Part(p => Circle(p, 32f, 32f, 18f), Gold),
+                    });
+                case "all":
+                    return Get("menu:all", () => new[]
+                    {
+                        new Part(p => Box(p, 20f, 44f, 8f, 8f) || Box(p, 44f, 44f, 8f, 8f) || Box(p, 20f, 20f, 8f, 8f) || Box(p, 44f, 20f, 8f, 8f), Steel),
+                    });
+                default:
+                    return null;
+            }
+        }
+
         /// <summary>Greyscale book; tint it with the skill's effect colour via Image.color.</summary>
         public static Sprite SkillBook => Get("book", () => new[]
         {

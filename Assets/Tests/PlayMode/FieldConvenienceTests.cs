@@ -361,6 +361,7 @@ namespace ProjectJ.Tests.PlayMode
             _boot.Bag.TryAdd(keep);
             _boot.Bag.TryAdd(locked);
             _boot.Bag.SetLocked(locked.Uid, true);
+            _boot.Bag.Capacity = 40; // fits in the 창고 (60)
             while (!_boot.Bag.IsFull)
                 _boot.Bag.TryAdd(ItemGenerator.Generate(ItemCatalog.FindTemplate("wpn_star_rod"), ItemGrade.Normal, 1, new SystemRandomSource(_boot.Bag.Items.Count)));
             int toStore = _boot.Bag.Items.Count - 2;

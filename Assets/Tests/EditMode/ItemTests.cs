@@ -184,6 +184,64 @@ namespace ProjectJ.Tests.EditMode
         // ---------- bag ----------
 
         [Test]
+        public void BagExpansion_ThirtyCrystalsPerSlot_UpTo550()
+        {
+            Assert.AreEqual(150, Inventory.DefaultCapacity);
+            var bag = new Inventory();
+            Assert.AreEqual(150, bag.Capacity);
+            var wallet = new ProjectJ.Core.Cosmetics.CosmeticCollection();
+            wallet.AddCrystals(29);
+            Assert.AreEqual(0, bag.Expand(wallet, 1), "샘결정 부족");
+            Assert.AreEqual(29, wallet.Crystals);
+
+            wallet.AddCrystals(1 + 300);
+            Assert.AreEqual(1, bag.Expand(wallet, 1));
+            Assert.AreEqual(151, bag.Capacity);
+            Assert.AreEqual(300, wallet.Crystals);
+            Assert.AreEqual(10, bag.Expand(wallet, 10));
+            Assert.AreEqual(161, bag.Capacity);
+            Assert.AreEqual(0, wallet.Crystals);
+
+            bag.Capacity = 545;
+            wallet.AddCrystals(1000);
+            Assert.AreEqual(5, bag.Expand(wallet, 10), "최대 550칸까지만");
+            Assert.AreEqual(550, bag.Capacity);
+            Assert.AreEqual(1000 - 5 * 30, wallet.Crystals);
+            Assert.AreEqual(0, bag.Expand(wallet, 1));
+
+            var data = new ProjectJ.Core.Save.SaveData { Bag = new Inventory { Capacity = 40 } };
+            ProjectJ.Core.Save.SaveRules.Sanitize(data);
+            Assert.AreEqual(150, data.Bag.Capacity, "예전 저장(40칸)은 150칸으로");
+            data.Bag.Capacity = 9999;
+            ProjectJ.Core.Save.SaveRules.Sanitize(data);
+            Assert.AreEqual(550, data.Bag.Capacity);
+        }
+
+        [Test]
+        public void StorageExpansion_StartsAt60_SameCostAndCapAsTheBag()
+        {
+            var storage = new Storage();
+            Assert.AreEqual(60, storage.Capacity);
+            var wallet = new ProjectJ.Core.Cosmetics.CosmeticCollection();
+            wallet.AddCrystals(330);
+            Assert.AreEqual(1, storage.Expand(wallet, 1));
+            Assert.AreEqual(10, storage.Expand(wallet, 10));
+            Assert.AreEqual(71, storage.Capacity);
+            Assert.AreEqual(0, wallet.Crystals);
+            Assert.AreEqual(0, storage.Expand(wallet, 1), "샘결정 부족");
+
+            storage.Capacity = 548;
+            wallet.AddCrystals(1000);
+            Assert.AreEqual(2, storage.Expand(wallet, 10), "최대 550칸까지만");
+            Assert.AreEqual(550, storage.Capacity);
+            Assert.AreEqual(940, wallet.Crystals);
+
+            var data = new ProjectJ.Core.Save.SaveData { Storage = new Storage { Capacity = 9999 } };
+            ProjectJ.Core.Save.SaveRules.Sanitize(data);
+            Assert.AreEqual(550, data.Storage.Capacity);
+        }
+
+        [Test]
         public void Inventory_RespectsCapacity_AndSellDismantleGiveCurrency()
         {
             var bag = new Inventory { Capacity = 2 };

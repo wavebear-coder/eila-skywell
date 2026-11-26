@@ -270,7 +270,7 @@ namespace ProjectJ.UI
     /// </summary>
     internal sealed class MiniMap
     {
-        private const float MiniSize = 300f;
+        private const float MiniSize = 270f;
         private const float MiniScale = 4.2f; // UI units per metre → ±36 m visible
         private static readonly Vector2 WorldMapSize = new Vector2(1400f, 820f);
 
@@ -287,7 +287,7 @@ namespace ProjectJ.UI
             _toast = toast;
             // Minimap: thin frame + map + tap target.
             var frame = NewImage("MiniMapFrame", canvas, new Color(0.85f, 0.75f, 0.5f, 0.8f));
-            Anchor(frame.rectTransform, new Vector2(1f, 1f), new Vector2(-30f - MiniSize * 0.5f, -30f - MiniSize * 0.5f),
+            Anchor(frame.rectTransform, new Vector2(1f, 1f), new Vector2(-30f - MiniSize * 0.5f, -30f - HudTop.IconRowHeight - MiniSize * 0.5f),
                 Vector2.one * (MiniSize + 6f));
             _miniRoot = frame.gameObject;
             frame.gameObject.AddComponent<Canvas>(); // dots move every tick: rebuild only the map
@@ -299,7 +299,7 @@ namespace ProjectJ.UI
             tap.targetGraphic = frame;
             tap.onClick.AddListener(() => SetWorldMapOpen(true));
             var hint = NewText("Hint", frame.transform, 20, TextAnchor.UpperRight);
-            Anchor(hint.rectTransform, new Vector2(1f, 0f), new Vector2(-75f, -18f), new Vector2(150f, 30f)); // just below the frame
+            Anchor(hint.rectTransform, new Vector2(1f, 0f), new Vector2(-80f, 20f), new Vector2(150f, 30f)); // inside, bottom-right
             hint.text = "탭: 전체 지도";
             hint.color = new Color(1f, 1f, 1f, 0.7f);
             AddOutline(hint);

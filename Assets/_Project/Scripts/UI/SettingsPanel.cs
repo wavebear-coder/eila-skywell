@@ -1,3 +1,6 @@
+using System;
+using System.Collections.Generic;
+using ProjectJ.Core.Items;
 using ProjectJ.Core.Save;
 using ProjectJ.Gameplay;
 using UnityEngine;
@@ -6,203 +9,137 @@ using static ProjectJ.UI.HudKit;
 
 namespace ProjectJ.UI
 {
-    /// <summary>Settings window: save status, manual save, data reset (two-step confirm), version info.</summary>
+    /// <summary>
+    /// 설정 (full screen): tabs along the top (게임 · 전투 · 자동 보급 · 계정); each tab is a list of rows —
+    /// the option's name and a one-line hint on the left, a segmented choice (켜기/끄기, 5단계 …) or a − value + stepper on the right.
+    /// 계정 holds save status, 지금 저장, 데이터 초기화 (two-step) and version info. 근처 탐지 항목 opens its own overlay.
+    /// </summary>
     internal sealed class SettingsPanel
     {
+        private const float RowHeight = 96f, FirstRowY = -250f, RowSide = 110f;
+        private static readonly Color OnColor = new Color(0.27f, 0.36f, 0.5f, 1f), OffColor = new Color(0.1f, 0.11f, 0.15f, 1f);
+        private static readonly string[] OnOff = { "켜기", "끄기" };
+
         private readonly GameObject _root, _confirm, _detectRoot;
+        private readonly RectTransform _panel;
         private readonly Image[] _detectBgs = new Image[Core.Detection.DetectRules.AllKinds.Length];
         private readonly Text[] _detectLabels = new Text[Core.Detection.DetectRules.AllKinds.Length];
-        private readonly Text _status, _shakeLabel;
-        private readonly Image _shakeBg, _fpsBg, _potionBg;
-        private readonly Text _fpsLabel, _potionLabel, _potionHpLabel;
-        private readonly Image _dismantleBg, _recallBg;
-        private readonly Text _dismantleLabel, _recallLabel, _chaseLabel;
-        private readonly Image _supplyBg, _sellBg, _bagRecallBg, _returnBg, _storeBg;
-        private readonly Text _supplyLabel, _supplyCountLabel, _sellLabel, _bagRecallLabel, _returnLabel, _storeLabel;
+        private readonly List<RectTransform> _tabs = new List<RectTransform>();
+        private readonly List<(Image bg, Text label, Image underline)> _tabButtons = new List<(Image, Text, Image)>();
+        private readonly List<Action> _refreshers = new List<Action>();
+        private readonly Text _status;
+        private int _tab;
+        private float _rowY;
 
         public bool IsOpen => _root.activeSelf;
 
         public SettingsPanel(RectTransform canvas)
         {
-            var dim = NewImage("SettingsPanel", canvas, new Color(0f, 0f, 0f, 0.5f));
+            var dim = NewImage("SettingsPanel", canvas, new Color(0.05f, 0.06f, 0.09f, 1f));
             Stretch(dim.rectTransform);
             _root = dim.gameObject;
+            _panel = dim.rectTransform;
 
-            var frame = NewImage("Frame", dim.transform, new Color(0.08f, 0.09f, 0.12f, 0.97f)).rectTransform;
-            Anchor(frame, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1380f, 860f));
-
-            var title = NewText("Title", frame, 40, TextAnchor.MiddleLeft);
-            Anchor(title.rectTransform, new Vector2(0f, 1f), new Vector2(200f, -55f), new Vector2(300f, 60f));
+            var icon = NewImage("Icon", _panel, Color.white, ItemIcons.Menu("settings"));
+            icon.preserveAspect = true;
+            Anchor(icon.rectTransform, new Vector2(0f, 1f), new Vector2(RowSide - 20f, -58f), new Vector2(56f, 56f));
+            var title = NewText("Title", _panel, 40, TextAnchor.MiddleLeft);
+            Anchor(title.rectTransform, new Vector2(0f, 1f), new Vector2(RowSide + 20f + 150f, -58f), new Vector2(300f, 60f));
             title.text = "설정";
+            var close = IconButton(_panel, "SettingsClose", ItemIcons.Menu("close"), "닫기", Vector2.one * HudTop.IconSize, () => SetOpen(false));
+            Anchor(close.background.rectTransform, new Vector2(1f, 1f), new Vector2(HudTop.IconX(0), HudTop.IconY), Vector2.one * HudTop.IconSize);
 
-            var close = NewButton(frame, "SettingsClose", "닫기", 30, new Color(0.5f, 0.3f, 0.3f), () => SetOpen(false));
-            Anchor(close.background.rectTransform, new Vector2(1f, 1f), new Vector2(-100f, -55f), new Vector2(140f, 60f));
+            // ---------- 게임 ----------
+            BeginTab("게임");
+            Segmented("UI 크기", "버튼 · 글자 · 창 크기 (바로 적용)", GameSettings.UiScaleNames,
+                () => GameSettings.UiScaleLevel, v => GameSettings.UiScaleLevel = v);
+            Segmented("화면 흔들림", "강한 공격 · 피격 시 화면이 흔들립니다", OnOff,
+                () => GameSettings.ScreenShake ? 0 : 1, v => GameSettings.ScreenShake = v == 0);
+            Segmented("프레임", "60 FPS는 부드럽지만 배터리 · 발열이 늘어납니다", new[] { "30 FPS", "60 FPS" },
+                () => GameSettings.HighFrameRate ? 1 : 0, v => GameSettings.HighFrameRate = v == 1);
+            ActionRow("근처 탐지 항목", "미니맵 옆 탐지 목록에 표시할 대상", "항목 설정", () => SetDetectOpen(true));
 
-            _status = NewText("Status", frame, 26, TextAnchor.UpperLeft);
-            var rt = _status.rectTransform;
-            rt.anchorMin = rt.anchorMax = new Vector2(0f, 1f);
-            rt.pivot = new Vector2(0f, 1f);
-            rt.anchoredPosition = new Vector2(60f, -120f);
-            rt.sizeDelta = new Vector2(580f, 300f); // right side: toggles
+            // ---------- 전투 ----------
+            BeginTab("전투");
+            Segmented("자동 물약", "HP가 기준 아래로 내려가면 HP 물약을 마십니다", OnOff,
+                () => GameSettings.AutoPotion ? 0 : 1, v => GameSettings.AutoPotion = v == 0);
+            Stepper("자동 물약 기준", "이 HP 이하에서 마십니다",
+                () => $"HP <color=#FFD25A>{GameSettings.AutoPotionHpPercent}%</color> 이하",
+                d => GameSettings.AutoPotionHpPercent += d * GameSettings.AutoPotionHpStep);
+            Segmented("자동 분해", "주운 장비 중 이 등급 이하를 바로 파편 조각으로 (더 좋은 장비 · 잠금 제외)", GradeChoices(),
+                () => GameSettings.AutoDismantleGrade + 1, v => GameSettings.AutoDismantleGrade = v - 1);
+            var chase = new string[GameSettings.AutoChaseRanges.Length];
+            for (int i = 0; i < chase.Length; i++) chase[i] = $"{GameSettings.AutoChaseRanges[i]}m";
+            Segmented("추적 범위", "자동 전투가 적을 찾아 쫓아가는 거리", chase,
+                () => Array.IndexOf(GameSettings.AutoChaseRanges, GameSettings.AutoChaseRange),
+                v => GameSettings.AutoChaseRange = GameSettings.AutoChaseRanges[v]);
+            Segmented("물약 소진 시 귀환", "필드에서 HP 물약이 다 떨어지면 마을로 돌아갑니다", OnOff,
+                () => GameSettings.AutoRecallWhenOutOfPotions ? 0 : 1, v => GameSettings.AutoRecallWhenOutOfPotions = v == 0);
+            Note("적대 플레이어: 자동 전투는 먼저 공격해 온 플레이어에게만 반격합니다 (침입 경고의 맞서기 · 피하기는 직접).");
+
+            // ---------- 자동 보급 ----------
+            BeginTab("자동 보급");
+            Segmented("자동 보급", "마을로 귀환하면 잡화상에게 걸어가 판매 · 물약 구매", OnOff,
+                () => GameSettings.AutoSupply ? 0 : 1, v => GameSettings.AutoSupply = v == 0);
+            Stepper("HP 물약 구매", "이 개수까지 채웁니다",
+                () => $"<color=#FFD25A>{GameSettings.AutoSupplyPotions}</color>개",
+                d => GameSettings.AutoSupplyPotions += d * GameSettings.SupplyPotionsStep);
+            Segmented("자동 판매", "이 등급 이하 장비를 팝니다 (▲ · 잠금 제외)", GradeChoices(),
+                () => GameSettings.AutoSellGrade + 1, v => GameSettings.AutoSellGrade = v - 1);
+            Segmented("가방 가득 시 귀환", "가방이 가득 차면 마을로 돌아갑니다", OnOff,
+                () => GameSettings.AutoRecallWhenBagFull ? 0 : 1, v => GameSettings.AutoRecallWhenBagFull = v == 0);
+            Segmented("창고 보관", "판매 후에도 가득하면 창고지기에게 맡깁니다 (▲ · 잠금 제외)", OnOff,
+                () => GameSettings.AutoStore ? 0 : 1, v => GameSettings.AutoStore = v == 0);
+            Segmented("보급 후 사냥터 복귀", "자동 귀환이었으면 마지막 사냥터로 돌아갑니다", OnOff,
+                () => GameSettings.ReturnAfterSupply ? 0 : 1, v => GameSettings.ReturnAfterSupply = v == 0);
+
+            // ---------- 계정 ----------
+            var account = BeginTab("계정");
+            _status = NewText("Status", account, 26, TextAnchor.UpperLeft);
+            var srt = _status.rectTransform;
+            srt.anchorMin = srt.anchorMax = new Vector2(0f, 1f);
+            srt.pivot = new Vector2(0f, 1f);
+            srt.anchoredPosition = new Vector2(RowSide, FirstRowY + 40f);
+            srt.sizeDelta = new Vector2(1200f, 320f);
             _status.horizontalOverflow = HorizontalWrapMode.Wrap;
             _status.supportRichText = true;
-
-            var save = NewButton(frame, "SaveNow", "지금 저장", 30, new Color(0.25f, 0.55f, 0.95f), () =>
+            var save = NewButton(account, "SaveNow", "지금 저장", 30, new Color(0.25f, 0.55f, 0.95f), () =>
             {
                 var boot = PrototypeBootstrap.Instance;
                 if (boot != null) boot.SaveNow();
                 Refresh();
             });
-            Anchor(save.background.rectTransform, new Vector2(0.5f, 0f), new Vector2(-200f, 80f), new Vector2(320f, 72f));
-
-            var reset = NewButton(frame, "ResetData", "데이터 초기화", 30, new Color(0.6f, 0.25f, 0.25f), () => _confirm.SetActive(true));
-            Anchor(reset.background.rectTransform, new Vector2(0.5f, 0f), new Vector2(200f, 80f), new Vector2(320f, 72f));
-
-            var shake = NewButton(frame, "ScreenShakeToggle", "", 28, Color.white, () =>
+            Anchor(save.background.rectTransform, new Vector2(0f, 1f), new Vector2(RowSide + 160f, FirstRowY - 330f), new Vector2(320f, 72f));
+            var reset = NewButton(account, "ResetData", "데이터 초기화", 30, new Color(0.6f, 0.25f, 0.25f), () =>
             {
-                GameSettings.ScreenShake = !GameSettings.ScreenShake;
-                RefreshShake();
+                _confirm.transform.SetAsLastSibling();
+                _confirm.SetActive(true);
             });
-            Anchor(shake.background.rectTransform, new Vector2(1f, 1f), new Vector2(-190f, -150f), new Vector2(300f, 64f));
-            _shakeBg = shake.background;
-            _shakeLabel = shake.label;
-            var fps = NewButton(frame, "FrameRateToggle", "", 28, Color.white, () =>
-            {
-                GameSettings.HighFrameRate = !GameSettings.HighFrameRate;
-                RefreshShake();
-            });
-            Anchor(fps.background.rectTransform, new Vector2(1f, 1f), new Vector2(-190f, -230f), new Vector2(300f, 64f));
-            _fpsBg = fps.background;
-            _fpsLabel = fps.label;
-
-            var potion = NewButton(frame, "AutoPotionToggle", "", 28, Color.white, () =>
-            {
-                GameSettings.AutoPotion = !GameSettings.AutoPotion;
-                RefreshShake();
-            });
-            Anchor(potion.background.rectTransform, new Vector2(1f, 1f), new Vector2(-190f, -310f), new Vector2(300f, 64f));
-            _potionBg = potion.background;
-            _potionLabel = potion.label;
-
-            // 자동 물약 HP 기준: − [HP 40% 이하] +
-            var minus = NewButton(frame, "AutoPotionHpDown", "−", 36, new Color(0.3f, 0.32f, 0.38f), () => StepPotionHp(-1));
-            Anchor(minus.background.rectTransform, new Vector2(1f, 1f), new Vector2(-305f, -390f), new Vector2(70f, 64f));
-            var plus = NewButton(frame, "AutoPotionHpUp", "+", 36, new Color(0.3f, 0.32f, 0.38f), () => StepPotionHp(1));
-            Anchor(plus.background.rectTransform, new Vector2(1f, 1f), new Vector2(-75f, -390f), new Vector2(70f, 64f));
-            _potionHpLabel = NewText("AutoPotionHp", frame, 26, TextAnchor.MiddleCenter);
-            Anchor(_potionHpLabel.rectTransform, new Vector2(1f, 1f), new Vector2(-190f, -390f), new Vector2(160f, 64f));
-            _potionHpLabel.supportRichText = true;
-
-            // 물약 소진 시 자동 귀환
-            var recall = NewButton(frame, "AutoRecallToggle", "", 26, Color.white, () =>
-            {
-                GameSettings.AutoRecallWhenOutOfPotions = !GameSettings.AutoRecallWhenOutOfPotions;
-                RefreshShake();
-            });
-            Anchor(recall.background.rectTransform, new Vector2(1f, 1f), new Vector2(-190f, -470f), new Vector2(300f, 64f));
-            _recallBg = recall.background;
-            _recallLabel = recall.label;
-
-            // 자동 분해: 끔 → 노말 → 매직 이하 → 고급 이하 → 끔
-            var dismantle = NewButton(frame, "AutoDismantleCycle", "", 26, Color.white, () =>
-            {
-                int g = GameSettings.AutoDismantleGrade + 1;
-                GameSettings.AutoDismantleGrade = g > GameSettings.AutoDismantleMaxGrade ? -1 : g;
-                RefreshShake();
-            });
-            Anchor(dismantle.background.rectTransform, new Vector2(1f, 1f), new Vector2(-190f, -550f), new Vector2(300f, 64f));
-            _dismantleBg = dismantle.background;
-            _dismantleLabel = dismantle.label;
-            _dismantleLabel.supportRichText = true;
-
-            // 자동 전투 추적 범위: − [추적 7m] +
-            var chaseMinus = NewButton(frame, "ChaseRangeDown", "−", 36, new Color(0.3f, 0.32f, 0.38f), () => StepChase(-1));
-            Anchor(chaseMinus.background.rectTransform, new Vector2(1f, 1f), new Vector2(-305f, -630f), new Vector2(70f, 64f));
-            var chasePlus = NewButton(frame, "ChaseRangeUp", "+", 36, new Color(0.3f, 0.32f, 0.38f), () => StepChase(1));
-            Anchor(chasePlus.background.rectTransform, new Vector2(1f, 1f), new Vector2(-75f, -630f), new Vector2(70f, 64f));
-            _chaseLabel = NewText("ChaseRange", frame, 26, TextAnchor.MiddleCenter);
-            Anchor(_chaseLabel.rectTransform, new Vector2(1f, 1f), new Vector2(-190f, -630f), new Vector2(160f, 64f));
-            _chaseLabel.supportRichText = true;
-
-            // 자동 보급 column (left of the toggles).
-            var supplyCaption = NewText("SupplyCaption", frame, 24, TextAnchor.MiddleCenter);
-            Anchor(supplyCaption.rectTransform, new Vector2(1f, 1f), new Vector2(-530f, -105f), new Vector2(300f, 34f));
-            supplyCaption.text = "자동 보급 (마을 귀환 시)";
-            supplyCaption.color = new Color(1f, 1f, 1f, 0.6f);
-            (Image, Text) Toggle(string name, float y, System.Action onClick)
-            {
-                var b = NewButton(frame, name, "", 26, Color.white, () =>
-                {
-                    onClick();
-                    RefreshShake();
-                });
-                Anchor(b.background.rectTransform, new Vector2(1f, 1f), new Vector2(-530f, y), new Vector2(300f, 64f));
-                b.label.supportRichText = true;
-                return (b.background, b.label);
-            }
-            (_supplyBg, _supplyLabel) = Toggle("AutoSupplyToggle", -150f, () => GameSettings.AutoSupply = !GameSettings.AutoSupply);
-            var supplyMinus = NewButton(frame, "SupplyDown", "−", 36, new Color(0.3f, 0.32f, 0.38f),
-                () => { GameSettings.AutoSupplyPotions -= GameSettings.SupplyPotionsStep; RefreshShake(); });
-            Anchor(supplyMinus.background.rectTransform, new Vector2(1f, 1f), new Vector2(-645f, -230f), new Vector2(70f, 64f));
-            var supplyPlus = NewButton(frame, "SupplyUp", "+", 36, new Color(0.3f, 0.32f, 0.38f),
-                () => { GameSettings.AutoSupplyPotions += GameSettings.SupplyPotionsStep; RefreshShake(); });
-            Anchor(supplyPlus.background.rectTransform, new Vector2(1f, 1f), new Vector2(-415f, -230f), new Vector2(70f, 64f));
-            _supplyCountLabel = NewText("SupplyCount", frame, 24, TextAnchor.MiddleCenter);
-            Anchor(_supplyCountLabel.rectTransform, new Vector2(1f, 1f), new Vector2(-530f, -230f), new Vector2(160f, 64f));
-            _supplyCountLabel.supportRichText = true;
-            (_sellBg, _sellLabel) = Toggle("AutoSellCycle", -310f, () =>
-            {
-                int g = GameSettings.AutoSellGrade + 1;
-                GameSettings.AutoSellGrade = g > GameSettings.AutoDismantleMaxGrade ? -1 : g;
-            });
-            (_bagRecallBg, _bagRecallLabel) = Toggle("BagFullRecallToggle", -390f,
-                () => GameSettings.AutoRecallWhenBagFull = !GameSettings.AutoRecallWhenBagFull);
-            (_storeBg, _storeLabel) = Toggle("AutoStoreToggle", -470f, () => GameSettings.AutoStore = !GameSettings.AutoStore);
-            (_returnBg, _returnLabel) = Toggle("ReturnAfterSupplyToggle", -550f,
-                () => GameSettings.ReturnAfterSupply = !GameSettings.ReturnAfterSupply);
-
-            // 근처 탐지: 탐지하지 않을 항목 고르기.
-            var detect = NewButton(frame, "DetectFilterOpen", "탐지 항목 설정", 26, new Color(0.3f, 0.45f, 0.6f, 0.95f), () => SetDetectOpen(true));
-            Anchor(detect.background.rectTransform, new Vector2(1f, 1f), new Vector2(-190f, -710f), new Vector2(300f, 64f));
-
-            var hint = NewText("Hints", frame, 22, TextAnchor.UpperLeft);
-            var hrt = hint.rectTransform;
-            hrt.anchorMin = hrt.anchorMax = new Vector2(0f, 1f);
-            hrt.pivot = new Vector2(0f, 1f);
-            hrt.anchoredPosition = new Vector2(60f, -450f);
-            hrt.sizeDelta = new Vector2(560f, 220f);
-            hint.horizontalOverflow = HorizontalWrapMode.Wrap;
-            hint.color = new Color(1f, 1f, 1f, 0.55f);
-            hint.text = "· 자동 귀환: HP 물약이 다 떨어지면 마을로 돌아갑니다\n" +
-                        "· 자동 분해: 주운 장비 중 선택 등급 이하를 바로 파편 조각으로 (더 좋은 장비·잠금은 제외)\n" +
-                        "· 추적 범위: 자동 전투가 적을 찾아 쫓아가는 거리\n" +
-                        "· 탐지 항목: 미니맵 옆 근처 탐지 목록에서 뺄 대상\n" +
-                        "· 적대 플레이어: 자동 전투는 먼저 공격해 온 플레이어에게만 반격 (침입 경고의 맞서기 / 피하기는 직접)\n" +
-                        "· 자동 보급: 귀환하면 잡화상 모라에게 걸어가 자동 판매(▲·잠금 제외)와 HP 물약 구매 → 그래도 가방이 가득하면 창고지기 구스타에게 보관(▲·잠금 제외) → 자동 귀환이었으면 사냥터로 복귀";
-            RefreshShake();
+            Anchor(reset.background.rectTransform, new Vector2(0f, 1f), new Vector2(RowSide + 520f, FirstRowY - 330f), new Vector2(320f, 72f));
 
             // Confirmation overlay.
-            var confirm = NewImage("Confirm", frame, new Color(0.05f, 0.05f, 0.07f, 0.97f));
+            var confirm = NewImage("Confirm", _panel, new Color(0.03f, 0.03f, 0.05f, 0.97f));
             Stretch(confirm.rectTransform);
             _confirm = confirm.gameObject;
             var question = NewText("Question", confirm.transform, 32, TextAnchor.MiddleCenter);
             Anchor(question.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 80f), new Vector2(900f, 200f));
             question.horizontalOverflow = HorizontalWrapMode.Wrap;
             question.supportRichText = true;
-            question.text = (GameSession.Active ? "이 캐릭터의 레벨·장비·가방·창고·재화가 초기화됩니다.\n<size=22><color=#AAAAAA>외형 보관함은 유지 · 기존 저장 파일은 백업(.bak)으로 남습니다.</color></size>"
-                : "모든 직업의 레벨·장비·가방·재화가 초기화됩니다.\n<size=22><color=#AAAAAA>기존 저장 파일은 백업(.bak)으로 남습니다.</color></size>");
+            question.text = GameSession.Active
+                ? "이 캐릭터의 레벨·장비·가방·창고·재화가 초기화됩니다.\n<size=22><color=#AAAAAA>외형 보관함은 유지 · 기존 저장 파일은 백업(.bak)으로 남습니다.</color></size>"
+                : "모든 직업의 레벨·장비·가방·재화가 초기화됩니다.\n<size=22><color=#AAAAAA>기존 저장 파일은 백업(.bak)으로 남습니다.</color></size>";
             var yes = NewButton(confirm.transform, "ConfirmReset", "초기화", 30, new Color(0.7f, 0.25f, 0.25f), () =>
             {
                 var boot = PrototypeBootstrap.Instance;
                 if (boot != null) boot.ResetSave();
             });
-            Anchor(yes.background.rectTransform, new Vector2(0.5f, 0f), new Vector2(-170f, 90f), new Vector2(280f, 72f));
+            Anchor(yes.background.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(-170f, -120f), new Vector2(280f, 72f));
             var no = NewButton(confirm.transform, "CancelReset", "취소", 30, new Color(0.3f, 0.3f, 0.35f), () => _confirm.SetActive(false));
-            Anchor(no.background.rectTransform, new Vector2(0.5f, 0f), new Vector2(170f, 90f), new Vector2(280f, 72f));
+            Anchor(no.background.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(170f, -120f), new Vector2(280f, 72f));
             _confirm.SetActive(false);
 
             // 탐지 항목 overlay: one toggle per kind (ON = listed).
-            var detectBg = NewImage("DetectFilter", frame, new Color(0.06f, 0.07f, 0.09f, 1f));
+            var detectBg = NewImage("DetectFilter", _panel, new Color(0.04f, 0.05f, 0.07f, 1f));
             Stretch(detectBg.rectTransform);
             _detectRoot = detectBg.gameObject;
             var detectTitle = NewText("Title", detectBg.transform, 34, TextAnchor.MiddleCenter);
@@ -227,32 +164,162 @@ namespace ProjectJ.UI
                 _detectBgs[i] = b.background;
                 _detectLabels[i] = b.label;
             }
-            var detectNote = NewText("Note", detectBg.transform, 20, TextAnchor.MiddleCenter);
-            Anchor(detectNote.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -540f), new Vector2(1100f, 40f));
-            detectNote.text = "적대 · 호의 플레이어는 다른 유저가 들어오면 표시됩니다 (지금은 없음)";
-            detectNote.color = new Color(1f, 1f, 1f, 0.45f);
             var detectClose = NewButton(detectBg.transform, "DetectFilterClose", "확인", 30, new Color(0.25f, 0.55f, 0.95f), () => SetDetectOpen(false));
             Anchor(detectClose.background.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 90f), new Vector2(280f, 72f));
             _detectRoot.SetActive(false);
 
+            ShowTab(0);
             _root.SetActive(false);
         }
 
-        private void StepChase(int direction)
+        private static string[] GradeChoices() => new[]
         {
-            GameSettings.AutoChaseRange = GameSettings.StepChaseRange(GameSettings.AutoChaseRange, direction);
-            RefreshShake();
+            "끔", ItemGrades.DisplayName(ItemGrade.Normal), $"{ItemGrades.DisplayName(ItemGrade.Magic)} 이하", $"{ItemGrades.DisplayName(ItemGrade.Rare)} 이하",
+        };
+
+        // ---------- building ----------
+
+        private RectTransform BeginTab(string name)
+        {
+            int index = _tabs.Count;
+            var content = NewRect($"Tab{index}", _panel);
+            Stretch(content);
+            _tabs.Add(content);
+            _rowY = FirstRowY;
+
+            const float w = 240f;
+            var b = NewButton(_panel, $"SettingsTab{index}", name, 32, OffColor, () => ShowTab(index));
+            Anchor(b.background.rectTransform, new Vector2(0f, 1f), new Vector2(RowSide + w * 0.5f + index * (w + 12f), -150f), new Vector2(w, 70f));
+            var line = NewImage("Underline", b.background.transform, new Color(1f, 0.75f, 0.35f));
+            Anchor(line.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 2f), new Vector2(w, 4f));
+            line.raycastTarget = false;
+            _tabButtons.Add((b.background, b.label, line));
+            return content;
         }
 
-        private static string DismantleText(int grade) =>
-            grade < 0 ? "자동 분해 끔"
-            : grade == 0 ? $"자동 분해: {Core.Items.ItemGrades.DisplayName(Core.Items.ItemGrade.Normal)}"
-            : $"자동 분해: {Core.Items.ItemGrades.DisplayName((Core.Items.ItemGrade)grade)} 이하";
+        private RectTransform Current => _tabs[_tabs.Count - 1];
 
-        private void StepPotionHp(int direction)
+        /// <summary>Row frame: name + hint on the left, a thin line under it. Returns the row (controls anchor to its right edge).</summary>
+        private RectTransform Row(string label, string hint)
         {
-            GameSettings.AutoPotionHpPercent += direction * GameSettings.AutoPotionHpStep;
-            RefreshShake();
+            var row = NewImage("Row", Current, new Color(0.1f, 0.11f, 0.15f, 1f)).rectTransform;
+            row.anchorMin = new Vector2(0f, 1f);
+            row.anchorMax = new Vector2(1f, 1f);
+            row.pivot = new Vector2(0.5f, 1f);
+            row.offsetMin = new Vector2(RowSide - 20f, 0f);
+            row.offsetMax = new Vector2(-RowSide + 20f, 0f);
+            row.anchoredPosition = new Vector2(row.anchoredPosition.x, _rowY);
+            row.sizeDelta = new Vector2(row.sizeDelta.x, RowHeight - 8f);
+            _rowY -= RowHeight;
+            var name = NewText("Label", row, 30, TextAnchor.MiddleLeft);
+            var nrt = name.rectTransform;
+            nrt.anchorMin = nrt.anchorMax = new Vector2(0f, 0.5f);
+            nrt.pivot = new Vector2(0f, 0.5f);
+            nrt.anchoredPosition = new Vector2(24f, 12f);
+            nrt.sizeDelta = new Vector2(700f, 40f);
+            name.text = label;
+            var sub = NewText("Hint", row, 20, TextAnchor.MiddleLeft);
+            var hrt = sub.rectTransform;
+            hrt.anchorMin = hrt.anchorMax = new Vector2(0f, 0.5f);
+            hrt.pivot = new Vector2(0f, 0.5f);
+            hrt.anchoredPosition = new Vector2(24f, -20f);
+            hrt.sizeDelta = new Vector2(760f, 30f);
+            sub.text = hint;
+            sub.color = new Color(1f, 1f, 1f, 0.5f);
+            return row;
+        }
+
+        private void Segmented(string label, string hint, string[] options, Func<int> get, Action<int> set)
+        {
+            var row = Row(label, hint);
+            float w = options.Length > 4 ? 150f : 170f;
+            var bgs = new Image[options.Length];
+            var labels = new Text[options.Length];
+            for (int i = 0; i < options.Length; i++)
+            {
+                int value = i;
+                var b = NewButton(row, $"Option{i}", options[i], 24, OffColor, () =>
+                {
+                    set(value);
+                    RefreshAll();
+                });
+                Anchor(b.background.rectTransform, new Vector2(1f, 0.5f), new Vector2(-16f - w * 0.5f - (options.Length - 1 - i) * w, 0f), new Vector2(w - 4f, 64f));
+                bgs[i] = b.background;
+                labels[i] = b.label;
+            }
+            _refreshers.Add(() =>
+            {
+                int current = get();
+                for (int i = 0; i < bgs.Length; i++)
+                {
+                    bgs[i].color = i == current ? OnColor : OffColor;
+                    labels[i].color = i == current ? Color.white : new Color(1f, 1f, 1f, 0.45f);
+                }
+            });
+        }
+
+        private void Stepper(string label, string hint, Func<string> value, Action<int> step)
+        {
+            var row = Row(label, hint);
+            var minus = NewButton(row, "Down", "−", 36, OffColor, () =>
+            {
+                step(-1);
+                RefreshAll();
+            });
+            Anchor(minus.background.rectTransform, new Vector2(1f, 0.5f), new Vector2(-16f - 300f - 40f, 0f), new Vector2(80f, 64f));
+            var plus = NewButton(row, "Up", "+", 36, OffColor, () =>
+            {
+                step(1);
+                RefreshAll();
+            });
+            Anchor(plus.background.rectTransform, new Vector2(1f, 0.5f), new Vector2(-16f - 40f, 0f), new Vector2(80f, 64f));
+            var text = NewText("Value", row, 28, TextAnchor.MiddleCenter);
+            Anchor(text.rectTransform, new Vector2(1f, 0.5f), new Vector2(-16f - 80f - 110f, 0f), new Vector2(220f, 64f));
+            text.supportRichText = true;
+            _refreshers.Add(() => text.text = value());
+        }
+
+        private void ActionRow(string label, string hint, string button, Action act)
+        {
+            var row = Row(label, hint);
+            var b = NewButton(row, "Action", button, 26, new Color(0.3f, 0.45f, 0.6f, 0.95f), act);
+            Anchor(b.background.rectTransform, new Vector2(1f, 0.5f), new Vector2(-16f - 150f, 0f), new Vector2(300f, 64f));
+        }
+
+        private void Note(string text)
+        {
+            var t = NewText("Note", Current, 22, TextAnchor.UpperLeft);
+            var rt = t.rectTransform;
+            rt.anchorMin = rt.anchorMax = new Vector2(0f, 1f);
+            rt.pivot = new Vector2(0f, 1f);
+            rt.anchoredPosition = new Vector2(RowSide, _rowY - 10f);
+            rt.sizeDelta = new Vector2(1400f, 60f);
+            t.horizontalOverflow = HorizontalWrapMode.Wrap;
+            t.color = new Color(1f, 1f, 1f, 0.5f);
+            t.text = text;
+        }
+
+        // ---------- state ----------
+
+        private void ShowTab(int index)
+        {
+            _tab = index;
+            for (int i = 0; i < _tabs.Count; i++)
+            {
+                bool on = i == index;
+                _tabs[i].gameObject.SetActive(on);
+                var (bg, label, line) = _tabButtons[i];
+                bg.color = on ? new Color(0.14f, 0.16f, 0.22f, 1f) : new Color(0f, 0f, 0f, 0f);
+                label.color = on ? new Color(1f, 0.85f, 0.55f) : new Color(1f, 1f, 1f, 0.55f);
+                line.enabled = on;
+            }
+            RefreshAll();
+        }
+
+        private void RefreshAll()
+        {
+            foreach (var r in _refreshers) r();
+            Refresh();
         }
 
         private void SetDetectOpen(bool open)
@@ -282,56 +349,14 @@ namespace ProjectJ.UI
             _root.SetActive(open);
             _confirm.SetActive(false);
             if (_detectRoot != null) _detectRoot.SetActive(false);
-            if (open) Refresh();
-        }
-
-        private void RefreshShake()
-        {
-            bool on = GameSettings.ScreenShake;
-            _shakeBg.color = on ? new Color(0.25f, 0.62f, 0.95f, 0.9f) : new Color(0.2f, 0.2f, 0.24f, 0.9f);
-            _shakeLabel.text = on ? "화면 흔들림 ON" : "화면 흔들림 OFF";
-            if (_fpsBg == null) return; // first call happens before the other toggles exist
-            bool high = GameSettings.HighFrameRate;
-            _fpsBg.color = high ? new Color(0.85f, 0.55f, 0.25f, 0.9f) : new Color(0.25f, 0.62f, 0.95f, 0.9f);
-            _fpsLabel.text = high ? "60 FPS (고성능)" : "30 FPS (절전)";
-            bool auto = GameSettings.AutoPotion;
-            _potionBg.color = auto ? new Color(0.25f, 0.62f, 0.95f, 0.9f) : new Color(0.2f, 0.2f, 0.24f, 0.9f);
-            _potionLabel.text = auto ? "자동 물약 ON" : "자동 물약 OFF";
-            if (_potionHpLabel != null)
-                _potionHpLabel.text = $"HP <color=#FFD25A>{GameSettings.AutoPotionHpPercent}%</color> 이하" +
-                                      (auto ? "" : "\n<size=16><color=#888888>(꺼짐)</color></size>");
-            if (_recallBg == null) return; // built after the potion rows
-            bool recall = GameSettings.AutoRecallWhenOutOfPotions;
-            _recallBg.color = recall ? new Color(0.25f, 0.62f, 0.95f, 0.9f) : new Color(0.2f, 0.2f, 0.24f, 0.9f);
-            _recallLabel.text = recall ? "물약 소진 시 귀환 ON" : "물약 소진 시 귀환 OFF";
-            if (_dismantleBg == null) return;
-            int grade = GameSettings.AutoDismantleGrade;
-            _dismantleBg.color = grade >= 0 ? new Color(0.3f, 0.45f, 0.6f, 0.95f) : new Color(0.2f, 0.2f, 0.24f, 0.9f);
-            _dismantleLabel.text = DismantleText(grade);
-            if (_chaseLabel != null) _chaseLabel.text = $"추적 <color=#FFD25A>{GameSettings.AutoChaseRange}m</color>";
-            if (_supplyBg == null) return;
-            Color On(bool on) => on ? new Color(0.25f, 0.62f, 0.95f, 0.9f) : new Color(0.2f, 0.2f, 0.24f, 0.9f);
-            bool supply = GameSettings.AutoSupply;
-            _supplyBg.color = On(supply);
-            _supplyLabel.text = supply ? "자동 보급 ON" : "자동 보급 OFF";
-            _supplyCountLabel.text = $"HP 물약 <color=#FFD25A>{GameSettings.AutoSupplyPotions}</color>개";
-            int sell = GameSettings.AutoSellGrade;
-            _sellBg.color = sell >= 0 ? new Color(0.85f, 0.55f, 0.2f, 0.95f) : new Color(0.2f, 0.2f, 0.24f, 0.9f);
-            _sellLabel.text = sell < 0 ? "자동 판매 끔"
-                : sell == 0 ? $"자동 판매: {Core.Items.ItemGrades.DisplayName(Core.Items.ItemGrade.Normal)}"
-                : $"자동 판매: {Core.Items.ItemGrades.DisplayName((Core.Items.ItemGrade)sell)} 이하";
-            _bagRecallBg.color = On(GameSettings.AutoRecallWhenBagFull);
-            _bagRecallLabel.text = GameSettings.AutoRecallWhenBagFull ? "가방 가득 시 귀환 ON" : "가방 가득 시 귀환 OFF";
-            _storeBg.color = On(GameSettings.AutoStore);
-            _storeLabel.text = GameSettings.AutoStore ? "판매 후 가득하면 창고 보관 ON" : "판매 후 가득하면 창고 보관 OFF";
-            _returnBg.color = On(GameSettings.ReturnAfterSupply);
-            _returnLabel.text = GameSettings.ReturnAfterSupply ? "보급 후 사냥터 복귀 ON" : "보급 후 사냥터 복귀 OFF";
-
+            if (!open) return;
+            _root.transform.SetAsLastSibling();
+            RefreshAll();
         }
 
         public void Refresh()
         {
-            if (!IsOpen) return;
+            if (!IsOpen || _status == null) return;
             var boot = PrototypeBootstrap.Instance;
             if (boot == null) return;
 

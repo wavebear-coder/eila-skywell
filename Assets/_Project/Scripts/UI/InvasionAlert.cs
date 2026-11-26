@@ -29,7 +29,7 @@ namespace ProjectJ.UI
             _toast = toast;
             _flee = flee;
             _bg = NewImage("InvasionAlert", canvas, new Color(0.55f, 0.08f, 0.06f, 0.88f));
-            Anchor(_bg.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -118f), new Vector2(820f, 70f));
+            Anchor(_bg.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -150f), new Vector2(820f, 70f));
             _root = _bg.gameObject;
 
             _text = NewText("Text", _bg.transform, 28, TextAnchor.MiddleLeft);

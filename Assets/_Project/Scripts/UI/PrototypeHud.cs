@@ -29,10 +29,10 @@ namespace ProjectJ.UI
         };
         private static readonly float[] SkillSizes = { 160f, 160f, 180f, 145f, 145f };
 
-        /// <summary>Top bar: button centre x by position (메뉴 · 귀환 · 사냥터 복귀); the rest sit in the 메뉴 drawer.</summary>
-        private static float MenuX(int index) => 40f + 75f + 150f * index;
-        private static readonly Vector2 MenuSize = new Vector2(140f, 58f);
-        private static readonly Vector2 AutoTogglePos = new Vector2(-200f, 550f);
+        /// <summary>Bottom-left shortcut column (절전 · 귀환 · 사냥터 복귀), left of the joystick.</summary>
+        private static readonly Vector2 LeftSize = new Vector2(104f, 100f);
+        private static Vector2 LeftPos(int index) => new Vector2(80f, 200f + 112f * index);
+        private static readonly Vector2 AutoTogglePos = new Vector2(-200f, 530f);
         private static readonly Vector2 MechanicPos = new Vector2(-440f, 450f);
         private static readonly Color AttackIdleColor = new Color(0.55f, 0.45f, 0.38f, 0.85f);
         private static readonly Color AttackPressedColor = new Color(0.95f, 0.75f, 0.45f, 0.95f);
@@ -54,7 +54,7 @@ namespace ProjectJ.UI
         private RectTransform _canvas, _skillRoot;
         private SkillButtonView[] _buttons = new SkillButtonView[0];
         private Image _hpFill, _shieldFill, _expFill, _autoBg, _attackBg;
-        private Text _nameText, _hpText, _expText, _mechanicText, _autoText, _statButtonText;
+        private Text _nameText, _hpText, _expText, _mechanicText, _autoText;
         private Text _locationText, _bannerText, _recallText;
         private Image _hurtVignette, _recallFill, _recallBg;
         private float _hurtAt = -10f, _bannerAt = -10f;
@@ -80,8 +80,10 @@ namespace ProjectJ.UI
         private int _shownMount = -1;
         private GameObject _returnButton;
         private Image _bagDot, _menuDot;
-        private GameObject _menuDrawer, _menuBlocker;
-        private Text _menuLabel;
+        private MainMenuOverlay _mainMenu;
+        private Image _menuBagDot, _menuMissionDot;
+        private Text _levelText, _gemText, _goldText;
+        private CanvasScaler _scaler;
         private Text _travelText;
         private bool _bagDirty = true;
         private string _shownTravel;
@@ -131,8 +133,8 @@ namespace ProjectJ.UI
             Stretch(_skillRoot);
             Isolate(_skillRoot.gameObject, true); // cooldown sweeps redraw every frame
             BuildAutoCombatToggle();
-            // Left of the 자동 전투 switch (same row).
-            _upgradePrompt = new UpgradePrompt(_canvas, AutoTogglePos + new Vector2(-85f - 12f - 215f, 0f));
+            // Same row as the 자동 전투 switch: [장착 제안] [탑승] [자동] — 탑승 stays clear of the minimap at any UI 크기.
+            _upgradePrompt = new UpgradePrompt(_canvas, AutoTogglePos + new Vector2(-85f - 10f - 120f - 12f - 215f, 0f)); // left of 탑승
             _upgradePrompt.Message += Toast;
             _levelUpPrompt = new LevelUpPrompt(_canvas);
             _levelUpPrompt.Message += Toast;
@@ -240,6 +242,7 @@ namespace ProjectJ.UI
             LootPickup.Collected += Toast;
             LootPickup.ItemCollected += OnItemCollected;
             GameSettings.AutoCombatModeChanged += RefreshAutoCombatToggle;
+            GameSettings.UiScaleChanged += ApplyUiScale;
             RefreshAutoCombatToggle(GameSettings.AutoCombatMode);
             Combatant.AnyDamaged += OnAnyDamaged;
         }
@@ -261,7 +264,14 @@ namespace ProjectJ.UI
             LootPickup.Collected -= Toast;
             LootPickup.ItemCollected -= OnItemCollected;
             GameSettings.AutoCombatModeChanged -= RefreshAutoCombatToggle;
+            GameSettings.UiScaleChanged -= ApplyUiScale;
             Combatant.AnyDamaged -= OnAnyDamaged;
+        }
+
+        /// <summary>설정 ▸ UI 크기: a smaller reference resolution makes every HUD element bigger.</summary>
+        private void ApplyUiScale()
+        {
+            if (_scaler != null) _scaler.referenceResolution = ReferenceResolution / GameSettings.UiScale;
         }
 
         private void Start()
@@ -586,7 +596,9 @@ namespace ProjectJ.UI
                 {
                     _shownLevel = progress.Level;
                     _shownClass = _progression.Class.DisplayName;
-                    _nameText.text = _shownClass; // the level is shown with the EXP bar at the bottom
+                    var entry = GameSession.Entry;
+                    _nameText.text = entry != null && entry.Name != _shownClass ? $"{entry.Name}  <size=20><color=#BBBBBB>{_shownClass}</color></size>" : _shownClass;
+                    _levelText.text = progress.Level.ToString();
                 }
                 _expFill.fillAmount = progress.ExpFraction;
                 // Fixed 3 decimals (55.412%): floor so the bar never shows 100.000% before the level-up.
@@ -644,6 +656,7 @@ namespace ProjectJ.UI
                 UpdateTalk();
                 UpdateBagDot();
                 UpdateReturnButton();
+                UpdateCurrency();
             }
             UpdateTravelText();
         }
@@ -879,8 +892,9 @@ namespace ProjectJ.UI
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             canvas.sortingOrder = 100;
             var scaler = go.AddComponent<CanvasScaler>();
+            _scaler = scaler;
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = ReferenceResolution;
+            scaler.referenceResolution = ReferenceResolution / GameSettings.UiScale; // 설정 ▸ UI 크기
             scaler.matchWidthOrHeight = 1f; // landscape: scale by height
             go.AddComponent<GraphicRaycaster>();
             _canvas = (RectTransform)go.transform;
@@ -930,8 +944,19 @@ namespace ProjectJ.UI
             Isolate(group.gameObject, false);
 
             // HP bar (with shield overlay)
+            // Level badge (left of the bars).
+            var badge = NewImage("LevelBadge", group, new Color(0.08f, 0.1f, 0.15f, 0.9f), PlaceholderSprites.Disc);
+            Anchor(badge.rectTransform, new Vector2(0f, 1f), new Vector2(40f + 52f, -74f), new Vector2(104f, 104f));
+            badge.raycastTarget = false;
+            var ring = NewImage("Ring", badge.transform, new Color(1f, 0.82f, 0.45f, 0.95f), PlaceholderSprites.Ring);
+            Stretch(ring.rectTransform);
+            ring.raycastTarget = false;
+            _levelText = NewText("Level", badge.transform, 40, TextAnchor.MiddleCenter);
+            Stretch(_levelText.rectTransform);
+            AddOutline(_levelText);
+
             var frame = NewRect("PlayerHP", group);
-            Anchor(frame, new Vector2(0f, 1f), new Vector2(40f + 260f, -56f), new Vector2(520f, 40f));
+            Anchor(frame, new Vector2(0f, 1f), new Vector2(160f + 220f, -60f), new Vector2(440f, 36f));
             var bg = frame.gameObject.AddComponent<Image>();
             bg.sprite = PlaceholderSprites.White;
             bg.color = new Color(0f, 0f, 0f, 0.6f);
@@ -943,6 +968,7 @@ namespace ProjectJ.UI
             Stretch(_hpText.rectTransform);
 
             _nameText = NewText("Name", frame, 26, TextAnchor.LowerLeft);
+            _nameText.supportRichText = true;
             _nameText.rectTransform.anchorMin = new Vector2(0f, 1f);
             _nameText.rectTransform.anchorMax = new Vector2(1f, 1f);
             _nameText.rectTransform.pivot = new Vector2(0f, 0f);
@@ -951,7 +977,7 @@ namespace ProjectJ.UI
 
             // MP bar
             var mp = NewRect("PlayerMP", group);
-            Anchor(mp, new Vector2(0f, 1f), new Vector2(40f + 260f, -88f), new Vector2(520f, 20f));
+            Anchor(mp, new Vector2(0f, 1f), new Vector2(160f + 220f, -90f), new Vector2(440f, 20f));
             var mpBg = mp.gameObject.AddComponent<Image>();
             mpBg.sprite = PlaceholderSprites.White;
             mpBg.color = new Color(0f, 0f, 0f, 0.6f);
@@ -1019,109 +1045,119 @@ namespace ProjectJ.UI
 
         private void BuildMenuButtons()
         {
-            // 메뉴 모음: one toggle at the top-left; every menu button lives in a drawer that opens below it.
-            var toggle = NewButton(_canvas, "MenuButton", "메뉴", 28, new Color(0.2f, 0.24f, 0.32f, 0.92f), () => SetMenuOpen(!_menuDrawer.activeSelf));
-            Anchor(toggle.background.rectTransform, new Vector2(0f, 1f), new Vector2(MenuX(0), -150f), MenuSize);
-            _menuLabel = toggle.label;
-            _menuDot = NewImage("UpgradeDot", toggle.background.transform, new Color(1f, 0.25f, 0.2f), PlaceholderSprites.SoftCircle);
-            Anchor(_menuDot.rectTransform, new Vector2(1f, 1f), new Vector2(-6f, -6f), new Vector2(26f, 26f));
-            _menuDot.raycastTarget = false;
-            _menuDot.enabled = false;
+            // Top-right icon row (right to left): 메뉴 ≡ · 과제 · 뽑기 · 가방. The minimap and the detection list sit under it.
+            var iconSize = Vector2.one * HudTop.IconSize;
+            Image TopIcon(int index, string name, string icon, string caption, System.Action act)
+            {
+                var b = IconButton(_canvas, name, ItemIcons.Menu(icon), caption, iconSize, act, null, 20);
+                Anchor(b.background.rectTransform, new Vector2(1f, 1f), new Vector2(HudTop.IconX(index), HudTop.IconY), iconSize);
+                return b.background;
+            }
+            _menuDot = Dot(TopIcon(0, "MenuButton", "menu", "메뉴", () => _mainMenu.SetOpen(!_mainMenu.IsOpen)).transform);
+            _missionDot = Dot(TopIcon(1, "MissionButton", "mission", "과제", () => _missionPanel.SetOpen(!_missionPanel.IsOpen)).transform);
+            TopIcon(2, "GachaButton", "gacha", "뽑기", () => _gachaPanel.SetOpen(!_gachaPanel.IsOpen));
+            _bagDot = Dot(TopIcon(3, "BagButton", "bag", "가방", () => _inventoryPanel.SetOpen(!_inventoryPanel.IsOpen)).transform);
 
-            // Invisible full-screen catcher under the drawer: a tap anywhere outside closes it.
-            var blocker = NewImage("MenuBlocker", _canvas, new Color(0f, 0f, 0f, 0f));
-            Stretch(blocker.rectTransform);
-            var blockerButton = blocker.gameObject.AddComponent<Button>();
-            blockerButton.transition = Selectable.Transition.None;
-            blockerButton.onClick.AddListener(() => SetMenuOpen(false));
-            _menuBlocker = blocker.gameObject;
-
-            int rows = (DrawerItems + DrawerColumns - 1) / DrawerColumns;
-            var drawerBg = NewImage("MenuDrawer", _canvas, new Color(0.05f, 0.06f, 0.09f, 0.88f));
-            Anchor(drawerBg.rectTransform, new Vector2(0f, 1f),
-                new Vector2(MenuX(0) - 75f - 10f + (DrawerColumns * 150f + 10f) * 0.5f, -150f - 29f - 8f - (rows * 65f + 10f) * 0.5f),
-                new Vector2(DrawerColumns * 150f + 10f, rows * 65f + 10f));
-            _menuDrawer = drawerBg.gameObject;
-            var drawer = drawerBg.rectTransform;
-            int slot = 0;
-            Vector2 Next() => DrawerPos(slot++);
-            System.Action Close(System.Action act) => () => { SetMenuOpen(false); act(); };
-            var c = new Color(0.15f, 0.17f, 0.22f, 0.95f);
-
-            var stat = NewButton(drawer, "StatButton", "능력치", 28, c, Close(() => _statPanel.SetOpen(!_statPanel.IsOpen)));
-            Anchor(stat.background.rectTransform, new Vector2(0f, 1f), Next(), MenuSize);
-            stat.label.supportRichText = true;
-            _statButtonText = stat.label;
-
-            // 캐릭터 모드 (title → character): one class per character, so this button returns to 캐릭터 선택 instead.
-            bool characterMode = GameSession.Active;
-            var cls = NewButton(drawer, "ClassButton", characterMode ? "캐릭터" : "직업", 28, c, Close(() =>
-                {
-                    if (GameSession.Active)
-                    {
-                        _characterConfirm.transform.SetAsLastSibling(); // above every panel built later
-                        _characterConfirm.SetActive(!_characterConfirm.activeSelf);
-                    }
-                    else _classPanel.SetOpen(!_classPanel.IsOpen);
-                }));
-            Anchor(cls.background.rectTransform, new Vector2(0f, 1f), Next(), MenuSize);
-            BuildCharacterConfirm();
-
-            var skillsButton = NewButton(drawer, "SkillButton", "스킬", 28, c, Close(() => _skillPanel.SetOpen(!_skillPanel.IsOpen)));
-            Anchor(skillsButton.background.rectTransform, new Vector2(0f, 1f), Next(), MenuSize);
-
-            var bag = NewButton(drawer, "BagButton", "가방", 28, c, Close(() => _inventoryPanel.SetOpen(!_inventoryPanel.IsOpen)));
-            Anchor(bag.background.rectTransform, new Vector2(0f, 1f), Next(), MenuSize);
-            _bagDot = NewImage("UpgradeDot", bag.background.transform, new Color(1f, 0.25f, 0.2f), PlaceholderSprites.SoftCircle);
-            Anchor(_bagDot.rectTransform, new Vector2(1f, 1f), new Vector2(-6f, -6f), new Vector2(26f, 26f));
-            _bagDot.raycastTarget = false;
-            _bagDot.enabled = false;
-
-            var enhance = NewButton(drawer, "EnhanceButton", "강화", 28, new Color(0.55f, 0.35f, 0.12f, 0.95f), Close(ToggleEnhance));
-            Anchor(enhance.background.rectTransform, new Vector2(0f, 1f), Next(), MenuSize);
-
-            var looks = NewButton(drawer, "CollectionButton", "외형", 28, c, Close(() => _collectionPanel.SetOpen(!_collectionPanel.IsOpen)));
-            Anchor(looks.background.rectTransform, new Vector2(0f, 1f), Next(), MenuSize);
-
-            var gacha = NewButton(drawer, "GachaButton", "뽑기", 28, new Color(0.55f, 0.35f, 0.15f, 0.95f), Close(() => _gachaPanel.SetOpen(!_gachaPanel.IsOpen)));
-            Anchor(gacha.background.rectTransform, new Vector2(0f, 1f), Next(), MenuSize);
-
-            var raid = NewButton(drawer, "RaidButton", "레이드", 28, new Color(0.32f, 0.18f, 0.42f, 0.95f), Close(() => _raidPanel.SetOpen(!_raidPanel.IsOpen)));
-            Anchor(raid.background.rectTransform, new Vector2(0f, 1f), Next(), MenuSize);
-
-            var petDungeon = NewButton(drawer, "PetDungeonButton", "펫 던전", 26, new Color(0.2f, 0.42f, 0.32f, 0.95f), Close(() => _petDungeonPanel.SetOpen(!_petDungeonPanel.IsOpen)));
-            Anchor(petDungeon.background.rectTransform, new Vector2(0f, 1f), Next(), MenuSize);
-
-            var missions = NewButton(drawer, "MissionButton", "과제", 28, new Color(0.45f, 0.38f, 0.12f, 0.95f), Close(() => _missionPanel.SetOpen(!_missionPanel.IsOpen)));
-            Anchor(missions.background.rectTransform, new Vector2(0f, 1f), Next(), MenuSize);
-            _missionDot = NewImage("MissionDot", missions.background.transform, new Color(1f, 0.25f, 0.2f), PlaceholderSprites.SoftCircle);
-            Anchor(_missionDot.rectTransform, new Vector2(1f, 1f), new Vector2(-6f, -6f), new Vector2(26f, 26f));
-            _missionDot.raycastTarget = false;
-            _missionDot.enabled = false;
-
-            var settings = NewButton(drawer, "SettingsButton", "설정", 28, c, Close(() => _settingsPanel.SetOpen(!_settingsPanel.IsOpen)));
-            Anchor(settings.background.rectTransform, new Vector2(0f, 1f), Next(), MenuSize);
-
-            var save = NewButton(drawer, "PowerSaveButton", "절전", 28, c, Close(() => _powerSave.SetOn(true)));
-            Anchor(save.background.rectTransform, new Vector2(0f, 1f), Next(), MenuSize);
-
-            SetMenuOpen(false);
-
-            // Quick actions stay on the bar next to 메뉴: 귀환 (BuildRecall, slot 1) · 사냥터 복귀 (slot 2, town only).
-            var back = NewButton(_canvas, "ReturnToSpotButton", "사냥터 복귀", 28, new Color(0.25f, 0.5f, 0.85f, 0.95f), OnReturnPressed);
-            Anchor(back.background.rectTransform, new Vector2(0f, 1f), new Vector2(MenuX(2) + 30f, -150f), new Vector2(200f, 58f));
+            // Bottom-left shortcuts: 절전 (0) · 귀환 (1, BuildRecall) · 사냥터 복귀 (2, town only).
+            var save = IconButton(_canvas, "PowerSaveButton", ItemIcons.Menu("powersave"), "절전", LeftSize, () => _powerSave.SetOn(true), null, 20);
+            Anchor(save.background.rectTransform, new Vector2(0f, 0f), LeftPos(0), LeftSize);
+            var back = IconButton(_canvas, "ReturnToSpotButton", ItemIcons.Menu("hunt"), "사냥터", LeftSize, OnReturnPressed,
+                new Color(0.2f, 0.4f, 0.72f, 0.88f), 20);
+            Anchor(back.background.rectTransform, new Vector2(0f, 0f), LeftPos(2), LeftSize);
             _returnButton = back.background.gameObject;
             _returnButton.SetActive(false);
+
+            BuildCharacterConfirm();
+            BuildMainMenu();
+            BuildCurrency();
         }
 
-        private const int DrawerColumns = 4, DrawerItems = 12;
+        /// <summary>전체 메뉴: every window by section; the bottom row holds 설정 · 절전 · 캐릭터(직업) 변경.</summary>
+        private void BuildMainMenu()
+        {
+            var m = _mainMenu = new MainMenuOverlay(_canvas);
+            m.OpenChanged += _ => RefreshMenuDot();
+            m.Section("성장");
+            m.Tile("StatButton", "stat", "능력치", () => _statPanel.SetOpen(!_statPanel.IsOpen));
+            m.Tile("SkillButton", "skill", "스킬", () => _skillPanel.SetOpen(!_skillPanel.IsOpen));
+            m.Tile("EnhanceButton", "enhance", "강화", ToggleEnhance);
+            m.Tile("CollectionButton", "looks", "외형", () => _collectionPanel.SetOpen(!_collectionPanel.IsOpen));
+            m.Section("콘텐츠");
+            m.Tile("RaidButton", "raid", "레이드", () => _raidPanel.SetOpen(!_raidPanel.IsOpen));
+            m.Tile("PetDungeonButton", "pet", "펫 던전", () => _petDungeonPanel.SetOpen(!_petDungeonPanel.IsOpen));
+            _menuMissionDot = m.Tile("MissionMenuButton", "mission", "과제", () => _missionPanel.SetOpen(true));
+            m.Section("상점 · 보관");
+            _menuBagDot = m.Tile("BagMenuButton", "bag", "가방", () => _inventoryPanel.SetOpen(true));
+            m.Tile("GachaMenuButton", "gacha", "뽑기", () => _gachaPanel.SetOpen(true));
+            m.Tile("PotionButton", "potion", "물약", () => _potionPanel.SetOpen(true));
+
+            m.BottomTile("SettingsButton", "settings", "설정", () => _settingsPanel.SetOpen(true));
+            m.BottomTile("PowerSaveMenuButton", "powersave", "절전", () => _powerSave.SetOn(true));
+            // 캐릭터 모드 (title → character): one class per character, so this returns to 캐릭터 선택 instead.
+            bool characterMode = GameSession.Active;
+            m.BottomTile("ClassButton", "swap", characterMode ? "캐릭터 변경" : "직업 변경", () =>
+            {
+                if (GameSession.Active)
+                {
+                    _characterConfirm.transform.SetAsLastSibling(); // above every panel built later
+                    _characterConfirm.SetActive(true);
+                }
+                else _classPanel.SetOpen(true);
+            });
+        }
+
+        /// <summary>Top centre: 샘결정 · 골드 (the location line sits under it).</summary>
+        private void BuildCurrency()
+        {
+            var group = NewRect("Currency", _canvas);
+            Anchor(group, new Vector2(0.5f, 1f), new Vector2(0f, -34f), new Vector2(520f, 44f));
+            Text Pair(float x, string icon, Color color)
+            {
+                var img = NewImage("Icon", group, Color.white, ItemIcons.Menu(icon));
+                img.preserveAspect = true;
+                img.raycastTarget = false;
+                Anchor(img.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(x, 0f), new Vector2(40f, 40f));
+                var t = NewText("Amount", group, 30, TextAnchor.MiddleLeft);
+                var rt = t.rectTransform;
+                rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
+                rt.pivot = new Vector2(0f, 0.5f);
+                rt.anchoredPosition = new Vector2(x + 26f, 0f);
+                rt.sizeDelta = new Vector2(220f, 44f);
+                t.color = color;
+                AddOutline(t);
+                return t;
+            }
+            _gemText = Pair(-230f, "gacha", new Color(0.65f, 0.88f, 1f));
+            _goldText = Pair(10f, "gold", new Color(1f, 0.85f, 0.4f));
+        }
+
+        private int _shownGems = -1, _shownGold = -1;
+
+        private void UpdateCurrency()
+        {
+            var boot = PrototypeBootstrap.Instance;
+            if (boot == null || _gemText == null) return;
+            int gems = boot.Cosmetics.Crystals, gold = boot.Bag.Gold;
+            if (gems != _shownGems)
+            {
+                _shownGems = gems;
+                _gemText.text = gems.ToString("N0");
+            }
+            if (gold != _shownGold)
+            {
+                _shownGold = gold;
+                _goldText.text = gold.ToString("N0");
+            }
+        }
 
         /// <summary>메뉴 red dot while closed: a bag upgrade or a 과제 reward waiting.</summary>
         private void RefreshMenuDot()
         {
-            if (_menuDot == null || _menuDrawer == null) return;
-            bool any = (_bagDot != null && _bagDot.enabled) || (_missionDot != null && _missionDot.enabled);
-            _menuDot.enabled = any && !_menuDrawer.activeSelf;
+            if (_menuDot == null || _mainMenu == null) return;
+            bool bag = _bagDot != null && _bagDot.enabled, mission = _missionDot != null && _missionDot.enabled;
+            _menuDot.enabled = (bag || mission) && !_mainMenu.IsOpen;
+            if (_menuBagDot != null) _menuBagDot.enabled = bag;
+            if (_menuMissionDot != null) _menuMissionDot.enabled = mission;
         }
 
         private float _nextMissionDot;
@@ -1142,23 +1178,6 @@ namespace ProjectJ.UI
             RefreshMenuDot();
         }
 
-        /// <summary>Drawer slot → button centre, relative to the drawer's top-left (4 columns, 65 per row).</summary>
-        private static Vector2 DrawerPos(int slot) => new Vector2(10f + 75f + 150f * (slot % DrawerColumns), -10f - 29f - 65f * (slot / DrawerColumns));
-
-        private void SetMenuOpen(bool open)
-        {
-            if (_menuDrawer == null) return;
-            _menuDrawer.SetActive(open);
-            if (_menuBlocker != null) _menuBlocker.SetActive(open);
-            if (open)
-            {
-                if (_menuBlocker != null) _menuBlocker.transform.SetAsLastSibling();
-                _menuDrawer.transform.SetAsLastSibling();
-            }
-            if (_menuLabel != null) _menuLabel.text = open ? "닫기" : "메뉴";
-            RefreshMenuDot();
-        }
-
         /// <summary>강화 탭: enhance the current character's worn and bag equipment anywhere (no NPC).</summary>
         private void ToggleEnhance()
         {
@@ -1174,8 +1193,8 @@ namespace ProjectJ.UI
 
         private void BuildLocation()
         {
-            _locationText = NewText("Location", _canvas, 30, TextAnchor.MiddleCenter);
-            Anchor(_locationText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -45f), new Vector2(700f, 50f));
+            _locationText = NewText("Location", _canvas, 26, TextAnchor.MiddleCenter);
+            Anchor(_locationText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -86f), new Vector2(700f, 40f));
             _locationText.supportRichText = true;
             AddOutline(_locationText);
 
@@ -1198,8 +1217,9 @@ namespace ProjectJ.UI
 
         private void BuildRecall()
         {
-            var b = NewButton(_canvas, "RecallButton", "귀환", 28, new Color(0.22f, 0.42f, 0.32f, 0.9f), OnRecallPressed);
-            Anchor(b.background.rectTransform, new Vector2(0f, 1f), new Vector2(MenuX(1), -150f), MenuSize);
+            var b = IconButton(_canvas, "RecallButton", ItemIcons.Menu("recall"), "귀환", LeftSize, OnRecallPressed,
+                new Color(0.22f, 0.42f, 0.32f, 0.9f), 20);
+            Anchor(b.background.rectTransform, new Vector2(0f, 0f), LeftPos(1), LeftSize);
             _recallBg = b.background;
 
             var bar = NewImage("RecallBar", _canvas, new Color(0f, 0f, 0f, 0.6f));
@@ -1254,7 +1274,7 @@ namespace ProjectJ.UI
 
             // 탑승 / 하차 (above the 자동 전투 switch; hidden without a worn mount).
             var m = NewButton(_canvas, "MountButton", "탑승", 30, Color.white, OnMountPressed);
-            Anchor(m.background.rectTransform, new Vector2(1f, 0f), AutoTogglePos + new Vector2(0f, 82f), new Vector2(170f, 64f));
+            Anchor(m.background.rectTransform, new Vector2(1f, 0f), AutoTogglePos + new Vector2(-85f - 10f - 60f, 0f), new Vector2(120f, 64f));
             _mountButton = m.background.gameObject;
             _mountBg = m.background;
             _mountText = m.label;

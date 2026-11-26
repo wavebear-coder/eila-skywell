@@ -7,12 +7,22 @@ namespace ProjectJ.Core.Items
     [Serializable]
     public sealed class Storage
     {
+        /// <summary>처음 창고 칸 수.</summary>
         public const int DefaultCapacity = 60;
+        /// <summary>창고 확장 한도 (가방과 같음). 1칸 <see cref="Inventory.ExpandCostPerSlot"/> 샘결정.</summary>
+        public const int MaxCapacity = Inventory.MaxCapacity;
 
         public int Capacity = DefaultCapacity;
         public List<ItemInstance> Items = new List<ItemInstance>();
 
         public bool IsFull => Items.Count >= Capacity;
+
+        /// <summary>How many more slots can still be bought.</summary>
+        public int ExpandableSlots => Math.Max(0, MaxCapacity - Capacity);
+
+        /// <summary>창고 확장: buys up to <paramref name="slots"/> slots with 샘결정. Returns the slots bought (0 = nothing spent).</summary>
+        public int Expand(Cosmetics.CosmeticCollection wallet, int slots) =>
+            Inventory.BuySlots(ref Capacity, MaxCapacity, wallet, slots);
 
         public ItemInstance Find(long uid) => Items.Find(i => i.Uid == uid);
 

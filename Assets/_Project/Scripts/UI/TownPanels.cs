@@ -405,59 +405,131 @@ namespace ProjectJ.UI
         }
     }
 
-    /// <summary>창고지기: bag on the left (맡기기), storage on the right (꺼내기). Equipped items stay worn.</summary>
+    /// <summary>
+    /// 창고지기: 창고 grid (left) with 맡기기 · 찾기 under it, 가방 grid (right). Tap items to select (tap again to deselect);
+    /// 맡기기 moves the selected 가방 items into the 창고, 찾기 moves the selected 창고 items into the 가방. Equipped items stay worn.
+    /// </summary>
     internal sealed class StoragePanel : TownWindow
     {
-        private readonly ScrollList _bag, _storage;
-        private readonly Text _bagTitle, _storageTitle;
+        private const int Columns = 4, Rows = 5;
+        private const float Left = 50f, Top = -150f;
+        private static readonly float PaneWidth = ItemGrid.WidthFor(Columns);
 
-        public StoragePanel(RectTransform canvas) : base(canvas, "StoragePanel", "창고지기", new Vector2(1400f, 820f), NpcRole.Storage)
+        private readonly ItemGrid _storageGrid, _bagGrid;
+        private readonly Text _bagTitle, _storageTitle;
+        private readonly (Button button, Image background, Text label) _expand1, _expand10, _deposit, _withdraw;
+        private readonly HashSet<long> _pickBag = new HashSet<long>(), _pickStorage = new HashSet<long>();
+
+        public StoragePanel(RectTransform canvas) : base(canvas, "StoragePanel", "창고지기", new Vector2(1100f, 840f), NpcRole.Storage)
         {
-            _bagTitle = NewText("BagTitle", Frame, 28, TextAnchor.MiddleLeft);
-            Anchor(_bagTitle.rectTransform, new Vector2(0.5f, 1f), new Vector2(-340f, -120f), new Vector2(640f, 40f));
-            _storageTitle = NewText("StorageTitle", Frame, 28, TextAnchor.MiddleLeft);
-            Anchor(_storageTitle.rectTransform, new Vector2(0.5f, 1f), new Vector2(340f, -120f), new Vector2(640f, 40f));
-            _bag = new ScrollList(Frame, new Vector2(-340f, -70f), new Vector2(660f, 600f));
-            _storage = new ScrollList(Frame, new Vector2(340f, -70f), new Vector2(660f, 600f));
+            float bagLeft = 1100f - Left - PaneWidth;
+            _storageTitle = NewText("StorageTitle", Frame, 26, TextAnchor.MiddleLeft);
+            Anchor(_storageTitle.rectTransform, new Vector2(0f, 1f), new Vector2(Left + 105f, -120f), new Vector2(210f, 40f));
+            _storageTitle.supportRichText = true;
+            // 창고 칸 확장 (샘결정, 가방과 같은 값).
+            _expand1 = NewButton(Frame, "StorageExpand1", "", 18, BuyColor, () => OnExpand(1));
+            Anchor(_expand1.background.rectTransform, new Vector2(0f, 1f), new Vector2(Left + 270f, -118f), new Vector2(106f, 48f));
+            _expand1.label.supportRichText = true;
+            _expand10 = NewButton(Frame, "StorageExpand10", "", 18, BuyColor, () => OnExpand(10));
+            Anchor(_expand10.background.rectTransform, new Vector2(0f, 1f), new Vector2(Left + 380f, -118f), new Vector2(106f, 48f));
+            _expand10.label.supportRichText = true;
+
+            _bagTitle = NewText("BagTitle", Frame, 26, TextAnchor.MiddleLeft);
+            Anchor(_bagTitle.rectTransform, new Vector2(0f, 1f), new Vector2(bagLeft + PaneWidth * 0.5f, -120f), new Vector2(PaneWidth, 40f));
+            _bagTitle.supportRichText = true;
+
+            var progression = new Func<PlayerProgression>(() => PrototypeBootstrap.Player != null ? PrototypeBootstrap.Player.GetComponent<PlayerProgression>() : null);
+            _storageGrid = new ItemGrid(Frame, "Storage", new Vector2(Left, Top), Columns, Rows)
+            {
+                Capacity = () => Boot != null ? Boot.Storage.Capacity : 0,
+                ItemAt = i => Boot != null && i < Boot.Storage.Items.Count ? Boot.Storage.Items[i] : null,
+                IsSelected = item => _pickStorage.Contains(item.Uid),
+                Tooltip = item => ItemTooltips.Equipment(item),
+            };
+            _storageGrid.Clicked += i => Toggle(_pickStorage, Boot.Storage.Items, i);
+            _bagGrid = new ItemGrid(Frame, "Bag", new Vector2(bagLeft, Top), Columns, Rows)
+            {
+                Capacity = () => Boot != null ? Boot.Bag.Capacity : 0,
+                ItemAt = i => Boot != null && i < Boot.Bag.Items.Count ? Boot.Bag.Items[i] : null,
+                IsSelected = item => _pickBag.Contains(item.Uid),
+                ShowUpgrade = item => progression() != null && InventoryPanel.IsUpgrade(item, progression()),
+                Tooltip = item => ItemTooltips.Equipment(item),
+            };
+            _bagGrid.Clicked += i => Toggle(_pickBag, Boot.Bag.Items, i);
+
+            // Under the 창고: 맡기기 (가방 → 창고) · 찾기 (창고 → 가방).
+            float buttonY = Top - Rows * ItemGrid.Step - 40f;
+            _deposit = NewButton(Frame, "Deposit", "맡기기", 28, new Color(0.3f, 0.5f, 0.4f), OnDeposit);
+            Anchor(_deposit.background.rectTransform, new Vector2(0f, 1f), new Vector2(Left + 106f, buttonY), new Vector2(210f, 62f));
+            _withdraw = NewButton(Frame, "Withdraw", "찾기", 28, new Color(0.25f, 0.45f, 0.7f), OnWithdraw);
+            Anchor(_withdraw.background.rectTransform, new Vector2(0f, 1f), new Vector2(Left + PaneWidth - 106f, buttonY), new Vector2(210f, 62f));
+            var hint = NewText("Hint", Frame, 20, TextAnchor.MiddleCenter);
+            Anchor(hint.rectTransform, new Vector2(0f, 1f), new Vector2(bagLeft + PaneWidth * 0.5f, buttonY), new Vector2(PaneWidth, 62f));
+            hint.horizontalOverflow = HorizontalWrapMode.Wrap;
+            hint.text = "눌러서 선택 · 다시 누르면 취소\n가방 선택 → 맡기기 · 창고 선택 → 찾기";
+            hint.color = new Color(1f, 1f, 1f, 0.55f);
+        }
+
+        private void Toggle(HashSet<long> picks, List<ItemInstance> items, int index)
+        {
+            if (index < 0 || index >= items.Count) return;
+            long uid = items[index].Uid;
+            if (!picks.Remove(uid)) picks.Add(uid);
+            Refresh();
         }
 
         protected override void Rebuild()
         {
             var bag = Boot.Bag;
             var storage = Boot.Storage;
-            _bagTitle.text = $"가방 {bag.Items.Count}/{bag.Capacity}";
-            _storageTitle.text = $"창고 {storage.Items.Count}/{storage.Capacity}";
+            // Drop picks that moved or vanished.
+            _pickBag.RemoveWhere(uid => bag.Find(uid) == null);
+            _pickStorage.RemoveWhere(uid => storage.Find(uid) == null);
 
-            _bag.Clear();
-            _bag.HoldHint();
-            foreach (var item in bag.Items) Row(_bag, item, "맡기기", !storage.IsFull, uid =>
-            {
-                bool ok = TownServices.Deposit(Boot, uid, out var msg);
-                Say(ok, msg);
-            });
-            _storage.Clear();
-            foreach (var item in storage.Items) Row(_storage, item, "꺼내기", !bag.IsFull, uid =>
-            {
-                bool ok = TownServices.Withdraw(Boot, uid, out var msg);
-                Say(ok, msg);
-            });
-            if (storage.Items.Count == 0)
-            {
-                var row = _storage.AddRow(60f, new Color(0f, 0f, 0f, 0f));
-                ScrollList.Label(row, "<color=#AAAAAA>비어 있음 — 왼쪽에서 맡길 장비를 고르세요</color>", 20f, 600f, 22);
-            }
+            _storageTitle.text = $"창고 {storage.Items.Count}/{storage.Capacity}";
+            _bagTitle.text = $"가방 {bag.Items.Count}/{bag.Capacity}";
+            int crystals = Boot.Cosmetics.Crystals;
+            SetExpand(_expand1, 1, storage.ExpandableSlots, crystals);
+            SetExpand(_expand10, 10, storage.ExpandableSlots, crystals);
+            _deposit.label.text = _pickBag.Count > 0 ? $"맡기기 ({_pickBag.Count})" : "맡기기";
+            _deposit.button.interactable = _pickBag.Count > 0 && !storage.IsFull;
+            _withdraw.label.text = _pickStorage.Count > 0 ? $"찾기 ({_pickStorage.Count})" : "찾기";
+            _withdraw.button.interactable = _pickStorage.Count > 0 && !bag.IsFull;
+            _storageGrid.Refresh();
+            _bagGrid.Refresh();
         }
 
-        private static void Row(ScrollList list, ItemInstance item, string action, bool can, Action<long> onClick)
+        private void OnDeposit()
         {
-            var row = list.AddRow(96f);
-            var it = item;
-            ScrollList.Icon(row, 12f, 84f, ItemIcons.For(item), ItemSlot.EquipmentFrame(item), () => ItemTooltips.Equipment(it),
-                item.Enhance > 0 ? $"<color=#FFD25A>+{item.Enhance}</color>" : null);
-            ScrollList.Label(row, $"<color=#{Hex(ItemCatalog.GradeColor(item.Grade))}>{ItemGrades.DisplayName(item.Grade)}</color> " +
-                                  $"<color=#CCCCCC>{ItemTooltips.TypeName(item.SlotType)}</color>", 112f, 300f, 24);
-            long uid = item.Uid;
-            ScrollList.Button(row, action, 10f, 130f, new Color(0.3f, 0.5f, 0.4f), () => onClick(uid), can);
+            int moved = TownServices.DepositMany(Boot, _pickBag, out var msg);
+            _pickBag.Clear();
+            Say(moved > 0, msg);
+        }
+
+        private void OnWithdraw()
+        {
+            int moved = TownServices.WithdrawMany(Boot, _pickStorage, out var msg);
+            _pickStorage.Clear();
+            Say(moved > 0, msg);
+        }
+
+        private static void SetExpand((Button button, Image background, Text label) b, int slots, int left, int crystals)
+        {
+            int n = Math.Min(slots, left);
+            b.label.text = n > 0 ? $"+{n}칸\n<size=15>샘결정 {n * Inventory.ExpandCostPerSlot}</size>" : "최대";
+            b.button.interactable = n > 0 && crystals >= n * Inventory.ExpandCostPerSlot;
+        }
+
+        private void OnExpand(int slots)
+        {
+            var storage = Boot.Storage;
+            int bought = storage.Expand(Boot.Cosmetics, slots);
+            if (bought > 0)
+            {
+                Boot.MarkDirty();
+                Say(true, $"창고 +{bought}칸 ({storage.Capacity}/{Storage.MaxCapacity}) · 샘결정 -{bought * Inventory.ExpandCostPerSlot}");
+            }
+            else Say(false, storage.ExpandableSlots <= 0 ? "창고가 최대 칸 수입니다" : "샘결정이 부족합니다");
         }
     }
 

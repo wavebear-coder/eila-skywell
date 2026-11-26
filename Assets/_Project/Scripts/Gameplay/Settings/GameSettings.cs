@@ -246,6 +246,27 @@ namespace ProjectJ.Gameplay
             PlayerPrefs.Save();
         }
 
+        // ---------- UI 크기 ----------
+        /// <summary>UI 크기 단계 (매우 작게 … 매우 크게) → HUD scale.</summary>
+        public static readonly float[] UiScales = { 0.86f, 0.93f, 1f, 1.04f, 1.08f };
+        public static readonly string[] UiScaleNames = { "매우 작게", "작게", "보통", "크게", "매우 크게" };
+        public const int UiScaleDefault = 2;
+        public static event Action UiScaleChanged;
+
+        public static int UiScaleLevel
+        {
+            get => Math.Max(0, Math.Min(UiScales.Length - 1, GetInt("settings.uiScale", UiScaleDefault)));
+            set
+            {
+                int v = Math.Max(0, Math.Min(UiScales.Length - 1, value));
+                if (v == UiScaleLevel) return;
+                SetInt("settings.uiScale", v);
+                UiScaleChanged?.Invoke();
+            }
+        }
+
+        public static float UiScale => UiScales[UiScaleLevel];
+
         /// <summary>자동 보급: after returning to town, walk to the 잡화상, sell (see <see cref="AutoSellGrade"/>) and buy HP 물약 (default on).</summary>
         public static bool AutoSupply
         {

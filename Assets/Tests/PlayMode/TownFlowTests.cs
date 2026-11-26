@@ -337,6 +337,34 @@ namespace ProjectJ.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator Storage_DepositAndWithdrawSelected_StopsWhenFull()
+        {
+            yield return Boot();
+            var items = new List<ItemInstance>();
+            for (int i = 0; i < 4; i++)
+            {
+                var item = ItemGenerator.Generate(ItemCatalog.FindTemplate("rng_ember_ring"), ItemGrade.Rare, 2, new SystemRandomSource(10 + i));
+                _boot.Bag.TryAdd(item);
+                items.Add(item);
+            }
+            int before = _boot.Storage.Items.Count;
+            var pick = new HashSet<long> { items[0].Uid, items[2].Uid };
+            Assert.AreEqual(2, TownServices.DepositMany(_boot, pick, out _), "only the selected ones");
+            Assert.IsNull(_boot.Bag.Find(items[0].Uid));
+            Assert.IsNotNull(_boot.Bag.Find(items[1].Uid));
+            Assert.AreEqual(before + 2, _boot.Storage.Items.Count);
+
+            Assert.AreEqual(1, TownServices.WithdrawMany(_boot, new HashSet<long> { items[2].Uid }, out _));
+            Assert.IsNotNull(_boot.Bag.Find(items[2].Uid));
+            Assert.IsNotNull(_boot.Storage.Find(items[0].Uid));
+
+            _boot.Storage.Capacity = _boot.Storage.Items.Count + 1; // room for one
+            int moved = TownServices.DepositMany(_boot, new HashSet<long> { items[1].Uid, items[3].Uid }, out var msg);
+            Assert.AreEqual(1, moved);
+            StringAssert.Contains("가득", msg);
+        }
+
+        [UnityTest]
         public IEnumerator Teleporter_MovesToHuntingGround_ForGold()
         {
             yield return Boot(monsters: 2);

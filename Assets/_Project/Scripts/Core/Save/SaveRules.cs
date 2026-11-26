@@ -110,7 +110,7 @@ namespace ProjectJ.Core.Save
             if (data.Bag == null) data.Bag = new Inventory();
             if (data.Classes == null) data.Classes = new List<ClassSave>();
             var bag = data.Bag;
-            bag.Capacity = Math.Max(Inventory.DefaultCapacity, bag.Capacity);
+            bag.Capacity = Math.Min(Inventory.MaxCapacity, Math.Max(Inventory.DefaultCapacity, bag.Capacity));
             bag.Gold = Math.Max(0, bag.Gold);
             bag.Shards = Math.Max(0, bag.Shards);
             bag.WeaponScrolls = Math.Max(0, bag.WeaponScrolls);
@@ -124,7 +124,7 @@ namespace ProjectJ.Core.Save
             bag.Consumables = CleanConsumables(bag.Consumables);
 
             if (data.Storage == null) data.Storage = new Storage();
-            data.Storage.Capacity = Math.Max(Storage.DefaultCapacity, data.Storage.Capacity);
+            data.Storage.Capacity = Math.Min(Storage.MaxCapacity, Math.Max(Storage.DefaultCapacity, data.Storage.Capacity));
             data.Storage.Items = CleanItems(data.Storage.Items, seen, ref maxUid);
 
             var classSeen = new HashSet<int>();

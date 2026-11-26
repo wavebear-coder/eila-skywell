@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using ProjectJ.Core.Items;
 using UnityEngine;
 
@@ -181,6 +182,34 @@ namespace ProjectJ.Gameplay
             if (ok) boot.MarkDirty();
             message = ok ? "가방으로 꺼냈습니다" : boot != null && boot.Bag.IsFull ? "가방이 가득 찼습니다" : "꺼낼 수 없습니다";
             return ok;
+        }
+
+        /// <summary>맡기기 (several): moves the chosen bag items to storage in bag order, until storage is full. Returns how many moved.</summary>
+        public static int DepositMany(PrototypeBootstrap boot, ICollection<long> uids, out string message)
+        {
+            int moved = 0;
+            if (boot != null && uids != null)
+                foreach (var item in boot.Bag.Items.ToArray())
+                    if (uids.Contains(item.Uid) && boot.Storage.Deposit(boot.Bag, item.Uid)) moved++;
+            if (moved > 0) boot.MarkDirty();
+            int left = (uids?.Count ?? 0) - moved;
+            message = moved == 0 ? (boot != null && boot.Storage.IsFull ? "창고가 가득 찼습니다" : "맡길 장비를 가방에서 고르세요")
+                : left > 0 ? $"{moved}개 맡겼습니다 · 창고가 가득 차 {left}개는 가방에 남았습니다" : $"{moved}개를 창고에 맡겼습니다";
+            return moved;
+        }
+
+        /// <summary>찾기 (several): moves the chosen storage items to the bag in storage order, until the bag is full. Returns how many moved.</summary>
+        public static int WithdrawMany(PrototypeBootstrap boot, ICollection<long> uids, out string message)
+        {
+            int moved = 0;
+            if (boot != null && uids != null)
+                foreach (var item in boot.Storage.Items.ToArray())
+                    if (uids.Contains(item.Uid) && boot.Storage.Withdraw(boot.Bag, item.Uid)) moved++;
+            if (moved > 0) boot.MarkDirty();
+            int left = (uids?.Count ?? 0) - moved;
+            message = moved == 0 ? (boot != null && boot.Bag.IsFull ? "가방이 가득 찼습니다" : "찾을 장비를 창고에서 고르세요")
+                : left > 0 ? $"{moved}개 찾았습니다 · 가방이 가득 차 {left}개는 창고에 남았습니다" : $"{moved}개를 가방으로 찾았습니다";
+            return moved;
         }
 
         public static bool Teleport(PrototypeBootstrap boot, TeleportDestination to, out string message)

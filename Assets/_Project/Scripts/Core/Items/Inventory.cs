@@ -7,7 +7,12 @@ namespace ProjectJ.Core.Items
     [Serializable]
     public sealed class Inventory
     {
-        public const int DefaultCapacity = 40;
+        /// <summary>처음 가방 칸 수.</summary>
+        public const int DefaultCapacity = 150;
+        /// <summary>가방 확장 한도.</summary>
+        public const int MaxCapacity = 550;
+        /// <summary>가방 1칸 확장 비용 (샘결정).</summary>
+        public const int ExpandCostPerSlot = 30;
 
         public int Capacity = DefaultCapacity;
         public List<ItemInstance> Items = new List<ItemInstance>();
@@ -26,6 +31,31 @@ namespace ProjectJ.Core.Items
         [field: NonSerialized] public event Action Changed;
 
         public bool IsFull => Items.Count >= Capacity;
+
+        /// <summary>How many more slots can still be bought.</summary>
+        public int ExpandableSlots => Math.Max(0, MaxCapacity - Capacity);
+
+        /// <summary>
+        /// 가방 확장: buys <paramref name="slots"/> slots (capped at <see cref="MaxCapacity"/>) for
+        /// <see cref="ExpandCostPerSlot"/> 샘결정 each from <paramref name="wallet"/>. Returns the slots bought (0 = nothing spent).
+        /// </summary>
+        public int Expand(Cosmetics.CosmeticCollection wallet, int slots)
+        {
+            slots = BuySlots(ref Capacity, MaxCapacity, wallet, slots);
+            if (slots > 0) Changed?.Invoke();
+            return slots;
+        }
+
+        /// <summary>Shared by 가방 and 창고 확장: <see cref="ExpandCostPerSlot"/> 샘결정 a slot, capped at <paramref name="max"/>.</summary>
+        internal static int BuySlots(ref int capacity, int max, Cosmetics.CosmeticCollection wallet, int slots)
+        {
+            if (wallet == null) return 0;
+            slots = Math.Min(slots, Math.Max(0, max - capacity));
+            if (slots <= 0 || wallet.Crystals < slots * ExpandCostPerSlot) return 0;
+            wallet.AddCrystals(-slots * ExpandCostPerSlot);
+            capacity += slots;
+            return slots;
+        }
 
         public bool TryAdd(ItemInstance item)
         {
