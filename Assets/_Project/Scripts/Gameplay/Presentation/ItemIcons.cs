@@ -373,6 +373,13 @@ namespace ProjectJ.Gameplay
                         new Part(p => Box(p, 32f, 20f, 15f, 14f), Gold),
                         new Part(p => Box(p, 32f, 20f, 19f, 16f), SteelDark),
                     });
+                case "detect":
+                    return Get("menu:detect", () => new[]
+                    {
+                        new Part(p => Circle(p, 32f, 32f, 4f), red),
+                        new Part(p => (Circle(p, 32f, 32f, 18f) && !Circle(p, 32f, 32f, 14.5f)) || (Circle(p, 32f, 32f, 10f) && !Circle(p, 32f, 32f, 7.5f))
+                                      || Box(p, 32f, 54f, 1.6f, 6f) || Box(p, 32f, 10f, 1.6f, 6f) || Box(p, 54f, 32f, 6f, 1.6f) || Box(p, 10f, 32f, 6f, 1.6f), Gem),
+                    });
                 case "gold":
                     return Get("menu:gold", () => new[]
                     {

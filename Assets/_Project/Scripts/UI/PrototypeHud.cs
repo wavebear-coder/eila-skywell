@@ -62,6 +62,8 @@ namespace ProjectJ.UI
         private CanvasGroup _bannerGroup;
         private MiniMap _miniMap;
         private DetectionPanel _detection;
+        private MissionTracker _missionTracker;
+        private readonly Image[] _sideTabBgs = new Image[2];
         private ShopPanel _shopPanel;
         private SkillBookPanel _bookPanel;
         private StoragePanel _storagePanel;
@@ -82,7 +84,8 @@ namespace ProjectJ.UI
         private Image _bagDot, _menuDot;
         private MainMenuOverlay _mainMenu;
         private Image _menuBagDot, _menuMissionDot;
-        private Text _levelText, _gemText, _goldText;
+        private Text _levelText, _gemText, _goldText, _powerText;
+        private int _shownPower = -1;
         private CanvasScaler _scaler;
         private Text _travelText;
         private bool _bagDirty = true;
@@ -148,6 +151,8 @@ namespace ProjectJ.UI
             BuildRecall();
             _miniMap = new MiniMap(_canvas, Toast);
             _detection = new DetectionPanel(_canvas, Toast);
+            _missionTracker = new MissionTracker(_canvas, () => _missionPanel.SetOpen(true));
+            BuildSideTabs();
             _invasion = new InvasionAlert(_canvas, Toast, () =>
             {
                 if (_controller != null && !_controller.IsRecalling) OnRecallPressed(); // 피하기 = 귀환
@@ -546,7 +551,10 @@ namespace ProjectJ.UI
             UpdateHurtVignette();
             _miniMap.Tick(_controller);
             var detectBoot = PrototypeBootstrap.Instance;
-            _detection.Tick(_controller, detectBoot != null && !detectBoot.InInstance);
+            bool sidePanels = detectBoot != null && !detectBoot.InInstance;
+            int sideTab = GameSettings.HudSideTab;
+            _detection.Tick(_controller, sidePanels && sideTab == 2);
+            _missionTracker.Tick(sidePanels && sideTab == 1);
             _invasion.Tick(_controller, detectBoot != null && detectBoot.FieldPlayers != null ? detectBoot.FieldPlayers.Invader : null);
             if (_player == null) return;
             UpdateLocation();
@@ -608,8 +616,8 @@ namespace ProjectJ.UI
                 {
                     _shownExp = expKey;
                     _expText.text = exp < 0
-                        ? $"Lv.{progress.Level}  <color=#FFD25A>MAX</color>"
-                        : $"Lv.{progress.Level}  <color=#FFD25A>{exp / 1000.0:0.000}%</color>";
+                        ? "EXP <color=#FFD25A>MAX</color>"
+                        : $"EXP <color=#FFD25A>{exp / 1000.0:0.000}%</color>"; // the level is on the badge (top-left)
                 }
             }
 
@@ -657,6 +665,7 @@ namespace ProjectJ.UI
                 UpdateBagDot();
                 UpdateReturnButton();
                 UpdateCurrency();
+                UpdatePower();
             }
             UpdateTravelText();
         }
@@ -824,8 +833,8 @@ namespace ProjectJ.UI
             var rt = _buffText.rectTransform;
             rt.anchorMin = rt.anchorMax = new Vector2(0f, 1f);
             rt.pivot = new Vector2(0f, 0.5f);
-            rt.anchoredPosition = new Vector2(40f, -205f);
-            rt.sizeDelta = new Vector2(1100f, 34f);
+            rt.anchoredPosition = new Vector2(160f, -122f); // under the HP/MP bars, right of the level badge
+            rt.sizeDelta = new Vector2(900f, 30f);
             _buffText.supportRichText = true;
             AddOutline(_buffText);
         }
@@ -985,7 +994,7 @@ namespace ProjectJ.UI
             _mpText = NewText("Text", mp, 16, TextAnchor.MiddleCenter);
             Stretch(_mpText.rectTransform);
 
-            // EXP bar: the whole width along the bottom edge; "Lv.21  55.4%" just above its left end.
+            // EXP bar: the whole width along the bottom edge; "EXP 55.412%" just above its left end, 전투력 above that.
             var exp = NewRect("PlayerEXP", group);
             exp.anchorMin = new Vector2(0f, 0f);
             exp.anchorMax = new Vector2(1f, 0f);
@@ -1005,6 +1014,16 @@ namespace ProjectJ.UI
             lrt.sizeDelta = new Vector2(400f, 32f);
             _expText.supportRichText = true;
             AddOutline(_expText);
+
+            // 전투력, just above the EXP label.
+            _powerText = NewText("PowerLabel", group, 24, TextAnchor.LowerLeft);
+            var prt = _powerText.rectTransform;
+            prt.anchorMin = prt.anchorMax = new Vector2(0f, 0f);
+            prt.pivot = new Vector2(0f, 0f);
+            prt.anchoredPosition = new Vector2(12f, 46f);
+            prt.sizeDelta = new Vector2(400f, 32f);
+            _powerText.supportRichText = true;
+            AddOutline(_powerText);
         }
 
         private static Image FillBar(string name, RectTransform parent, Color color, float inset)
@@ -1045,18 +1064,17 @@ namespace ProjectJ.UI
 
         private void BuildMenuButtons()
         {
-            // Top-right icon row (right to left): 메뉴 ≡ · 과제 · 뽑기 · 가방. The minimap and the detection list sit under it.
+            // Top-right icon row (right to left, icons only): 메뉴 ≡ · 뽑기 · 가방. The minimap and the 과제 · 탐지 tabs sit under it.
             var iconSize = Vector2.one * HudTop.IconSize;
             Image TopIcon(int index, string name, string icon, string caption, System.Action act)
             {
-                var b = IconButton(_canvas, name, ItemIcons.Menu(icon), caption, iconSize, act, null, 20);
+                var b = IconButton(_canvas, name, ItemIcons.Menu(icon), null, iconSize, act);
                 Anchor(b.background.rectTransform, new Vector2(1f, 1f), new Vector2(HudTop.IconX(index), HudTop.IconY), iconSize);
                 return b.background;
             }
             _menuDot = Dot(TopIcon(0, "MenuButton", "menu", "메뉴", () => _mainMenu.SetOpen(!_mainMenu.IsOpen)).transform);
-            _missionDot = Dot(TopIcon(1, "MissionButton", "mission", "과제", () => _missionPanel.SetOpen(!_missionPanel.IsOpen)).transform);
-            TopIcon(2, "GachaButton", "gacha", "뽑기", () => _gachaPanel.SetOpen(!_gachaPanel.IsOpen));
-            _bagDot = Dot(TopIcon(3, "BagButton", "bag", "가방", () => _inventoryPanel.SetOpen(!_inventoryPanel.IsOpen)).transform);
+            TopIcon(1, "GachaButton", "gacha", "뽑기", () => _gachaPanel.SetOpen(!_gachaPanel.IsOpen));
+            _bagDot = Dot(TopIcon(2, "BagButton", "bag", "가방", () => _inventoryPanel.SetOpen(!_inventoryPanel.IsOpen)).transform);
 
             // Bottom-left shortcuts: 절전 (0) · 귀환 (1, BuildRecall) · 사냥터 복귀 (2, town only).
             var save = IconButton(_canvas, "PowerSaveButton", ItemIcons.Menu("powersave"), "절전", LeftSize, () => _powerSave.SetOn(true), null, 20);
@@ -1106,6 +1124,36 @@ namespace ProjectJ.UI
             });
         }
 
+        /// <summary>
+        /// Top-right side tabs under the icon row (과제 · 탐지): the chosen tab's panel opens to their left;
+        /// tapping the open tab again folds it away. The choice is remembered.
+        /// </summary>
+        private void BuildSideTabs()
+        {
+            var size = Vector2.one * HudTop.SideTabSize;
+            (string icon, string caption)[] tabs = { ("mission", "과제"), ("detect", "탐지") };
+            for (int i = 0; i < tabs.Length; i++)
+            {
+                int tab = i + 1;
+                var b = IconButton(_canvas, $"SideTab{tab}", ItemIcons.Menu(tabs[i].icon), null, size, () =>
+                {
+                    GameSettings.HudSideTab = GameSettings.HudSideTab == tab ? 0 : tab;
+                    RefreshSideTabs();
+                });
+                Anchor(b.background.rectTransform, new Vector2(1f, 1f), new Vector2(HudTop.SideTabX, HudTop.SideTabY(i)), size);
+                _sideTabBgs[i] = b.background;
+                if (tab == 1) _missionDot = Dot(b.background.transform); // 과제 reward waiting
+            }
+            RefreshSideTabs();
+        }
+
+        private void RefreshSideTabs()
+        {
+            int open = GameSettings.HudSideTab;
+            for (int i = 0; i < _sideTabBgs.Length; i++)
+                _sideTabBgs[i].color = open == i + 1 ? new Color(0.25f, 0.42f, 0.7f, 0.92f) : new Color(0.1f, 0.12f, 0.16f, 0.72f);
+        }
+
         /// <summary>Top centre: 샘결정 · 골드 (the location line sits under it).</summary>
         private void BuildCurrency()
         {
@@ -1129,6 +1177,16 @@ namespace ProjectJ.UI
             }
             _gemText = Pair(-230f, "gacha", new Color(0.65f, 0.88f, 1f));
             _goldText = Pair(10f, "gold", new Color(1f, 0.85f, 0.4f));
+        }
+
+        /// <summary>전투력 above the EXP label (bottom-left).</summary>
+        private void UpdatePower()
+        {
+            if (_powerText == null || _progression == null) return;
+            int power = GearBalance.PowerScore(_progression);
+            if (power == _shownPower) return;
+            _shownPower = power;
+            _powerText.text = $"전투력 <color=#FFD25A>{power:N0}</color>";
         }
 
         private int _shownGems = -1, _shownGold = -1;

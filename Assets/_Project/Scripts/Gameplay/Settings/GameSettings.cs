@@ -246,6 +246,14 @@ namespace ProjectJ.Gameplay
             PlayerPrefs.Save();
         }
 
+        // ---------- HUD 오른쪽 탭 ----------
+        /// <summary>Which top-right side tab is open: 0 = none, 1 = 과제, 2 = 탐지 (default).</summary>
+        public static int HudSideTab
+        {
+            get => Math.Max(0, Math.Min(2, GetInt("settings.hudSideTab", 2)));
+            set => SetInt("settings.hudSideTab", Math.Max(0, Math.Min(2, value)));
+        }
+
         // ---------- UI 크기 ----------
         /// <summary>UI 크기 단계 (매우 작게 … 매우 크게) → HUD scale.</summary>
         public static readonly float[] UiScales = { 0.86f, 0.93f, 1f, 1.04f, 1.08f };

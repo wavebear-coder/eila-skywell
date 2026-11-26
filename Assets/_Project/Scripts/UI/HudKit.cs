@@ -137,9 +137,22 @@ namespace ProjectJ.UI
     /// <summary>Shared top-of-screen layout: the top-right icon row (가방 · 뽑기 · 과제 · 메뉴) and what sits under it.</summary>
     internal static class HudTop
     {
-        /// <summary>Height reserved at the top-right for the icon row; the minimap and the detection list start below it.</summary>
-        public const float IconRowHeight = 112f;
-        public const float IconSize = 100f, IconStep = 112f, IconY = -58f;
+        /// <summary>Height reserved at the top-right for the icon row; the minimap, side tabs and side panels start below it.</summary>
+        public const float IconRowHeight = 92f;
+        public const float IconSize = 80f, IconStep = 90f, IconY = -48f;
+
+        /// <summary>Minimap frame (top-right, right edge, under the icon row).</summary>
+        public const float MapFrame = 246f, MapTop = IconRowHeight + 8f;
+        public static float MapX => -30f - MapFrame * 0.5f;
+        public static float MapY => -MapTop - MapFrame * 0.5f;
+
+        /// <summary>Side-tab column (과제 · 탐지) just left of the minimap.</summary>
+        public const float SideTabSize = 76f, SideTabStep = 84f;
+        public static float SideTabX => -30f - MapFrame - 10f - SideTabSize * 0.5f;
+        public static float SideTabY(int index) => -MapTop - SideTabSize * 0.5f - SideTabStep * index;
+
+        /// <summary>The side-tab panel (탐지 목록 / 과제 추적) sits left of the column, top aligned with it.</summary>
+        public const float SidePanelRight = 30f + MapFrame + 10f + SideTabSize + 10f, SidePanelTop = MapTop;
 
         /// <summary>Centre x (anchored top-right) of icon <paramref name="index"/>, 0 = rightmost.</summary>
         public static float IconX(int index) => -30f - IconSize * 0.5f - IconStep * index;

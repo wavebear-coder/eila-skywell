@@ -218,4 +218,103 @@ namespace ProjectJ.UI
             Refresh();
         }
     }
+
+    /// <summary>
+    /// 과제 추적 (top-right side tab): today's daily 과제 and the 3 weekly ones with progress, compact. Tap = open the 과제 window.
+    /// </summary>
+    internal sealed class MissionTracker
+    {
+        private const float Width = 420f, RowHeight = 50f, HeaderHeight = 48f, Gap = 4f;
+
+        private readonly GameObject _root;
+        private readonly Text[] _rows = new Text[1 + 3];
+        private readonly Image[] _rowBgs = new Image[1 + 3];
+        private float _next;
+
+        public MissionTracker(RectTransform canvas, Action open)
+        {
+            float height = HeaderHeight + Gap + _rows.Length * (RowHeight + Gap);
+            var bg = NewImage("MissionTracker", canvas, new Color(0.05f, 0.07f, 0.09f, 0.6f));
+            var rt = bg.rectTransform;
+            rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(1f, 1f);
+            rt.anchoredPosition = new Vector2(-HudTop.SidePanelRight, -HudTop.SidePanelTop);
+            rt.sizeDelta = new Vector2(Width, height);
+            bg.raycastTarget = false;
+            _root = bg.gameObject;
+
+            var title = NewText("Title", _root.transform, 24, TextAnchor.MiddleLeft);
+            var trt = title.rectTransform;
+            trt.anchorMin = trt.anchorMax = trt.pivot = new Vector2(0f, 1f);
+            trt.anchoredPosition = new Vector2(14f, 0f);
+            trt.sizeDelta = new Vector2(Width - 28f, HeaderHeight);
+            title.supportRichText = true;
+            title.text = "<color=#FFD25A>과제</color>  <size=18><color=#AAAAAA>눌러서 과제 창 열기</color></size>";
+            AddOutline(title);
+
+            for (int i = 0; i < _rows.Length; i++)
+            {
+                var row = NewImage($"Row{i}", _root.transform, new Color(0.1f, 0.12f, 0.16f, 0.85f));
+                var r = row.rectTransform;
+                r.anchorMin = r.anchorMax = r.pivot = new Vector2(0f, 1f);
+                r.anchoredPosition = new Vector2(0f, -HeaderHeight - Gap - i * (RowHeight + Gap));
+                r.sizeDelta = new Vector2(Width, RowHeight);
+                var button = row.gameObject.AddComponent<Button>();
+                button.targetGraphic = row;
+                button.onClick.AddListener(() => open?.Invoke());
+                var t = NewText("Text", row.transform, 21, TextAnchor.MiddleLeft);
+                Stretch(t.rectTransform, 10f);
+                t.supportRichText = true;
+                t.horizontalOverflow = HorizontalWrapMode.Overflow;
+                AddOutline(t);
+                _rows[i] = t;
+                _rowBgs[i] = row;
+            }
+            _root.SetActive(false);
+        }
+
+        /// <summary>Call every frame; refreshes twice a second while visible.</summary>
+        public void Tick(bool visible)
+        {
+            if (_root.activeSelf != visible) _root.SetActive(visible);
+            if (!visible || Time.unscaledTime < _next) return;
+            _next = Time.unscaledTime + 0.5f;
+            var boot = PrototypeBootstrap.Instance;
+            if (boot == null) return;
+            var board = boot.Missions;
+            board.Roll(boot.MissionClock());
+
+            // Daily: the chosen one, or a nudge to choose.
+            string daily;
+            Color bar = new Color(0.1f, 0.12f, 0.16f, 0.85f);
+            if (board.DailyChosen < 0) daily = "<color=#8FD3FF>일일</color>  오늘의 과제를 고르세요";
+            else
+            {
+                var def = board.DailyOffer(board.DailyChosen);
+                if (board.DailyClaimed) daily = $"<color=#8FD3FF>일일</color>  <color=#888888>{def.Name} · 완료</color>";
+                else if (board.DailyDone)
+                {
+                    daily = $"<color=#8FD3FF>일일</color>  {def.Name}  <color=#FFD25A>받기</color>";
+                    bar = new Color(0.32f, 0.27f, 0.12f, 0.9f);
+                }
+                else daily = $"<color=#8FD3FF>일일</color>  {def.Name}  <color=#FFFFFF>{board.DailyProgress:N0}/{def.Target:N0}</color>";
+            }
+            Set(0, daily, bar);
+
+            for (int i = 0; i < MissionRules.Weekly.Length && i + 1 < _rows.Length; i++)
+            {
+                var def = MissionRules.Weekly[i];
+                bool done = board.WeeklyDone(i), claimed = board.WeeklyClaimed[i];
+                string text = claimed ? $"<color=#C8A0FF>주간</color>  <color=#888888>{def.Name} · 완료</color>"
+                    : done ? $"<color=#C8A0FF>주간</color>  {def.Name}  <color=#FFD25A>받기</color>"
+                    : $"<color=#C8A0FF>주간</color>  {def.Name}  <color=#FFFFFF>{board.WeeklyProgress[i]:N0}/{def.Target:N0}</color>";
+                Set(i + 1, text, done && !claimed ? new Color(0.32f, 0.27f, 0.12f, 0.9f) : new Color(0.1f, 0.12f, 0.16f, 0.85f));
+            }
+        }
+
+        private void Set(int i, string text, Color bar)
+        {
+            if (_rows[i].text != text) _rows[i].text = text;
+            _rowBgs[i].color = bar;
+        }
+    }
 }

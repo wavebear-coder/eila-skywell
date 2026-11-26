@@ -270,7 +270,7 @@ namespace ProjectJ.UI
     /// </summary>
     internal sealed class MiniMap
     {
-        private const float MiniSize = 270f;
+        private const float MiniSize = HudTop.MapFrame - 6f;
         private const float MiniScale = 4.2f; // UI units per metre → ±36 m visible
         private static readonly Vector2 WorldMapSize = new Vector2(1400f, 820f);
 
@@ -287,8 +287,8 @@ namespace ProjectJ.UI
             _toast = toast;
             // Minimap: thin frame + map + tap target.
             var frame = NewImage("MiniMapFrame", canvas, new Color(0.85f, 0.75f, 0.5f, 0.8f));
-            Anchor(frame.rectTransform, new Vector2(1f, 1f), new Vector2(-30f - MiniSize * 0.5f, -30f - HudTop.IconRowHeight - MiniSize * 0.5f),
-                Vector2.one * (MiniSize + 6f));
+            Anchor(frame.rectTransform, new Vector2(1f, 1f), new Vector2(HudTop.MapX, HudTop.MapY), // top-right, right of the 과제 · 탐지 tabs
+                Vector2.one * HudTop.MapFrame);
             _miniRoot = frame.gameObject;
             frame.gameObject.AddComponent<Canvas>(); // dots move every tick: rebuild only the map
             frame.gameObject.AddComponent<GraphicRaycaster>();

@@ -41,16 +41,16 @@ namespace ProjectJ.UI
     }
 
     /// <summary>
-    /// 근처 탐지: a 2 × 5 list of the nearest 10 things, docked left of the minimap. The 탐지 button: tap = 자동 ON/OFF
+    /// 근처 탐지: a 2 × 5 list of the nearest 10 things, shown from the 탐지 side tab (top-right). The 탐지 button: tap = 자동 ON/OFF
     /// (자동) or re-scan (수동); hold = choose 자동 / 수동. 자동 re-scans every 3 s. Kinds can be excluded in 설정 ▸ 탐지 항목.
     /// </summary>
     internal sealed class DetectionPanel
     {
         private const float Width = 420f, HeaderHeight = 52f, CellHeight = 48f, Gap = 4f;
-        /// <summary>Right edge: right next to the minimap frame (306 wide, centred 180 from the screen edge → left edge at 333).</summary>
-        private const float RightInset = 333f + 6f;
-        /// <summary>Top edge: level with the minimap frame's top (27 from the screen top).</summary>
-        private const float TopInset = 27f + HudTop.IconRowHeight; // under the top-right icon row
+        /// <summary>Right edge: left of the side-tab column (과제 · 탐지).</summary>
+        private const float RightInset = HudTop.SidePanelRight;
+        /// <summary>Top edge: under the top-right icon row.</summary>
+        private const float TopInset = HudTop.SidePanelTop;
 
         private readonly GameObject _root, _modePopup;
         private readonly Image _buttonBg, _autoChoiceBg, _manualChoiceBg;
