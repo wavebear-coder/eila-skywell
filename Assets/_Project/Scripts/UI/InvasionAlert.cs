@@ -51,6 +51,9 @@ namespace ProjectJ.UI
             _root.SetActive(false);
         }
 
+        /// <summary>Moves the bar down by <paramref name="offset"/> when the HUD shows another line above it.</summary>
+        public void LowerBy(float offset) => _bg.rectTransform.anchoredPosition = new Vector2(0f, -150f - offset);
+
         private void Choice(string name, string label, Color color, float x, Action onClick)
         {
             var button = NewButton(_bg.transform, name, label, 26, color, onClick);

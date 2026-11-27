@@ -477,6 +477,7 @@ namespace ProjectJ.UI
             }
             _wasSafe = safe;
             _unsavedText.enabled = boot.LoadStatus == SaveLoadStatus.NewerVersion;
+            _invasion.LowerBy(_unsavedText.enabled ? _unsavedText.rectTransform.sizeDelta.y : 0f);
             string label = safe ? $"<color=#8CFFA0>안전 지대</color>  ·  {area}" : $"<color=#FF7A68>위험 지대</color>  ·  {area}";
             bool? pvp = boot.PvpStateAt(_controller.transform.position);
             if (pvp.HasValue) label += pvp.Value ? "  ·  <color=#FFB35A>PvP 가능</color>" : "  ·  <color=#8CD8FF>PvP 불가</color>";
@@ -1103,7 +1104,8 @@ namespace ProjectJ.UI
             Anchor(text.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -120f), new Vector2(840f, 160f));
             text.supportRichText = true;
             var entry = GameSession.Entry;
-            text.text = $"캐릭터 선택 화면으로 돌아갈까요?\n<size=22><color=#AAAAAA>{(entry != null ? $"{GameSession.ServerName} 서버 · {entry.Name}" : "")} · 지금 상태를 저장합니다</color></size>";
+            bool unsaved = PrototypeBootstrap.Instance != null && PrototypeBootstrap.Instance.LoadStatus == SaveLoadStatus.NewerVersion;
+            text.text = $"캐릭터 선택 화면으로 돌아갈까요?\n<size=22><color=#AAAAAA>{(entry != null ? $"{GameSession.ServerName} 서버 · {entry.Name}" : "")} · {(unsaved ? "저장되지 않습니다" : "지금 상태를 저장합니다")}</color></size>";
             var yes = NewButton(frame, "ToCharacterSelect", "캐릭터 선택", 30, new Color(0.25f, 0.55f, 0.95f), () =>
             {
                 var boot = PrototypeBootstrap.Instance;

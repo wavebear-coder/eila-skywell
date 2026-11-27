@@ -125,6 +125,10 @@ namespace ProjectJ.Tests.PlayMode
             yield return new WaitForSecondsRealtime(0.6f);
             Assert.IsTrue(System.Array.Exists(Object.FindObjectsByType<UnityEngine.UI.Text>(FindObjectsSortMode.None),
                 x => x.isActiveAndEnabled && x.text.StartsWith("저장되지 않습니다")), "저장 안 됨 안내");
+            // Both hang from the top centre: the 침입 경고 bar must start below the warning.
+            var warning = System.Array.Find(Resources.FindObjectsOfTypeAll<UnityEngine.UI.Text>(), x => x.name == "UnsavedWarning").rectTransform;
+            var bar = System.Array.Find(Resources.FindObjectsOfTypeAll<UnityEngine.UI.Image>(), x => x.name == "InvasionAlert").rectTransform;
+            Assert.LessOrEqual(bar.anchoredPosition.y + bar.sizeDelta.y / 2f, warning.anchoredPosition.y - warning.sizeDelta.y / 2f, "겹침 없음");
 
             Boot0.AutosaveDelay = 0.2f;
             Boot0.Bag.AddCurrency(5, 0);
