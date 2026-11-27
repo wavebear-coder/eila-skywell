@@ -134,6 +134,7 @@ namespace ProjectJ.UI
             Listen(null);
             if (_player != null) _player.ReleaseAutoHunt();
             _player = null;
+            _prompt.Reset(); // a death while the HUD is off is not seen: don't keep who was asked about
         }
 
         private void Listen(Combatant self)
