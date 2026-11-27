@@ -484,7 +484,8 @@ namespace ProjectJ.UI
             if (_protectionToast)
             {
                 _protectionToast = false;
-                Toast("연속 처치 보호: 이 사냥터에서 5분 동안 PvP가 막힙니다", new Color(0.55f, 1f, 0.65f));
+                Toast($"연속 처치 보호: 이 사냥터에서 {Mathf.RoundToInt(ProjectJ.Core.Combat.PvpRules.ProtectionSeconds / 60f)}분 동안 PvP가 막힙니다",
+                    new Color(0.55f, 1f, 0.65f));
             }
             bool inPvp = pvp == true;
             // Walking along the border must not repeat the notice.

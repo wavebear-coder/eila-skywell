@@ -462,10 +462,12 @@ namespace ProjectJ.Gameplay
         /// <summary>The spot whose centre is closest to <paramref name="p"/>.</summary>
         public static HuntingSpot NearestSpot(Vector3 p)
         {
-            HuntingSpot nearest = Spots[0];
+            var spots = Spots;
+            HuntingSpot nearest = spots[0];
             float best = float.MaxValue;
-            foreach (var s in Spots)
+            for (int i = 0; i < spots.Count; i++) // indexed: no enumerator allocation (called on combat paths)
             {
+                var s = spots[i];
                 float d = CombatantRegistry.FlatSqrDistance(p, s.Position);
                 if (d < best)
                 {
