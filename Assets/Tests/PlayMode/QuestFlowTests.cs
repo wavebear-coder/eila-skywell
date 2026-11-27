@@ -232,9 +232,10 @@ namespace ProjectJ.Tests.PlayMode
                 t => t.name == "Story");
             StringAssert.Contains("마지막 문이 열렸습니다. 남은 것은 심연 군주 벨자르입니다.", story.text);
 
-            _boot.Quests.SubDone[book.Sub.FindIndex(q => q.Id == "sub_raid90")] = true;
-            foreach (var b in Resources.FindObjectsOfTypeAll<UnityEngine.UI.Button>())
-                if (b.name == "QuestMenuButton") b.onClick.Invoke(); // reopening refreshes
+            LevelTo(90);
+            QuestEvents.Report(QuestGoal.ClearRaid, 90); // finished while the window stays open
+            Assert.IsTrue(_boot.Quests.SubDone[book.Sub.FindIndex(q => q.Id == "sub_raid90")]);
+            yield return null;
             yield return null;
             StringAssert.Contains("균열의 근원을 끊었습니다", story.text);
         }

@@ -1,3 +1,6 @@
+// QuestScript stays internal; the EditMode tests count its lines.
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("ProjectJ.Tests.EditMode")]
+
 namespace ProjectJ.Gameplay
 {
     /// <summary>
@@ -5,9 +8,9 @@ namespace ProjectJ.Gameplay
     /// level order, grouped into 묶음 (one line per level). Text only; steps, goals and rewards come from
     /// <see cref="QuestCatalog"/>.
     /// </summary>
-    public static class QuestScript
+    internal static class QuestScript
     {
-        public sealed class Bundle
+        internal sealed class Bundle
         {
             public readonly string Name;
             public readonly string[] Lines;
@@ -19,7 +22,7 @@ namespace ProjectJ.Gameplay
             }
         }
 
-        public sealed class Chapter
+        internal sealed class Chapter
         {
             public readonly string Title, TownLine;
             public readonly Bundle[] Bundles;

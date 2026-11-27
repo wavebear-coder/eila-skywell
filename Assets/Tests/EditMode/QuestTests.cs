@@ -192,7 +192,8 @@ namespace ProjectJ.Tests.EditMode
             Assert.AreEqual(regions.Length, QuestScript.Chapters.Length, "one chapter per region");
             for (int r = 0; r < regions.Length; r++)
             {
-                int steps = System.Math.Min(regions[r].MaxLevel, LevelCurve.MaxLevel - 1) - regions[r].MinLevel + 1;
+                string chapter = $"{r + 1}장 ";
+                int steps = Book.Main.FindAll(q => q.Goal == QuestGoal.KillMonsters && q.Chapter.StartsWith(chapter)).Count;
                 int lines = 0;
                 foreach (var bundle in QuestScript.Chapters[r].Bundles) lines += bundle.Lines.Length;
                 Assert.AreEqual(steps, lines, $"chapter {r + 1}: too few lines breaks the book, extra lines are silently dropped");
