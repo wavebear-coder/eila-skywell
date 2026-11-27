@@ -686,6 +686,28 @@ namespace ProjectJ.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator KillingHostile_PaysHonor_OnlyForThePlayersOwnKill()
+        {
+            yield return Boot();
+            var hostile = HostileAtPvpSpot(out var spot);
+            var self = PrototypeBootstrap.Player.Self;
+            int level = self.GetComponent<PlayerProgression>().Level;
+            _boot.Bag.HonorLog.Clear();
+            int before = _boot.Bag.Honor;
+            hostile.ReceiveDamage(new ProjectJ.Core.Combat.DamageResult(1_000_000, false), self);
+            Assert.AreEqual(before + ProjectJ.Core.Combat.HonorRules.Reward(32, level), _boot.Bag.Honor);
+
+            Combatant friendly = null;
+            foreach (var c in FieldPlayersNear(spot))
+                if (!c.GetComponent<FieldPlayer>().Hostile) friendly = c;
+            Assert.IsNotNull(friendly);
+            hostile.Revive();
+            int after = _boot.Bag.Honor;
+            hostile.ReceiveDamage(new ProjectJ.Core.Combat.DamageResult(1_000_000, false), friendly);
+            Assert.AreEqual(after, _boot.Bag.Honor, "호의 플레이어의 처치는 제외");
+        }
+
+        [UnityTest]
         public IEnumerator LowSpot_OnlyFriendly()
         {
             yield return Boot();

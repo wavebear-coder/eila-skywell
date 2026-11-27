@@ -275,10 +275,17 @@ namespace ProjectJ.UI
 
         private void OnProtectionStarted(int spotLevel) => _protectionToast = true;
 
+        private void OnHonorGained(int honor, FieldPlayer opponent) =>
+            Toast($"명예 +{honor}  ({opponent.DisplayName} 처치)", new Color(1f, 0.85f, 0.4f));
+
         private void OnDisable()
         {
             _invasion?.Dispose();
-            if (_protectionSource != null) _protectionSource.PvpProtectionStarted -= OnProtectionStarted;
+            if (_protectionSource != null)
+            {
+                _protectionSource.PvpProtectionStarted -= OnProtectionStarted;
+                _protectionSource.HonorGained -= OnHonorGained;
+            }
             _protectionSource = null;
             PrototypeBootstrap.PlayerSpawned -= Bind;
             LootPickup.Collected -= Toast;
@@ -443,6 +450,7 @@ namespace ProjectJ.UI
             {
                 _protectionSource = boot;
                 boot.PvpProtectionStarted += OnProtectionStarted;
+                boot.HonorGained += OnHonorGained;
             }
             UpdateBannerFade();
             UpdateRecall(boot);

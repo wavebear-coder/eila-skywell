@@ -17,6 +17,10 @@ namespace ProjectJ.Core.Items
         public int Capacity = DefaultCapacity;
         public List<ItemInstance> Items = new List<ItemInstance>();
         public int Gold;
+        /// <summary>명예 (PvP currency, kept with 골드).</summary>
+        public int Honor;
+        /// <summary>Recent paid kills, for the hourly limit per opponent.</summary>
+        public List<Combat.HonorAward> HonorLog = new List<Combat.HonorAward>();
         public int Shards;
         /// <summary>균열 핵: raid material for +11 and above (source arrives with raids).</summary>
         public int RiftCores;
@@ -245,6 +249,35 @@ namespace ProjectJ.Core.Items
         {
             if (gold < 0 || Gold < gold) return false;
             Gold -= gold;
+            Changed?.Invoke();
+            return true;
+        }
+
+        /// <summary>
+        /// Pays 명예 for killing <paramref name="opponentId"/> (see <see cref="Combat.HonorRules"/>). Returns the amount;
+        /// 0 without an opponent id or past the hourly limit.
+        /// </summary>
+        public int AwardHonor(string opponentId, int opponentLevel, int myLevel, long nowUnix)
+        {
+            if (opponentId == null) return 0;
+            // Entries older than the window go; so do ones far in the future (clock moved back).
+            HonorLog.RemoveAll(a => a == null || Math.Abs(nowUnix - a.At) >= Combat.HonorRules.WindowSeconds);
+            int paid = 0;
+            foreach (var a in HonorLog)
+                if (a.OpponentId == opponentId) paid++;
+            if (paid >= Combat.HonorRules.MaxPaidPerOpponent) return 0;
+            int reward = Combat.HonorRules.Reward(opponentLevel, myLevel);
+            HonorLog.Add(new Combat.HonorAward { OpponentId = opponentId, At = nowUnix });
+            Honor += reward;
+            Changed?.Invoke();
+            return reward;
+        }
+
+        /// <summary>Pays <paramref name="honor"/> 명예 if affordable.</summary>
+        public bool TrySpendHonor(int honor)
+        {
+            if (honor < 0 || Honor < honor) return false;
+            Honor -= honor;
             Changed?.Invoke();
             return true;
         }

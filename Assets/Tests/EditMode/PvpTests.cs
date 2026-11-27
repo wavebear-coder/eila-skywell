@@ -141,6 +141,56 @@ namespace ProjectJ.Tests.EditMode
         }
 
         [Test]
+        public void Honor_ByLevelDifference_AtLeastOne()
+        {
+            Assert.AreEqual(10, HonorRules.Reward(40, 40));
+            Assert.AreEqual(15, HonorRules.Reward(45, 40));
+            Assert.AreEqual(1, HonorRules.Reward(30, 90));
+        }
+
+        [Test]
+        public void Honor_ThreePerOpponentPerHour_UnknownOpponentNothing()
+        {
+            var bag = new ProjectJ.Core.Items.Inventory();
+            for (int i = 0; i < 3; i++) Assert.AreEqual(10, bag.AwardHonor("rival:32", 32, 32, 1000 + i));
+            Assert.AreEqual(0, bag.AwardHonor("rival:32", 32, 32, 1100), "1시간 3회");
+            Assert.AreEqual(10, bag.AwardHonor("rival:33", 33, 33, 1100), "다른 상대");
+            Assert.AreEqual(10, bag.AwardHonor("rival:32", 32, 32, 1000 + HonorRules.WindowSeconds), "첫 지급 후 1시간");
+            Assert.AreEqual(0, bag.AwardHonor(null, 32, 32, 9999));
+            Assert.AreEqual(50, bag.Honor);
+            Assert.IsFalse(bag.TrySpendHonor(51));
+            Assert.IsTrue(bag.TrySpendHonor(50));
+        }
+
+        [Test]
+        public void Save_V4ToV5_KeepsEverythingAndStartsHonorEmpty()
+        {
+            var data = new ProjectJ.Core.Save.SaveData { Version = 4 };
+            data.Bag.Gold = 1234;
+            data.Bag.HonorLog = null; // a v4 file has no such field
+            Assert.AreEqual(ProjectJ.Core.Save.SaveCheck.Ok, ProjectJ.Core.Save.SaveRules.Migrate(data));
+            ProjectJ.Core.Save.SaveRules.Sanitize(data);
+            Assert.AreEqual(5, data.Version);
+            Assert.AreEqual(1234, data.Bag.Gold);
+            Assert.AreEqual(0, data.Bag.Honor);
+            Assert.IsNotNull(data.Bag.HonorLog);
+            Assert.AreEqual(0, data.Bag.HonorLog.Count);
+        }
+
+        [Test]
+        public void Save_V5_HonorSurvivesJsonRoundTrip()
+        {
+            var data = new ProjectJ.Core.Save.SaveData();
+            data.Bag.AwardHonor("rival:32", 32, 30, 5000);
+            var back = UnityEngine.JsonUtility.FromJson<ProjectJ.Core.Save.SaveData>(UnityEngine.JsonUtility.ToJson(data));
+            ProjectJ.Core.Save.SaveRules.Migrate(back);
+            ProjectJ.Core.Save.SaveRules.Sanitize(back);
+            Assert.AreEqual(12, back.Bag.Honor);
+            Assert.AreEqual("rival:32", back.Bag.HonorLog[0].OpponentId);
+            Assert.AreEqual(5000, back.Bag.HonorLog[0].At);
+        }
+
+        [Test]
         public void Hostiles_OnlyFromLevelThirty()
         {
             Assert.IsFalse(PvpRules.SpotHasHostile(1));

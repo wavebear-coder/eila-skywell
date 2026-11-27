@@ -11,11 +11,28 @@ namespace ProjectJ.Gameplay
         /// <summary>Raised when the protection starts (spot level).</summary>
         public event System.Action<int> PvpProtectionStarted;
 
+        /// <summary>Raised when the player earns 명예 (amount, opponent).</summary>
+        public event System.Action<int, FieldPlayer> HonorGained;
+
         private void OnAnyDiedForPvp(Combatant victim, Combatant killer)
         {
-            if (victim == null || Player == null || victim != Player.Self || !victim.KilledByPlayer || InInstance) return;
+            if (victim == null || Player == null || InInstance) return;
+            PayHonor(victim, killer);
+            if (victim != Player.Self || !victim.KilledByPlayer) return;
             int spot = HuntingGrounds.NearestSpot(victim.transform.position).Level;
             if (DeathGuard.RecordDeath(victim.KillerPlayerId, spot, Time.time)) PvpProtectionStarted?.Invoke(spot);
+        }
+
+        /// <summary>명예 only for the player's own last hit on a 적대 플레이어 (동료 and 호의 플레이어 kills don't count).</summary>
+        private void PayHonor(Combatant victim, Combatant killer)
+        {
+            if (killer == null || killer != Player.Self) return;
+            var opponent = victim.GetComponent<FieldPlayer>();
+            if (opponent == null || !opponent.Hostile) return;
+            var progression = Player.GetComponent<PlayerProgression>();
+            if (progression == null) return;
+            int honor = Bag.AwardHonor(opponent.Id, opponent.Level, progression.Level, System.DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+            if (honor > 0) HonorGained?.Invoke(honor, opponent);
         }
 
         /// <summary>Seconds of PvP 보호 the player has at <paramref name="p"/> (0 = none).</summary>

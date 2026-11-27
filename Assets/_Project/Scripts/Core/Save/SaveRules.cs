@@ -29,6 +29,12 @@ namespace ProjectJ.Core.Save
             // v3 → v4: 1차 스탯 removed (GDD §5). Stat points disappear (levels grow stats automatically); item lines with
             //          힘·민첩·지능·체력·정신·행운 become the nearest 세부 능력치 (same-stat lines merged).
             if (data.Version < 4) ConvertPrimaryOptions(data);
+            // v4 → v5: 명예 (in the bag) and its award log are new and start empty.
+            if (data.Version < 5 && data.Bag != null)
+            {
+                data.Bag.Honor = 0;
+                data.Bag.HonorLog = new List<Combat.HonorAward>();
+            }
             data.Version = SaveData.CurrentVersion;
             return SaveCheck.Ok;
         }
@@ -112,6 +118,9 @@ namespace ProjectJ.Core.Save
             var bag = data.Bag;
             bag.Capacity = Math.Min(Inventory.MaxCapacity, Math.Max(Inventory.DefaultCapacity, bag.Capacity));
             bag.Gold = Math.Max(0, bag.Gold);
+            bag.Honor = Math.Max(0, bag.Honor);
+            if (bag.HonorLog == null) bag.HonorLog = new List<Combat.HonorAward>();
+            bag.HonorLog.RemoveAll(a => a == null || string.IsNullOrEmpty(a.OpponentId));
             bag.Shards = Math.Max(0, bag.Shards);
             bag.WeaponScrolls = Math.Max(0, bag.WeaponScrolls);
             bag.ArmorScrolls = Math.Max(0, bag.ArmorScrolls);
