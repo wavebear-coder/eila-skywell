@@ -55,7 +55,7 @@ namespace ProjectJ.UI
         private SkillButtonView[] _buttons = new SkillButtonView[0];
         private Image _hpFill, _shieldFill, _expFill, _autoBg, _attackBg;
         private Text _nameText, _hpText, _expText, _mechanicText, _autoText;
-        private Text _locationText, _bannerText, _recallText;
+        private Text _locationText, _bannerText, _recallText, _unsavedText;
         private HonorPanel _honorPanel;
         private bool? _wasInPvp;
         private const float PvpToastCooldown = 15f;
@@ -476,6 +476,7 @@ namespace ProjectJ.UI
                     safe ? new Color(0.55f, 1f, 0.65f) : new Color(1f, 0.55f, 0.45f));
             }
             _wasSafe = safe;
+            _unsavedText.enabled = boot.LoadStatus == SaveLoadStatus.NewerVersion;
             string label = safe ? $"<color=#8CFFA0>안전 지대</color>  ·  {area}" : $"<color=#FF7A68>위험 지대</color>  ·  {area}";
             bool? pvp = boot.PvpStateAt(_controller.transform.position);
             if (pvp.HasValue) label += pvp.Value ? "  ·  <color=#FFB35A>PvP 가능</color>" : "  ·  <color=#8CD8FF>PvP 불가</color>";
@@ -1322,6 +1323,14 @@ namespace ProjectJ.UI
             Anchor(_locationText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -86f), new Vector2(900f, 40f));
             _locationText.supportRichText = true;
             AddOutline(_locationText);
+
+            // Stays up for the whole run: everything played on a stand-in account is lost.
+            _unsavedText = NewText("UnsavedWarning", _canvas, 24, TextAnchor.MiddleCenter);
+            Anchor(_unsavedText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -122f), new Vector2(900f, 32f));
+            _unsavedText.color = new Color(1f, 0.55f, 0.47f);
+            _unsavedText.text = "저장되지 않습니다 — 더 새로운 버전의 저장 파일입니다";
+            AddOutline(_unsavedText);
+            _unsavedText.enabled = false;
 
             _travelText = NewText("TravelDistance", _canvas, 32, TextAnchor.MiddleCenter);
             Anchor(_travelText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 150f), new Vector2(900f, 50f));

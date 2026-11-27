@@ -121,6 +121,10 @@ namespace ProjectJ.Tests.PlayMode
             File.WriteAllText(_path, newer);
             yield return Boot();
             Assert.AreEqual(SaveLoadStatus.NewerVersion, Boot0.LoadStatus);
+            new GameObject("HUD").AddComponent<ProjectJ.UI.PrototypeHud>();
+            yield return new WaitForSecondsRealtime(0.6f);
+            Assert.IsTrue(System.Array.Exists(Object.FindObjectsByType<UnityEngine.UI.Text>(FindObjectsSortMode.None),
+                x => x.isActiveAndEnabled && x.text.StartsWith("저장되지 않습니다")), "저장 안 됨 안내");
 
             Boot0.AutosaveDelay = 0.2f;
             Boot0.Bag.AddCurrency(5, 0);
