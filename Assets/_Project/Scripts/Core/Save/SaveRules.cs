@@ -132,6 +132,9 @@ namespace ProjectJ.Core.Save
             bag.Items = CleanItems(bag.Items, seen, ref maxUid);
             bag.Consumables = CleanConsumables(bag.Consumables);
 
+            if (data.Revenge == null) data.Revenge = new Combat.RevengeList();
+            data.Revenge.Sanitize();
+
             if (data.Storage == null) data.Storage = new Storage();
             data.Storage.Capacity = Math.Min(Storage.MaxCapacity, Math.Max(Storage.DefaultCapacity, data.Storage.Capacity));
             data.Storage.Items = CleanItems(data.Storage.Items, seen, ref maxUid);

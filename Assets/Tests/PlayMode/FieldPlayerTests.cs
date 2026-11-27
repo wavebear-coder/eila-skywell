@@ -708,6 +708,34 @@ namespace ProjectJ.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator PvpDeath_GoesToRevengeList_ShownInHonorWindow_WhereYouCanBuy()
+        {
+            yield return Boot();
+            var hostile = HostileAtPvpSpot(out _);
+            var player = PrototypeBootstrap.Player;
+            new GameObject("HUD").AddComponent<ProjectJ.UI.PrototypeHud>();
+            yield return null;
+            _boot.Revenge.Entries.Clear();
+            player.Self.ReceiveDamage(new ProjectJ.Core.Combat.DamageResult(1_000_000, false), hostile);
+            Assert.AreEqual(1, _boot.Revenge.Entries.Count);
+            var entry = _boot.Revenge.Entries[0];
+            Assert.AreEqual("rival:32", entry.OpponentId);
+            Assert.IsNotEmpty(entry.ClassName);
+            Assert.IsTrue(player.RespawnInTown());
+
+            var offer = ProjectJ.Core.Items.HonorShop.Offers[0];
+            _boot.Bag.Honor = offer.Price;
+            int had = _boot.Bag.CountOf(offer.ConsumableId);
+            foreach (var b in Resources.FindObjectsOfTypeAll<UnityEngine.UI.Button>())
+                if (b.name == "HonorMenuButton") b.onClick.Invoke();
+            yield return null;
+            Assert.IsTrue(ShowsText($"{entry.Nickname} (Lv.32 사냥터)"), "복수 목록 표시");
+            Press("HonorBuy0");
+            Assert.AreEqual(0, _boot.Bag.Honor);
+            Assert.AreEqual(had + offer.Count, _boot.Bag.CountOf(offer.ConsumableId));
+        }
+
+        [UnityTest]
         public IEnumerator LowSpot_OnlyFriendly()
         {
             yield return Boot();

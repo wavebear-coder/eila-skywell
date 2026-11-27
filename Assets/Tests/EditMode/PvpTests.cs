@@ -191,6 +191,47 @@ namespace ProjectJ.Tests.EditMode
         }
 
         [Test]
+        public void HonorShop_SellsPotionsOnly_AndSpendsOnlyWhenItFits()
+        {
+            foreach (var o in ProjectJ.Core.Items.HonorShop.Offers)
+            {
+                var def = ProjectJ.Core.Items.ConsumableCatalog.Find(o.ConsumableId);
+                Assert.IsNotNull(def, o.ConsumableId);
+                Assert.IsTrue(def.Grade == 0 || def.Grade >= 3, "2 · 1등급은 레이드 전용");
+            }
+            var offer = ProjectJ.Core.Items.HonorShop.Offers[0];
+            var bag = new ProjectJ.Core.Items.Inventory { Honor = offer.Price - 1 };
+            Assert.IsFalse(ProjectJ.Core.Items.HonorShop.TryBuy(bag, offer));
+            bag.Honor = offer.Price;
+            Assert.IsTrue(ProjectJ.Core.Items.HonorShop.TryBuy(bag, offer));
+            Assert.AreEqual(0, bag.Honor);
+            Assert.AreEqual(offer.Count, bag.CountOf(offer.ConsumableId));
+
+            bag.Honor = offer.Price;
+            bag.AddConsumable(offer.ConsumableId, ProjectJ.Core.Items.ConsumableStack.MaxStack);
+            Assert.IsFalse(ProjectJ.Core.Items.HonorShop.TryBuy(bag, offer), "가득 참");
+            Assert.AreEqual(offer.Price, bag.Honor);
+        }
+
+        [Test]
+        public void Revenge_KeepsTenNewest_SameOpponentOnce_AndSurvivesSave()
+        {
+            var data = new ProjectJ.Core.Save.SaveData();
+            for (int i = 0; i < 12; i++) data.Revenge.Record(new RevengeEntry { OpponentId = "rival:" + (30 + i), Level = 30 + i });
+            Assert.AreEqual(RevengeList.MaxEntries, data.Revenge.Entries.Count);
+            Assert.AreEqual("rival:41", data.Revenge.Entries[0].OpponentId);
+            data.Revenge.Record(new RevengeEntry { OpponentId = "rival:35", Nickname = "흑철", Level = 35 });
+            data.Revenge.Record(new RevengeEntry { OpponentId = null });
+            Assert.AreEqual(RevengeList.MaxEntries, data.Revenge.Entries.Count);
+            Assert.AreEqual("rival:35", data.Revenge.Entries[0].OpponentId);
+
+            var back = UnityEngine.JsonUtility.FromJson<ProjectJ.Core.Save.SaveData>(UnityEngine.JsonUtility.ToJson(data));
+            ProjectJ.Core.Save.SaveRules.Sanitize(back);
+            Assert.AreEqual("흑철", back.Revenge.Entries[0].Nickname);
+            Assert.AreEqual(RevengeList.MaxEntries, back.Revenge.Entries.Count);
+        }
+
+        [Test]
         public void Hostiles_OnlyFromLevelThirty()
         {
             Assert.IsFalse(PvpRules.SpotHasHostile(1));

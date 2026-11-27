@@ -19,8 +19,28 @@ namespace ProjectJ.Gameplay
             if (victim == null || Player == null || InInstance) return;
             PayHonor(victim, killer);
             if (victim != Player.Self || !victim.KilledByPlayer) return;
+            RecordRevenge(killer);
             int spot = HuntingGrounds.NearestSpot(victim.transform.position).Level;
             if (DeathGuard.RecordDeath(victim.KillerPlayerId, spot, Time.time)) PvpProtectionStarted?.Invoke(spot);
+        }
+
+        /// <summary>복수 목록 of this save.</summary>
+        public RevengeList Revenge => SaveState.Revenge ?? (SaveState.Revenge = new RevengeList());
+
+        private void RecordRevenge(Combatant killer)
+        {
+            var opponent = killer != null ? killer.GetComponent<FieldPlayer>() : null;
+            if (opponent == null) return;
+            var progression = killer.GetComponent<PlayerProgression>();
+            Revenge.Record(new RevengeEntry
+            {
+                OpponentId = opponent.Id,
+                Nickname = opponent.Nickname,
+                ClassName = progression != null && progression.Class != null ? progression.Class.DisplayName : "",
+                Level = opponent.Level,
+                KilledAt = System.DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
+            });
+            Bag.NotifyChanged(); // marks the save dirty
         }
 
         /// <summary>명예 only for the player's own last hit on a 적대 플레이어 (동료 and 호의 플레이어 kills don't count).</summary>

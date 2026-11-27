@@ -56,6 +56,7 @@ namespace ProjectJ.UI
         private Image _hpFill, _shieldFill, _expFill, _autoBg, _attackBg;
         private Text _nameText, _hpText, _expText, _mechanicText, _autoText;
         private Text _locationText, _bannerText, _recallText;
+        private HonorPanel _honorPanel;
         private bool? _wasInPvp;
         private const float PvpToastCooldown = 15f;
         private float _nextPvpToast;
@@ -181,6 +182,8 @@ namespace ProjectJ.UI
             _missionPanel.Message += Toast;
             _questPanel = new QuestPanel(_canvas);
             _questPanel.Message += Toast;
+            _honorPanel = new HonorPanel(_canvas);
+            _honorPanel.Message += Toast;
             _enhancePanel = new EnhancePanel(_canvas);
             _enhancePanel.Message += Toast;
             _enhancePanel.Changed += () => _inventoryPanel.Refresh();
@@ -1156,6 +1159,7 @@ namespace ProjectJ.UI
             _menuBagDot = m.Tile("BagMenuButton", "bag", "가방", () => _inventoryPanel.SetOpen(true));
             m.Tile("GachaMenuButton", "gacha", "뽑기", () => _gachaPanel.SetOpen(true));
             m.Tile("PotionButton", "potion", "물약", () => _potionPanel.SetOpen(true));
+            m.Tile("HonorMenuButton", "quest", "명예", () => _honorPanel.SetOpen(true)); // icon: placeholder
 
             m.BottomTile("SettingsButton", "settings", "설정", () => _settingsPanel.SetOpen(true));
             m.BottomTile("PowerSaveMenuButton", "powersave", "절전", () => _powerSave.SetOn(true));
