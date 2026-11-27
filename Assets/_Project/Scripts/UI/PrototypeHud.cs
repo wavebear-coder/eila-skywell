@@ -1091,6 +1091,7 @@ namespace ProjectJ.UI
         }
 
         private GameObject _characterConfirm;
+        private Text _characterConfirmText;
 
         /// <summary>캐릭터 선택으로: saves and goes back to the title scene's character list.</summary>
         private void BuildCharacterConfirm()
@@ -1100,12 +1101,9 @@ namespace ProjectJ.UI
             _characterConfirm = dim.gameObject;
             var frame = NewImage("Frame", dim.transform, new Color(0.08f, 0.09f, 0.12f, 0.97f)).rectTransform;
             Anchor(frame, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(900f, 380f));
-            var text = NewText("Text", frame, 32, TextAnchor.MiddleCenter);
+            var text = _characterConfirmText = NewText("Text", frame, 32, TextAnchor.MiddleCenter);
             Anchor(text.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -120f), new Vector2(840f, 160f));
             text.supportRichText = true;
-            var entry = GameSession.Entry;
-            bool unsaved = PrototypeBootstrap.Instance != null && PrototypeBootstrap.Instance.LoadStatus == SaveLoadStatus.NewerVersion;
-            text.text = $"캐릭터 선택 화면으로 돌아갈까요?\n<size=22><color=#AAAAAA>{(entry != null ? $"{GameSession.ServerName} 서버 · {entry.Name}" : "")} · {(unsaved ? "저장되지 않습니다" : "지금 상태를 저장합니다")}</color></size>";
             var yes = NewButton(frame, "ToCharacterSelect", "캐릭터 선택", 30, new Color(0.25f, 0.55f, 0.95f), () =>
             {
                 var boot = PrototypeBootstrap.Instance;
@@ -1115,6 +1113,17 @@ namespace ProjectJ.UI
             var no = NewButton(frame, "CancelCharacterSelect", "취소", 30, new Color(0.3f, 0.3f, 0.35f), () => _characterConfirm.SetActive(false));
             Anchor(no.background.rectTransform, new Vector2(0.5f, 0f), new Vector2(-160f, 70f), new Vector2(280f, 80f));
             _characterConfirm.SetActive(false);
+        }
+
+        private void OpenCharacterConfirm()
+        {
+            // Written on opening: at build time (Awake) the save hasn't been read yet.
+            var boot = PrototypeBootstrap.Instance;
+            bool unsaved = boot != null && boot.LoadStatus == SaveLoadStatus.NewerVersion;
+            var entry = GameSession.Entry;
+            _characterConfirmText.text = $"캐릭터 선택 화면으로 돌아갈까요?\n<size=22><color=#AAAAAA>{(entry != null ? $"{GameSession.ServerName} 서버 · {entry.Name}" : "")} · {(unsaved ? "저장되지 않습니다" : "지금 상태를 저장합니다")}</color></size>";
+            _characterConfirm.transform.SetAsLastSibling(); // above every panel built later
+            _characterConfirm.SetActive(true);
         }
 
         private void BuildMenuButtons()
@@ -1172,11 +1181,7 @@ namespace ProjectJ.UI
             bool characterMode = GameSession.Active;
             m.BottomTile("ClassButton", "swap", characterMode ? "캐릭터 변경" : "직업 변경", () =>
             {
-                if (GameSession.Active)
-                {
-                    _characterConfirm.transform.SetAsLastSibling(); // above every panel built later
-                    _characterConfirm.SetActive(true);
-                }
+                if (GameSession.Active) OpenCharacterConfirm();
                 else _classPanel.SetOpen(true);
             });
         }

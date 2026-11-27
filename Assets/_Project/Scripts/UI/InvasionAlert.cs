@@ -28,12 +28,15 @@ namespace ProjectJ.UI
         /// <summary>The hold on 자동 사냥 is renewed every frame and lapses by itself if the HUD stops updating.</summary>
         private const float HoldLease = 1f;
 
+        /// <summary>Bar centre below the top edge.</summary>
+        private const float BarY = -150f;
+
         public InvasionAlert(RectTransform canvas, Action<string, Color> toast, Func<bool> flee)
         {
             _toast = toast;
             _flee = flee;
             _bg = NewImage("InvasionAlert", canvas, new Color(0.55f, 0.08f, 0.06f, 0.88f));
-            Anchor(_bg.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -150f), new Vector2(820f, 70f));
+            Anchor(_bg.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, BarY), new Vector2(820f, 70f));
             _root = _bg.gameObject;
 
             _text = NewText("Text", _bg.transform, 28, TextAnchor.MiddleLeft);
@@ -52,7 +55,7 @@ namespace ProjectJ.UI
         }
 
         /// <summary>Moves the bar down by <paramref name="offset"/> when the HUD shows another line above it.</summary>
-        public void LowerBy(float offset) => _bg.rectTransform.anchoredPosition = new Vector2(0f, -150f - offset);
+        public void LowerBy(float offset) => _bg.rectTransform.anchoredPosition = new Vector2(0f, BarY - offset);
 
         private void Choice(string name, string label, Color color, float x, Action onClick)
         {

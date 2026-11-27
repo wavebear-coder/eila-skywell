@@ -200,6 +200,32 @@ namespace ProjectJ.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator Game_NewerVersionSave_CharacterSelectConfirm_SaysNotSaved()
+        {
+            var service = new AccountService(Path.Combine(_root, "servers"));
+            var account = service.LoadAccount("s1");
+            Assert.AreEqual(CreateResult.Ok, service.CreateCharacter("s1", account, "추적", (int)ClassId.Tracker, null, null, out var tracker));
+            File.WriteAllText(service.CharacterPath("s1", tracker.Id), "{\"Version\":99}");
+
+            var ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
+            ground.transform.localScale = new Vector3(5f, 1f, 5f);
+            GameSession.Begin(service, "s1", service.LoadAccount("s1"), tracker.Id);
+            var boot = new GameObject("Boot").AddComponent<PrototypeBootstrap>();
+            boot.MonsterCount = 0;
+            boot.UseSaveFile = true;
+            // Same order as the scene: the HUD wakes before the bootstrap's Start has read the save.
+            new GameObject("HUD").AddComponent<PrototypeHud>();
+            yield return null;
+            Assert.AreEqual(SaveLoadStatus.NewerVersion, boot.LoadStatus);
+
+            foreach (var b in Resources.FindObjectsOfTypeAll<UnityEngine.UI.Button>())
+                if (b.name == "ClassButton") b.onClick.Invoke();
+            yield return null;
+            Assert.IsTrue(System.Array.Exists(Object.FindObjectsByType<UnityEngine.UI.Text>(FindObjectsSortMode.None),
+                x => x.isActiveAndEnabled && x.text.Contains("캐릭터 선택 화면으로") && x.text.Contains("저장되지 않습니다")), "확인 창 문구");
+        }
+
+        [UnityTest]
         public IEnumerator Game_InCharacterMode_FixedClass_OwnStorage_AccountDaily_LookApplied()
         {
             var service = new AccountService(Path.Combine(_root, "servers"));

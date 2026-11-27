@@ -292,7 +292,7 @@ namespace ProjectJ.Gameplay
                         new Part(p => Segment(p, 42f, 58f, 35f, 40f, 5f), new Color(0.3f, 0.5f, 0.85f)),
                     });
                 case "menu":
-                    return Get("menu:menu",() => new[]
+                    return Get("menu:menu", () => new[]
                     {
                         new Part(p => Box(p, 32f, 18f, 20f, 3.5f) || Box(p, 32f, 32f, 20f, 3.5f) || Box(p, 32f, 46f, 20f, 3.5f), Steel),
                     });
