@@ -101,6 +101,90 @@ namespace ProjectJ.Tests.EditMode
                     $"raid Lv.{raid.Level}");
         }
 
+        [Test]
+        public void SubQuests_OldNineKeepTheirPlaces_NewOnesFollow()
+        {
+            var expected = new[]
+            {
+                "sub_enhance3", "sub_dismantle5", "sub_petdungeon", "sub_enhance30",
+                "sub_raid30", "sub_raid45", "sub_raid60", "sub_raid75", "sub_raid90",
+                "sub_z1_towns", "sub_z1_hunt", "sub_z1_smith", "sub_z1_end",
+                "sub_z2_camp", "sub_z2_hunt", "sub_z2_smith", "sub_z2_pet",
+                "sub_z3_camp", "sub_z3_hunt", "sub_z3_smith",
+                "sub_z4_watch", "sub_z4_hunt", "sub_z4_last",
+            };
+            CollectionAssert.AreEqual(expected, Book.Sub.ConvertAll(q => q.Id));
+        }
+
+        [Test]
+        public void NewSubQuests_GoalsTownsAndRewards()
+        {
+            // id, level, goal, param, target, shards, potions
+            var table = new (string, int, QuestGoal, int, int, int, int)[]
+            {
+                ("sub_z1_towns", 10, QuestGoal.VisitTown, 2, 1, 0, 20),
+                ("sub_z1_hunt", 15, QuestGoal.KillMonsters, 12, 100, 3, 0),
+                ("sub_z1_smith", 20, QuestGoal.Dismantle, 0, 20, 5, 0),
+                ("sub_z1_end", 30, QuestGoal.KillMonsters, 28, 200, 8, 30),
+                ("sub_z2_camp", 40, QuestGoal.VisitTown, 5, 1, 0, 30),
+                ("sub_z2_hunt", 40, QuestGoal.KillMonsters, 37, 300, 8, 0),
+                ("sub_z2_smith", 45, QuestGoal.Enhance, 0, 20, 8, 0),
+                ("sub_z2_pet", 45, QuestGoal.PetDungeon, 0, 5, 10, 0),
+                ("sub_z3_camp", 60, QuestGoal.VisitTown, 8, 1, 0, 40),
+                ("sub_z3_hunt", 60, QuestGoal.KillMonsters, 57, 500, 12, 0),
+                ("sub_z3_smith", 65, QuestGoal.Enhance, 0, 50, 15, 0),
+                ("sub_z4_watch", 85, QuestGoal.VisitTown, 11, 1, 0, 50),
+                ("sub_z4_hunt", 80, QuestGoal.KillMonsters, 77, 1000, 20, 0),
+                ("sub_z4_last", 85, QuestGoal.Dismantle, 0, 200, 25, 0),
+            };
+            foreach (var (id, level, goal, param, target, shards, potions) in table)
+            {
+                var q = Book.Sub.Find(s => s.Id == id);
+                Assert.AreEqual(level, q.Level, id);
+                Assert.AreEqual(goal, q.Goal, id);
+                Assert.AreEqual(param, q.Param, id);
+                Assert.AreEqual(target, q.Target, id);
+                Assert.AreEqual(new QuestReward { Shards = shards, HpPotions = potions }, q.Reward, id);
+            }
+            Assert.AreEqual("가시울 마을", HuntingGrounds.Towns[2].Name);
+            Assert.AreEqual("잿바람 마을", HuntingGrounds.Towns[5].Name);
+            Assert.AreEqual("불씨 마을", HuntingGrounds.Towns[8].Name);
+            Assert.AreEqual("심연 감시탑", HuntingGrounds.Towns[11].Name);
+        }
+
+        [Test]
+        public void StoryText_ChaptersAndBundles()
+        {
+            var main = Book.Main;
+            Assert.AreEqual(98, main.Count);
+            QuestDef Step(string id) => main.Find(q => q.Id == id);
+            Assert.AreEqual("1장 첫 순례", Step("main_r0_town").Chapter);
+            Assert.AreEqual("8장 깨어난 수호자", Step("main_lv78").Chapter);
+            Assert.AreEqual("울타리의 이끼방울 (1/3)", Step("main_lv1").Title);
+            Assert.AreEqual("제단으로 가는 길 (3/3)", Step("main_lv30").Title);
+            Assert.AreEqual("늪 두꺼비 (1/4)", Step("main_lv31").Title);
+            Assert.AreEqual("옛 순례단의 비문 (3/3)", Step("main_lv80").Title);
+            Assert.AreEqual("심연의 감시자 (2/2)", Step("main_lv89").Title);
+            foreach (var q in main) Assert.IsFalse(string.IsNullOrEmpty(q.Story), q.Id);
+        }
+
+        [Test]
+        public void SaveWithNineSubs_KeepsDoneFlags_AndGrows()
+        {
+            var data = JsonUtility.FromJson<SaveData>(
+                "{\"Version\":5,\"Quests\":{\"Started\":true,\"MainIndex\":12," +
+                "\"SubProgress\":[3,0,0,7,1,0,0,0,0],\"SubDone\":[true,false,false,false,true,false,false,false,false]}}");
+            data.Quests.Sanitize(Book);
+            Assert.AreEqual(23, data.Quests.SubDone.Length);
+            Assert.AreEqual(23, data.Quests.SubProgress.Length);
+            Assert.AreEqual(12, data.Quests.MainIndex);
+            Assert.AreEqual(2, data.Quests.SubCompleted());
+            Assert.IsTrue(data.Quests.SubDone[0] && data.Quests.SubDone[4]);
+            Assert.AreEqual(7, data.Quests.SubProgress[3]);
+            for (int i = 9; i < 23; i++) Assert.AreEqual(0, data.Quests.SubProgress[i]);
+            Assert.AreEqual(5, SaveData.CurrentVersion, "save format unchanged");
+        }
+
         private static QuestBook SmallBook()
         {
             var book = new QuestBook();

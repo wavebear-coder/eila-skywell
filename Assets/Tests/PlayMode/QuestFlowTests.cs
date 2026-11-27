@@ -107,6 +107,52 @@ namespace ProjectJ.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator QuestWindow_SortsSubsByLevel_Scrolls_AndFitsTheText()
+        {
+            yield return Boot();
+            new GameObject("HUD").AddComponent<ProjectJ.UI.PrototypeHud>();
+            yield return null;
+            var book = _boot.QuestBook;
+            _boot.Quests.Sanitize(book);
+            _boot.Quests.SubDone[book.Sub.FindIndex(q => q.Id == "sub_z1_towns")] = true;
+            foreach (var b in Resources.FindObjectsOfTypeAll<UnityEngine.UI.Button>())
+                if (b.name == "QuestMenuButton") b.onClick.Invoke();
+            yield return null;
+
+            var scroll = System.Array.Find(Object.FindObjectsByType<UnityEngine.UI.ScrollRect>(FindObjectsSortMode.None),
+                s => s.name == "SubView");
+            var content = scroll.content;
+            var sorted = new List<QuestDef>(book.Sub);
+            // stable sort by level
+            for (int i = 1; i < sorted.Count; i++)
+                for (int j = i; j > 0 && sorted[j - 1].Level > sorted[j].Level; j--)
+                    (sorted[j - 1], sorted[j]) = (sorted[j], sorted[j - 1]);
+            for (int i = 0; i < sorted.Count; i++)
+            {
+                var row = content.Find($"Sub{i}");
+                var text = row.Find("Text").GetComponent<UnityEngine.UI.Text>();
+                StringAssert.Contains(sorted[i].Title, text.text, $"row {i}");
+                Assert.AreEqual(sorted[i].Id == "sub_z1_towns", row.Find("State").GetComponent<UnityEngine.UI.Text>().text.Contains("완료"),
+                    $"done state follows the quest, row {i}");
+                Assert.LessOrEqual(text.preferredHeight, text.rectTransform.rect.height + 0.5f, $"{sorted[i].Id} fits its row");
+            }
+            Assert.Greater(content.rect.height, scroll.viewport.rect.height, "needs scrolling");
+            scroll.verticalNormalizedPosition = 0f;
+            Assert.AreEqual(content.rect.height - scroll.viewport.rect.height, content.anchoredPosition.y, 1f, "reaches the last row");
+
+            var story = System.Array.Find(Object.FindObjectsByType<UnityEngine.UI.Text>(FindObjectsSortMode.None),
+                t => t.name == "Story");
+            var settings = story.GetGenerationSettings(story.rectTransform.rect.size);
+            float lineHeight = story.cachedTextGeneratorForLayout.GetPreferredHeight("가", settings) / story.pixelsPerUnit;
+            foreach (var q in book.Main)
+            {
+                float height = story.cachedTextGeneratorForLayout.GetPreferredHeight(q.Story, settings) / story.pixelsPerUnit;
+                Assert.LessOrEqual(height, lineHeight * 2.6f, $"{q.Id}: at most two lines");
+                Assert.LessOrEqual(height, story.rectTransform.rect.height, $"{q.Id}: not cut off");
+            }
+        }
+
+        [UnityTest]
         public IEnumerator SubQuests_HearEnhanceAndRaidEvents()
         {
             yield return Boot();

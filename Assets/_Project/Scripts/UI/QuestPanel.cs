@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using ProjectJ.Core.Quests;
 using ProjectJ.Gameplay;
 using UnityEngine;
@@ -30,6 +31,8 @@ namespace ProjectJ.UI
         private Image[] _subBg = new Image[0];
         private Text[] _subText = new Text[0];
         private Text[] _subState = new Text[0];
+        /// <summary>Row → index in <see cref="QuestBook.Sub"/>: shown by level, saved by position.</summary>
+        private int[] _subOrder = new int[0];
         private QuestLog _bound;
         private bool _dirty;
 
@@ -212,18 +215,21 @@ namespace ProjectJ.UI
             // 서브
             int subs = book.Sub.Count;
             EnsureSubRows(subs);
+            if (_subOrder.Length != subs) // OrderBy is stable: same level keeps the book's order
+                _subOrder = Enumerable.Range(0, subs).OrderBy(n => book.Sub[n].Level).ToArray();
             _subHeader.text = $"<color=#C8A0FF>서브 퀘스트</color>  <size=20><color=#AAAAAA>완료 {log.SubCompleted()} / {subs} · 조건을 채우면 자동 완료</color></size>";
             for (int i = 0; i < subs; i++)
             {
-                var sub = book.Sub[i];
-                bool subDone = log.SubDone[i], subLocked = !subDone && log.SubLocked(book, i, level);
+                int n = _subOrder[i];
+                var sub = book.Sub[n];
+                bool subDone = log.SubDone[n], subLocked = !subDone && log.SubLocked(book, n, level);
                 _subBg[i].color = subDone ? CardDone : subLocked ? CardLocked : Card;
                 string head = subLocked ? $"<color=#888888>{sub.Title}</color>" : sub.Title;
                 _subText[i].text = $"{head}  <size=18><color=#AAAAAA>{sub.Objective}</color></size>\n" +
                                    $"<size=18><color={(subLocked ? "#666666" : "#8FD3FF")}>보상: {QuestCatalog.RewardText(sub.Reward)}</color></size>";
                 _subState[i].text = subDone ? "<color=#7FE08A>완료</color>"
                     : subLocked ? $"<color=#FF8A7A>Lv.{sub.Level}</color>"
-                    : $"{log.SubProgress[i]:N0} / {sub.Target:N0}";
+                    : $"{log.SubProgress[n]:N0} / {sub.Target:N0}";
             }
         }
 

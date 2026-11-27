@@ -50,7 +50,7 @@ namespace ProjectJ.Core.Quests
         /// <summary>Stable id (never reused: saves keep sub quest state by position, ids are for tests and logs).</summary>
         public string Id;
         public QuestKind Kind;
-        /// <summary>Main chain chapter title (e.g. "1장 이끼 들판"); empty for sub quests.</summary>
+        /// <summary>Main chain chapter title (e.g. "1장 첫 순례"); empty for sub quests.</summary>
         public string Chapter = "";
         public string Title;
         /// <summary>One or two lines of story / instruction.</summary>
