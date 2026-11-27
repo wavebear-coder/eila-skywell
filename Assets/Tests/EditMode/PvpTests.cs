@@ -32,10 +32,10 @@ namespace ProjectJ.Tests.EditMode
         }
 
         [Test]
-        public void SpotGrade_SafeBelowLevelTen()
+        public void SpotGrade_SafeBelowLevelThirty()
         {
-            Assert.IsFalse(PvpRules.SpotAllowsPvp(9));
-            Assert.IsTrue(PvpRules.SpotAllowsPvp(10));
+            Assert.IsFalse(PvpRules.SpotAllowsPvp(29));
+            Assert.IsTrue(PvpRules.SpotAllowsPvp(30));
         }
 
         [Test]
@@ -105,11 +105,11 @@ namespace ProjectJ.Tests.EditMode
         }
 
         [Test]
-        public void Hostiles_OnlyFromLevelTen()
+        public void Hostiles_OnlyFromLevelThirty()
         {
             Assert.IsFalse(PvpRules.SpotHasHostile(1));
-            Assert.IsFalse(PvpRules.SpotHasHostile(9));
-            Assert.IsTrue(PvpRules.SpotHasHostile(10));
+            Assert.IsFalse(PvpRules.SpotHasHostile(29));
+            Assert.IsTrue(PvpRules.SpotHasHostile(30));
             Assert.IsTrue(PvpRules.SpotHasHostile(90));
         }
     }

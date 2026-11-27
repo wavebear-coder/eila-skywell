@@ -61,11 +61,11 @@ namespace ProjectJ.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator SpotFromLevelTen_HasHostileAndFriendly_DetectedAndTargetable()
+        public IEnumerator SpotFromLevelThirty_HasHostileAndFriendly_DetectedAndTargetable()
         {
             yield return Boot();
             Assert.IsNotNull(_boot.FieldPlayers);
-            var spot = HuntingGrounds.PositionOf(12);
+            var spot = HuntingGrounds.PositionOf(32);
             Ground(spot);
             PrototypeBootstrap.Player.Teleport(spot);
             _boot.FieldPlayers.Tick();
@@ -82,7 +82,7 @@ namespace ProjectJ.Tests.PlayMode
             Assert.AreEqual(Team.Player, friendly.Team);
             Assert.AreEqual(DetectKind.HostilePlayer, NearbyDetector.KindOf(hostile));
             Assert.AreEqual(DetectKind.FriendlyPlayer, NearbyDetector.KindOf(friendly));
-            StringAssert.Contains("Lv.12", NearbyDetector.NameOf(hostile));
+            StringAssert.Contains("Lv.32", NearbyDetector.NameOf(hostile));
             Assert.IsTrue(hostile.IsEnemyOf(friendly), "호의 플레이어 fights 적대 플레이어");
 
             Assert.IsTrue(PrototypeBootstrap.Player.Engage(hostile), "적대 플레이어 can be targeted");
@@ -98,7 +98,7 @@ namespace ProjectJ.Tests.PlayMode
         public IEnumerator KillingHostilePlayer_GivesNoExpOrLoot()
         {
             yield return Boot();
-            var spot = HuntingGrounds.PositionOf(12);
+            var spot = HuntingGrounds.PositionOf(32);
             Ground(spot);
             var player = PrototypeBootstrap.Player;
             player.Teleport(spot);
@@ -124,7 +124,7 @@ namespace ProjectJ.Tests.PlayMode
         {
             yield return Boot();
             _boot.FieldPlayers.InvadeDelay = 0f;
-            var spot = HuntingGrounds.PositionOf(12);
+            var spot = HuntingGrounds.PositionOf(32);
             Ground(spot);
             var player = PrototypeBootstrap.Player;
             player.Teleport(spot);
@@ -190,7 +190,7 @@ namespace ProjectJ.Tests.PlayMode
         public IEnumerator Respawn_KeepsTheSameIdentity()
         {
             yield return Boot();
-            var spot = HuntingGrounds.PositionOf(12);
+            var spot = HuntingGrounds.PositionOf(32);
             Ground(spot);
             var player = PrototypeBootstrap.Player;
             player.Teleport(spot);
@@ -223,7 +223,7 @@ namespace ProjectJ.Tests.PlayMode
         public IEnumerator SafeSpot_BlocksPvp_ButNotInPvpSpot()
         {
             yield return Boot();
-            var spot = HuntingGrounds.PositionOf(12);
+            var spot = HuntingGrounds.PositionOf(32);
             Ground(spot);
             var player = PrototypeBootstrap.Player;
             player.Teleport(spot);
@@ -251,7 +251,7 @@ namespace ProjectJ.Tests.PlayMode
         public IEnumerator PvpDeath_IsMarked_WithoutPenalty()
         {
             yield return Boot();
-            var spot = HuntingGrounds.PositionOf(12);
+            var spot = HuntingGrounds.PositionOf(32);
             Ground(spot);
             var player = PrototypeBootstrap.Player;
             player.Teleport(spot);
@@ -271,7 +271,7 @@ namespace ProjectJ.Tests.PlayMode
             Assert.AreEqual(items, _boot.Bag.Items.Count, "인벤토리 손실 없음");
             Assert.IsTrue(player.Self.IsDead);
             Assert.IsTrue(player.LastDeathWasPvp);
-            Assert.AreEqual("rival:12", player.LastPvpKillerId);
+            Assert.AreEqual("rival:32", player.LastPvpKillerId);
             Assert.AreEqual(exp, prog.Progress.Exp);
             Assert.AreEqual(level, prog.Progress.Level);
 
@@ -283,10 +283,10 @@ namespace ProjectJ.Tests.PlayMode
             Assert.IsNull(player.LastPvpKillerId);
         }
 
-        /// <summary>Spawns the Lv.12 pair and returns the 적대 플레이어, standing still next to the player.</summary>
+        /// <summary>Spawns the Lv.32 pair and returns the 적대 플레이어, standing still next to the player.</summary>
         private Combatant HostileAtPvpSpot(out Vector3 spot)
         {
-            spot = HuntingGrounds.PositionOf(12);
+            spot = HuntingGrounds.PositionOf(32);
             Ground(spot);
             PrototypeBootstrap.Player.Teleport(spot);
             _boot.FieldPlayers.Tick();
@@ -295,6 +295,7 @@ namespace ProjectJ.Tests.PlayMode
             Assert.IsNotNull(hostile);
             hostile.GetComponent<CompanionController>().enabled = false;
             hostile.transform.position = spot + new Vector3(2f, 0f, 0f);
+            _boot.FieldPlayers.enabled = false; // no despawn while the test moves the pair far from its spot
             return hostile;
         }
 
@@ -315,7 +316,7 @@ namespace ProjectJ.Tests.PlayMode
             CombatService.ApplyStatus(mark, player.Self, hostile);
             Assert.IsFalse(player.Self.Status.Has(mark.Status, Time.time), "안전 구역: 상태이상 없음");
 
-            var spot = HuntingGrounds.PositionOf(12);
+            var spot = HuntingGrounds.PositionOf(32);
             player.Teleport(spot);
             hostile.transform.position = spot + new Vector3(2f, 0f, 0f);
             CombatService.ApplyStatus(mark, player.Self, hostile);
@@ -349,8 +350,8 @@ namespace ProjectJ.Tests.PlayMode
         {
             yield return Boot();
             _boot.FieldPlayers.InvadeDelay = 0f;
-            var low = HuntingGrounds.PositionOf(9);
-            var high = HuntingGrounds.PositionOf(10);
+            var low = HuntingGrounds.PositionOf(29);
+            var high = HuntingGrounds.PositionOf(30);
             Ground(high);
             var player = PrototypeBootstrap.Player;
             player.Teleport(high);
@@ -363,17 +364,20 @@ namespace ProjectJ.Tests.PlayMode
             // Just across the border: out of town and still within reach, so only the 구역 등급 can end the 침입.
             var p = Vector3.Lerp(low, high, 0.4f);
             Assert.IsNull(SafeZone.At(p));
-            Assert.Less(HuntingGrounds.NearestSpot(p).Level, 10);
+            Assert.AreEqual(29, HuntingGrounds.NearestSpot(p).Level);
             Assert.Less(CombatantRegistry.FlatDistance(p, high), FieldPlayerSpawner.InvadeRange);
             player.Teleport(p);
             invader.transform.position = p + new Vector3(2f, 0f, 0f);
             Assert.AreEqual(false, _boot.PvpStateAt(p));
             Assert.AreEqual(true, _boot.PvpStateAt(high));
-            // The northern half of the town band is safe too, although the Lv.10 spot is the nearer one there.
-            var northHalf = Vector3.Lerp(low, high, 0.6f);
-            Assert.IsNull(SafeZone.At(northHalf));
-            Assert.GreaterOrEqual(HuntingGrounds.NearestSpot(northHalf).Level, 10);
-            Assert.IsFalse(HuntingGrounds.InPvpArea(northHalf));
+            // Lv.29 and the lane between the two rows are safe; Lv.30 onwards allows PvP.
+            Assert.IsFalse(HuntingGrounds.InPvpArea(low));
+            Assert.IsFalse(HuntingGrounds.InPvpArea(Vector3.Lerp(low, high, 0.5f)), "경계 길");
+            Assert.IsTrue(HuntingGrounds.InPvpArea(Vector3.Lerp(low, high, 0.6f)));
+            Assert.IsTrue(HuntingGrounds.InPvpArea(high));
+            // The whole of 1구역 before that row is safe (수정 협곡 Lv.20 included), 2구역 onwards is not.
+            foreach (int level in new[] { 1, 10, 20, 29 }) Assert.IsFalse(HuntingGrounds.InPvpArea(HuntingGrounds.PositionOf(level)), $"Lv.{level}");
+            foreach (int level in new[] { 30, 31, 50, 51, 71, 90 }) Assert.IsTrue(HuntingGrounds.InPvpArea(HuntingGrounds.PositionOf(level)), $"Lv.{level}");
             Assert.IsNull(invader.GetComponent<CompanionController>().HuntTarget());
             _boot.FieldPlayers.Tick();
             Assert.IsFalse(invader.IsDead);
@@ -445,7 +449,7 @@ namespace ProjectJ.Tests.PlayMode
         {
             yield return Boot();
             _boot.FieldPlayers.InvadeDelay = 0f;
-            var spot = HuntingGrounds.PositionOf(12);
+            var spot = HuntingGrounds.PositionOf(32);
             Ground(spot);
             var player = PrototypeBootstrap.Player;
             player.Teleport(spot);
@@ -538,6 +542,55 @@ namespace ProjectJ.Tests.PlayMode
             Assert.IsFalse(player.IsRecalling, "피격되면 취소");
             yield return null;
             Assert.IsNotNull(GameObject.Find("InvasionAlert"), "다시 경고");
+        }
+
+        [UnityTest]
+        public IEnumerator EnteringTheLevelThirtySpot_ShowsThePvpToast()
+        {
+            yield return Boot();
+            var low = HuntingGrounds.PositionOf(29);
+            Ground(Vector3.Lerp(low, HuntingGrounds.PositionOf(30), 0.5f));
+            var player = PrototypeBootstrap.Player;
+            player.Teleport(low);
+            new GameObject("HUD").AddComponent<ProjectJ.UI.PrototypeHud>();
+            yield return new WaitForSeconds(0.6f);
+            Assert.IsFalse(ShowsText("PvP 가능 지역에 들어섰습니다"));
+            Assert.IsTrue(ShowsText("PvP 불가"));
+
+            player.Teleport(HuntingGrounds.PositionOf(30));
+            yield return new WaitForSeconds(0.6f);
+            Assert.IsTrue(ShowsText("PvP 가능 지역에 들어섰습니다"), "진입 알림");
+            Assert.IsTrue(ShowsText("PvP 가능</color>"));
+        }
+
+        private static bool ShowsText(string part)
+        {
+            foreach (var t in Object.FindObjectsByType<UnityEngine.UI.Text>(FindObjectsSortMode.None))
+                if (t.isActiveAndEnabled && t.text.Contains(part)) return true;
+            return false;
+        }
+
+        [UnityTest]
+        public IEnumerator SpotTwentyNine_OnlyFriendly_ThirtyHasHostile()
+        {
+            yield return Boot();
+            foreach (var (level, hostiles) in new[] { (29, 0), (30, 1) })
+            {
+                var spot = HuntingGrounds.PositionOf(level);
+                Ground(spot);
+                PrototypeBootstrap.Player.Teleport(spot);
+                _boot.FieldPlayers.Tick();
+                int hostile = 0, friendly = 0;
+                foreach (var c in CombatantRegistry.Combatants)
+                {
+                    var tag = c != null ? c.GetComponent<FieldPlayer>() : null;
+                    if (tag == null || tag.Level != level) continue;
+                    if (tag.Hostile) hostile++;
+                    else friendly++;
+                }
+                Assert.AreEqual(hostiles, hostile, $"Lv.{level} 적대");
+                Assert.AreEqual(1, friendly, $"Lv.{level} 호의");
+            }
         }
 
         [UnityTest]

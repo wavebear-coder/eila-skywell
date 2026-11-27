@@ -11,7 +11,7 @@ namespace ProjectJ.Core.Combat
         public const float MinScale = 0.3f;
         public const float MaxScale = 2.0f;
         /// <summary>Hunting spots of this level and above are PvP 구역 (적대 플레이어 appear); below is 안전 (초보 보호).</summary>
-        public const int MinHostileLevel = 10;
+        public const int MinHostileLevel = 30;
 
         /// <summary>침입 경고: no answer within this long counts as 무시.</summary>
         public const float InvasionAnswerSeconds = 10f;

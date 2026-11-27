@@ -439,18 +439,24 @@ namespace ProjectJ.Gameplay
             return p.z;
         }
 
+        /// <summary>How far inside the first PvP spot's row strip PvP starts: the lane on the strip edge itself stays safe.</summary>
+        private const float PvpEdgeMargin = 1f;
+
         /// <summary>
-        /// 구역 등급: false = 안전 (PvP 불가). The safe area runs from the start of the first zone up to the edge of the first
-        /// PvP region, so the whole town band between them is safe; everything past that edge allows PvP.
+        /// 구역 등급: false = 안전 (PvP 불가). Everything before the row of the first PvP spot
+        /// (<see cref="ProjectJ.Core.Combat.PvpRules.MinHostileLevel"/>) is safe; that row and all later ones allow PvP.
+        /// Judged by spot row, not by region (Lv.30 is the last spot of 수정 협곡). The level must be the first of its row,
+        /// or the lower levels sharing the row would allow PvP too.
         /// </summary>
         public static bool InPvpArea(Vector3 p)
         {
-            int region = RegionOf(ProjectJ.Core.Combat.PvpRules.MinHostileLevel);
-            int zone = Regions[region].Zone;
+            int level = ProjectJ.Core.Combat.PvpRules.MinHostileLevel;
+            int zone = ZoneOf(level);
             int at = ZoneAt(p);
             if (at != zone) return at > zone;
-            RegionBounds(region, out float north, out float south);
-            return Zones[zone].SouthToNorth ? p.z >= south : p.z <= north;
+            float row = PositionOf(level).z;
+            float reach = SpotSpacing * 0.5f - PvpEdgeMargin;
+            return Zones[zone].SouthToNorth ? p.z >= row - reach : p.z <= row + reach;
         }
 
         /// <summary>The spot whose centre is closest to <paramref name="p"/>.</summary>
