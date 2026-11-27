@@ -54,14 +54,24 @@ namespace ProjectJ.Gameplay
         private readonly List<Slot> _slots = new List<Slot>();
         private float _nextTick;
 
-        /// <summary>The 적대 플레이어 currently hunting the player (null = no 침입).</summary>
+        private Combatant _lead;
+
+        /// <summary>
+        /// The 적대 플레이어 currently hunting the player (null = no 침입). With two at once the first one stays the answer
+        /// until its 침입 ends, so the warning doesn't flip between them.
+        /// </summary>
         public Combatant Invader
         {
             get
             {
+                Combatant first = null;
                 foreach (var s in _slots)
-                    if (s.Invading && s.Unit != null && !s.Unit.IsDead) return s.Unit;
-                return null;
+                {
+                    if (!s.Invading || s.Unit == null || s.Unit.IsDead) continue;
+                    if (s.Unit == _lead) return _lead;
+                    if (first == null) first = s.Unit;
+                }
+                return _lead = first;
             }
         }
 

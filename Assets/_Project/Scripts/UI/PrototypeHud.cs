@@ -159,7 +159,9 @@ namespace ProjectJ.UI
             BuildSideTabs();
             _invasion = new InvasionAlert(_canvas, Toast, () =>
             {
-                if (_controller != null && !_controller.IsRecalling) OnRecallPressed(); // 침입 경고의 귀환
+                if (_controller == null) return false;
+                if (!_controller.IsRecalling) OnRecallPressed(); // 침입 경고의 귀환
+                return _controller.IsRecalling;
             });
             BuildPotionButtons();
             BuildTalkButton();
@@ -269,8 +271,13 @@ namespace ProjectJ.UI
             if (target != null && target == _player && result.Amount > 0) _hurtAt = Time.unscaledTime;
         }
 
+        private void OnProtectionStarted(int spotLevel) => _protectionToast = true;
+
         private void OnDisable()
         {
+            _invasion?.Dispose();
+            if (_protectionSource != null) _protectionSource.PvpProtectionStarted -= OnProtectionStarted;
+            _protectionSource = null;
             PrototypeBootstrap.PlayerSpawned -= Bind;
             LootPickup.Collected -= Toast;
             LootPickup.ItemCollected -= OnItemCollected;
@@ -433,7 +440,7 @@ namespace ProjectJ.UI
             if (_protectionSource != boot)
             {
                 _protectionSource = boot;
-                boot.PvpProtectionStarted += _ => _protectionToast = true;
+                boot.PvpProtectionStarted += OnProtectionStarted;
             }
             UpdateBannerFade();
             UpdateRecall(boot);

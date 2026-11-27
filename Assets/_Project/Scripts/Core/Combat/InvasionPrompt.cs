@@ -83,6 +83,14 @@ namespace ProjectJ.Core.Combat
             if (Visible) _state = State.Quiet;
         }
 
+        /// <summary>The player died: forget who was already asked about.</summary>
+        public void Reset()
+        {
+            _memory.Clear();
+            _opponent = null;
+            _state = State.Hidden;
+        }
+
         private void Ask(State state, float now)
         {
             _state = state;

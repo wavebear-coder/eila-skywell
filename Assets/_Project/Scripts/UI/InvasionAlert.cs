@@ -18,13 +18,17 @@ namespace ProjectJ.UI
         private readonly Image _bg;
         private readonly Text _text;
         private readonly Action<string, Color> _toast;
-        private readonly Action _flee;
+        /// <summary>Starts 귀환; false when it couldn't.</summary>
+        private readonly Func<bool> _flee;
         private readonly InvasionPrompt _prompt = new InvasionPrompt();
         private Combatant _invader;
         private PlayerController _player;
         private Combatant _listening;
 
-        public InvasionAlert(RectTransform canvas, Action<string, Color> toast, Action flee)
+        /// <summary>The hold on 자동 사냥 is renewed every frame and lapses by itself if the HUD stops updating.</summary>
+        private const float HoldLease = 1f;
+
+        public InvasionAlert(RectTransform canvas, Action<string, Color> toast, Func<bool> flee)
         {
             _toast = toast;
             _flee = flee;
@@ -56,17 +60,21 @@ namespace ProjectJ.UI
         private void Fight()
         {
             if (_player == null || _invader == null) return;
-            if (_player.Engage(_invader)) _toast?.Invoke($"교전: {NearbyDetector.NameOf(_invader)}", new Color(1f, 0.75f, 0.45f));
-            else _toast?.Invoke("지금은 공격할 수 없습니다", new Color(1f, 0.6f, 0.5f));
+            if (!_player.Engage(_invader))
+            {
+                _toast?.Invoke("지금은 공격할 수 없습니다", new Color(1f, 0.6f, 0.5f));
+                return; // nothing was chosen
+            }
+            _toast?.Invoke($"교전: {NearbyDetector.NameOf(_invader)}", new Color(1f, 0.75f, 0.45f));
             _prompt.Fight(Time.time);
             Apply();
         }
 
         private void Flee()
         {
+            if (_flee == null || !_flee()) return; // 귀환 didn't start: keep asking
             _prompt.Flee();
             Apply();
-            _flee?.Invoke();
         }
 
         private void Ignore()
@@ -78,9 +86,15 @@ namespace ProjectJ.UI
         /// <summary>Call every frame.</summary>
         public void Tick(PlayerController player, Combatant invader)
         {
+            if (_player != null && _player != player) _player.ReleaseAutoHunt();
             _player = player;
             Listen(player != null ? player.Self : null);
-            _invader = player != null && player.Self != null && !player.Self.IsDead && invader != null && !invader.IsDead
+            bool dead = player != null && player.Self != null && player.Self.IsDead;
+            if (dead) _prompt.Reset(); // a new life is warned again
+            var boot = PrototypeBootstrap.Instance;
+            // Town, 안전 구역 and instances end the warning at once, without waiting for the spawner's 1 s tick.
+            _invader = !dead && player != null && player.Self != null && invader != null && !invader.IsDead &&
+                       (boot == null || !boot.InInstance) && !Combatant.CombatBlocked(player.Self, invader)
                 ? invader
                 : null;
 
@@ -93,7 +107,11 @@ namespace ProjectJ.UI
 
         private void Apply()
         {
-            if (_player != null) _player.AutoHuntPaused = _prompt.HoldsAutoHunt;
+            if (_player != null)
+            {
+                if (_prompt.HoldsAutoHunt) _player.HoldAutoHunt(HoldLease);
+                else _player.ReleaseAutoHunt();
+            }
             bool show = _prompt.Visible && _invader != null;
             if (show != _root.activeSelf) _root.SetActive(show); // stays under the modal windows (built after it)
             if (!show) return;
@@ -110,6 +128,14 @@ namespace ProjectJ.UI
             return tag != null && tag.Id != null ? tag.Id : invader.name;
         }
 
+        /// <summary>HUD teardown: stop listening and give 자동 사냥 back.</summary>
+        public void Dispose()
+        {
+            Listen(null);
+            if (_player != null) _player.ReleaseAutoHunt();
+            _player = null;
+        }
+
         private void Listen(Combatant self)
         {
             if (self == _listening) return;
@@ -120,7 +146,7 @@ namespace ProjectJ.UI
 
         private void OnPlayerDamaged(DamageResult result, Combatant source)
         {
-            if (source == null || source != _invader) return;
+            if (source == null || source != _invader || result.IsMiss || result.Amount <= 0) return; // 피격 = it landed
             _prompt.Hit(Time.time);
             Apply();
         }

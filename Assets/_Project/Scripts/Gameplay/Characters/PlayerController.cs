@@ -110,8 +110,17 @@ namespace ProjectJ.Gameplay
 
         public void ClearEngage() => _engage = null;
 
-        /// <summary>자동 사냥 waits (침입 경고 not answered yet). The 자동 setting itself is untouched; manual attacks still work.</summary>
-        public bool AutoHuntPaused { get; set; }
+        /// <summary>
+        /// 자동 사냥 waits (침입 경고 not answered yet): no new hunting, but 반격 and manual attacks still work. The 자동
+        /// setting itself is untouched.
+        /// </summary>
+        public bool AutoHuntPaused => Time.time < _huntHeldUntil;
+        private float _huntHeldUntil;
+
+        /// <summary>Holds 자동 사냥 for <paramref name="seconds"/>; call again to keep holding.</summary>
+        public void HoldAutoHunt(float seconds) => _huntHeldUntil = Time.time + seconds;
+
+        public void ReleaseAutoHunt() => _huntHeldUntil = 0f;
 
         /// <summary>Map travel: walking a waypoint route on its own (no auto-combat on the way).</summary>
         public bool IsTraveling => _travel.Count > 0;
@@ -507,7 +516,7 @@ namespace ProjectJ.Gameplay
             }
             if (TickTravel()) return;
 
-            if ((GameSettings.AutoCombat && !AutoHuntPaused) || IsAttackHeld || EngageTarget != null) AutoCombat();
+            if ((GameSettings.AutoCombat && (!AutoHuntPaused || Aggressor != null)) || IsAttackHeld || EngageTarget != null) AutoCombat();
             else
             {
                 CurrentTarget = null;
@@ -591,7 +600,9 @@ namespace ProjectJ.Gameplay
             if (Combatant.PvpBlocked(_self, CurrentTarget)) CurrentTarget = null;
             var focus = EngageTarget;
             if (focus != null && CombatantRegistry.FlatDistance(transform.position, focus.transform.position) > EngageRange) focus = _engage = null;
-            if (focus == null && TickRest())
+            // 자동 사냥 held: only 반격 — no new monsters, no walking to rest or back to the hunting spot.
+            bool defendOnly = AutoHuntPaused && !IsAttackHeld && focus == null;
+            if (focus == null && !defendOnly && TickRest())
             {
                 CurrentTarget = null;
                 if (!MoveToRestPoint()) Idle();
@@ -599,6 +610,11 @@ namespace ProjectJ.Gameplay
             }
             var aggressor = Aggressor;
             if (focus != null) CurrentTarget = focus;
+            else if (defendOnly)
+                CurrentTarget = aggressor != null &&
+                                CombatantRegistry.FlatDistance(transform.position, aggressor.transform.position) <= EngageRange
+                    ? aggressor
+                    : null;
             else if (!IsAttackHeld && aggressor != null && (CurrentTarget == null || !CurrentTarget.IsCharacter) &&
                      CombatantRegistry.FlatDistance(transform.position, aggressor.transform.position) <= EngageRange)
                 CurrentTarget = aggressor; // 반격: a player attacking us comes before monsters
@@ -614,7 +630,7 @@ namespace ProjectJ.Gameplay
             if (CurrentTarget == null)
             {
                 // After 휴식: walk back into the spot that was being hunted.
-                if (_huntHome.HasValue && !IsAttackHeld && CombatantRegistry.FlatDistance(transform.position, _huntHome.Value) > 1.5f)
+                if (_huntHome.HasValue && !defendOnly && !IsAttackHeld && CombatantRegistry.FlatDistance(transform.position, _huntHome.Value) > 1.5f)
                 {
                     if (_self.CanMove) MoveTowards(CombatService.FlatDirection(transform.position, _huntHome.Value), 1f);
                     else Idle();

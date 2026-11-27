@@ -130,6 +130,17 @@ namespace ProjectJ.Tests.EditMode
         }
 
         [Test]
+        public void Invasion_AfterDeath_WarnsTheSameOpponentAgain()
+        {
+            var p = new InvasionPrompt();
+            p.Tick("rival:32", 0f);
+            p.Ignore(1f);
+            p.Reset();
+            p.Tick("rival:32", 45f);
+            Assert.IsTrue(p.Visible && p.HoldsAutoHunt);
+        }
+
+        [Test]
         public void Hostiles_OnlyFromLevelThirty()
         {
             Assert.IsFalse(PvpRules.SpotHasHostile(1));

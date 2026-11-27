@@ -631,6 +631,43 @@ namespace ProjectJ.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator InvasionWarning_StillFightsBackWhileUnanswered()
+        {
+            Combatant invader = null;
+            yield return StartInvasion((i, m) => invader = i);
+            var player = PrototypeBootstrap.Player;
+            Swing(invader);
+            yield return null;
+            yield return null;
+            Assert.IsTrue(player.AutoHuntPaused, "아직 선택 전");
+            Assert.AreSame(invader, player.CurrentTarget, "반격은 유지");
+        }
+
+        [UnityTest]
+        public IEnumerator InvasionWarning_HudGone_ReleasesAutoHunt()
+        {
+            yield return StartInvasion((i, m) => { });
+            var player = PrototypeBootstrap.Player;
+            Assert.IsTrue(player.AutoHuntPaused);
+            Object.Destroy(Object.FindFirstObjectByType<ProjectJ.UI.PrototypeHud>().gameObject);
+            yield return null;
+            Assert.IsFalse(player.AutoHuntPaused);
+            Swing(_boot.FieldPlayers.Invader); // the old alert must not be listening any more
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator InvasionWarning_MissDoesNotAskAgain()
+        {
+            Combatant invader = null;
+            yield return StartInvasion((i, m) => invader = i);
+            Press("InvasionIgnore");
+            PrototypeBootstrap.Player.Self.ReceiveDamage(ProjectJ.Core.Combat.DamageResult.Miss, invader);
+            yield return null;
+            Assert.IsNull(GameObject.Find("InvasionAlert"));
+        }
+
+        [UnityTest]
         public IEnumerator LowSpot_OnlyFriendly()
         {
             yield return Boot();
