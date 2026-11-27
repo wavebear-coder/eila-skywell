@@ -186,6 +186,14 @@ namespace ProjectJ.Core.Quests
         public bool SubLocked(QuestBook book, int index, int level) => level < book.Sub[index].Level;
 
         /// <summary>
+        /// A raid quest does not exist until the character reaches the raid's level (other subs show as locked).
+        /// A finished one always stays. Derived from the level, so nothing is saved.
+        /// </summary>
+        public bool SubHidden(QuestBook book, int index, int level) =>
+            book.Sub[index].Goal == QuestGoal.ClearRaid && !(index < SubDone.Length && SubDone[index]) &&
+            SubLocked(book, index, level);
+
+        /// <summary>
         /// Counts <paramref name="amount"/> toward the current main step and every open sub quest matching the event.
         /// Steps whose level is above <paramref name="level"/> do not count. Returns the quests finished by this event
         /// (main steps chain on: one event finishes at most the current main step).

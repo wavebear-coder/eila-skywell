@@ -33,6 +33,8 @@ namespace ProjectJ.UI
         private Image[] _subBg = new Image[0];
         private Text[] _subText = new Text[0];
         private Text[] _subState = new Text[0];
+        private Text _raidHeader;
+        private int _shownLevel;
         /// <summary>Row → index in <see cref="QuestBook.Sub"/>: shown by level (raid subs grouped last), saved by position.</summary>
         private int[] _subOrder = new int[0];
         private QuestLog _bound;
@@ -132,13 +134,14 @@ namespace ProjectJ.UI
                 if (_bound != null) _bound.Changed += MarkDirty;
                 _dirty = true;
             }
-            if (_dirty || Time.frameCount % 30 == 0) Refresh(); // level-ups unlock steps without a log change
+            // Level-ups unlock steps and create raid quests without a log change.
+            if (_dirty || (Boot != null && Boot.PlayerLevel != _shownLevel) || Time.frameCount % 30 == 0) Refresh();
         }
 
         private void MarkDirty() => _dirty = true;
 
-        /// <param name="firstRaid">Row the "레이드" title goes above (== count: no raid subs).</param>
-        private void EnsureSubRows(int count, int firstRaid)
+        /// <summary>Builds the rows and the "레이드" title; <see cref="Refresh"/> places the ones that show.</summary>
+        private void EnsureSubRows(int count)
         {
             if (_subBg.Length == count) return;
             for (int i = _subContent.childCount - 1; i >= 0; i--) UnityEngine.Object.Destroy(_subContent.GetChild(i).gameObject);
@@ -152,8 +155,6 @@ namespace ProjectJ.UI
                 rt.anchorMin = new Vector2(0f, 1f);
                 rt.anchorMax = new Vector2(1f, 1f);
                 rt.pivot = new Vector2(0.5f, 1f);
-                float top = i * (SubRowHeight + SubRowGap) + (i >= firstRaid ? RaidHeaderHeight + SubRowGap : 0f);
-                rt.anchoredPosition = new Vector2(0f, -top);
                 rt.sizeDelta = new Vector2(-12f, SubRowHeight);
                 var text = NewText("Text", row.transform, 21, TextAnchor.MiddleLeft);
                 var trt = text.rectTransform;
@@ -175,21 +176,14 @@ namespace ProjectJ.UI
                 _subText[i] = text;
                 _subState[i] = state;
             }
-            float height = count * (SubRowHeight + SubRowGap);
-            if (firstRaid < count)
-            {
-                var header = NewText("RaidHeader", _subContent, 26, TextAnchor.MiddleLeft);
-                var hrt = header.rectTransform;
-                hrt.anchorMin = new Vector2(0f, 1f);
-                hrt.anchorMax = new Vector2(1f, 1f);
-                hrt.pivot = new Vector2(0.5f, 1f);
-                hrt.anchoredPosition = new Vector2(0f, -firstRaid * (SubRowHeight + SubRowGap));
-                hrt.sizeDelta = new Vector2(-40f, RaidHeaderHeight);
-                header.supportRichText = true;
-                header.text = "<color=#C8A0FF>레이드</color>";
-                height += RaidHeaderHeight + SubRowGap;
-            }
-            _subContent.sizeDelta = new Vector2(0f, height);
+            _raidHeader = NewText("RaidHeader", _subContent, 26, TextAnchor.MiddleLeft);
+            var hrt = _raidHeader.rectTransform;
+            hrt.anchorMin = new Vector2(0f, 1f);
+            hrt.anchorMax = new Vector2(1f, 1f);
+            hrt.pivot = new Vector2(0.5f, 1f);
+            hrt.sizeDelta = new Vector2(-40f, RaidHeaderHeight);
+            _raidHeader.supportRichText = true;
+            _raidHeader.text = "<color=#C8A0FF>레이드</color>";
         }
 
         public void Refresh()
@@ -202,6 +196,7 @@ namespace ProjectJ.UI
             var log = boot.Quests;
             log.Sanitize(book);
             int level = boot.PlayerLevel;
+            _shownLevel = level;
 
             // 메인
             var def = log.CurrentMain(book);
@@ -241,12 +236,26 @@ namespace ProjectJ.UI
             if (_subOrder.Length != subs) // OrderBy is stable: same level keeps the book's order
                 _subOrder = Enumerable.Range(0, subs).OrderBy(n => book.Sub[n].Goal == QuestGoal.ClearRaid)
                     .ThenBy(n => book.Sub[n].Level).ToArray();
-            EnsureSubRows(subs, subs - book.Sub.Count(q => q.Goal == QuestGoal.ClearRaid));
-            _subHeader.text = $"<color=#C8A0FF>서브 퀘스트</color>  <size=20><color=#AAAAAA>완료 {log.SubCompleted()} / {subs} · 조건을 채우면 자동 완료</color></size>";
+            EnsureSubRows(subs);
+            int shown = 0;
+            float top = 0f;
+            bool raidTitle = false;
             for (int i = 0; i < subs; i++)
             {
                 int n = _subOrder[i];
                 var sub = book.Sub[n];
+                bool hidden = log.SubHidden(book, n, level);
+                _subBg[i].gameObject.SetActive(!hidden);
+                if (hidden) continue;
+                if (!raidTitle && sub.Goal == QuestGoal.ClearRaid) // above the first raid row that shows
+                {
+                    raidTitle = true;
+                    _raidHeader.rectTransform.anchoredPosition = new Vector2(0f, -top);
+                    top += RaidHeaderHeight + SubRowGap;
+                }
+                _subBg[i].rectTransform.anchoredPosition = new Vector2(0f, -top);
+                top += SubRowHeight + SubRowGap;
+                shown++;
                 bool subDone = log.SubDone[n], subLocked = !subDone && log.SubLocked(book, n, level);
                 _subBg[i].color = subDone ? CardDone : subLocked ? CardLocked : Card;
                 string head = subLocked ? $"<color=#888888>{sub.Title}</color>" : sub.Title;
@@ -259,6 +268,9 @@ namespace ProjectJ.UI
                     : subLocked ? $"<color=#FF8A7A>Lv.{sub.Level}</color>"
                     : $"{log.SubProgress[n]:N0} / {sub.Target:N0}";
             }
+            _raidHeader.gameObject.SetActive(raidTitle);
+            _subContent.sizeDelta = new Vector2(0f, top);
+            _subHeader.text = $"<color=#C8A0FF>서브 퀘스트</color>  <size=20><color=#AAAAAA>완료 {log.SubCompleted()} / {shown} · 조건을 채우면 자동 완료</color></size>";
         }
 
         private void SetFill(float t)

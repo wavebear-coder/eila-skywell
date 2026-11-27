@@ -256,6 +256,35 @@ namespace ProjectJ.Tests.EditMode
         }
 
         [Test]
+        public void RaidSubs_ExistOnlyFromTheRaidLevel_OrOnceDone()
+        {
+            var log = JsonUtility.FromJson<SaveData>("{\"Version\":4}").Quests; // a character loaded from an old save
+            log.Sanitize(Book);
+
+            string[] Raids(int level)
+            {
+                var ids = new System.Collections.Generic.List<string>();
+                for (int i = 0; i < Book.Sub.Count; i++)
+                    if (Book.Sub[i].Goal == QuestGoal.ClearRaid && !log.SubHidden(Book, i, level)) ids.Add(Book.Sub[i].Id);
+                return ids.ToArray();
+            }
+
+            Assert.IsEmpty(Raids(29));
+            CollectionAssert.AreEqual(new[] { "sub_raid30" }, Raids(30));
+            CollectionAssert.AreEqual(new[] { "sub_raid30", "sub_raid45", "sub_raid60", "sub_raid75" }, Raids(89));
+            Assert.AreEqual(5, Raids(90).Length);
+            Assert.AreEqual(0, log.MainIndex);
+            for (int i = 0; i < Book.Sub.Count; i++)
+                if (Book.Sub[i].Goal != QuestGoal.ClearRaid)
+                    Assert.IsFalse(log.SubHidden(Book, i, 1), $"{Book.Sub[i].Id}: general subs show as locked");
+
+            Assert.IsEmpty(log.Record(Book, QuestGoal.ClearRaid, 90, 1, 29), "no credit before the quest exists");
+            Assert.IsEmpty(Raids(29));
+            Assert.AreEqual("sub_raid30", log.Record(Book, QuestGoal.ClearRaid, 30, 1, 30)[0].Id);
+            CollectionAssert.AreEqual(new[] { "sub_raid30" }, Raids(1), "a finished raid quest always shows");
+        }
+
+        [Test]
         public void Begin_NewCharacterAtStart_OldCharacterAtItsChapter()
         {
             var fresh = new QuestLog();

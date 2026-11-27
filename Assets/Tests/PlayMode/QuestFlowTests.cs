@@ -183,6 +183,7 @@ namespace ProjectJ.Tests.PlayMode
 
             string[] bosses = { "모르겐", "이셀다", "하르그림", "아크라온", "벨자르" };
             bool[] done = { true, true, true, false, true };
+            bool[] shows = { true, true, true, false, true }; // 아크라온 waits for Lv.75; 벨자르 is already done
             int first = book.Sub.Count - bosses.Length;
             RectTransform Row(int i) => (RectTransform)content.Find($"Sub{i}");
             float Top(RectTransform rt) => -rt.anchoredPosition.y;
@@ -190,6 +191,8 @@ namespace ProjectJ.Tests.PlayMode
             for (int i = 0; i < bosses.Length; i++)
             {
                 var row = Row(first + i);
+                Assert.AreEqual(shows[i], row.gameObject.activeSelf, bosses[i]);
+                if (!shows[i]) continue;
                 StringAssert.Contains($"{bosses[i]} 토벌", row.Find("Text").GetComponent<UnityEngine.UI.Text>().text);
                 string state = row.Find("State").GetComponent<UnityEngine.UI.Text>().text;
                 Assert.AreEqual(done[i], state.Contains("완료"), $"{bosses[i]}: {state}");
@@ -197,6 +200,48 @@ namespace ProjectJ.Tests.PlayMode
             Assert.LessOrEqual(Bottom(Row(first - 1)), Top(header), "title below the general subs");
             Assert.LessOrEqual(Bottom(header), Top(Row(first)), "title above the raid subs");
             Assert.AreEqual(Bottom(Row(book.Sub.Count - 1)), content.rect.height, 6.5f, "scroll height counts the title");
+        }
+
+        [UnityTest]
+        public IEnumerator RaidSubs_AppearAtTheRaidLevel_WhileTheWindowIsOpen()
+        {
+            yield return Boot();
+            new GameObject("HUD").AddComponent<ProjectJ.UI.PrototypeHud>();
+            yield return null;
+            var book = _boot.QuestBook;
+            LevelTo(29);
+            QuestEvents.Report(QuestGoal.ClearRaid, 90); // below every raid level: no credit
+            Assert.AreEqual(0, _boot.Quests.SubCompleted());
+            foreach (var b in Resources.FindObjectsOfTypeAll<UnityEngine.UI.Button>())
+                if (b.name == "QuestMenuButton") b.onClick.Invoke();
+            yield return null;
+            var content = System.Array.Find(Object.FindObjectsByType<UnityEngine.UI.ScrollRect>(FindObjectsSortMode.None),
+                s => s.name == "SubView").content;
+            var header = content.Find("RaidHeader").gameObject;
+            int raids = book.Sub.FindAll(q => q.Goal == QuestGoal.ClearRaid).Count;
+            int general = book.Sub.Count - raids;
+
+            void Check(int shown)
+            {
+                Assert.AreEqual(shown > 0, header.activeSelf, "title");
+                for (int i = 0; i < raids; i++)
+                    Assert.AreEqual(i < shown, content.Find($"Sub{general + i}").gameObject.activeSelf, $"raid row {i}");
+                var last = (RectTransform)content.Find($"Sub{general + shown - 1}");
+                Assert.AreEqual(-last.anchoredPosition.y + last.rect.height, content.rect.height, 6.5f, "scroll height");
+                Assert.IsTrue(System.Array.Exists(Object.FindObjectsByType<UnityEngine.UI.Text>(FindObjectsSortMode.None),
+                    t => t.name == "SubHeader" && t.text.Contains($"/ {general + shown} ")), $"count of {general + shown}");
+            }
+
+            Check(0);
+            LevelTo(30); // the window stays open
+            yield return null;
+            yield return null;
+            Check(1);
+            Assert.AreEqual(0, _boot.Quests.SubCompleted(), "the earlier clear stays uncounted");
+            LevelTo(90);
+            yield return null;
+            yield return null;
+            Check(raids);
         }
 
         private static void LevelTo(int level)
@@ -238,6 +283,7 @@ namespace ProjectJ.Tests.PlayMode
 
             foreach (var q in book.Sub) // Lv.1: all locked
             {
+                if (q.Goal == QuestGoal.ClearRaid) continue; // not created yet
                 StringAssert.DoesNotContain(q.Story, TextOf(q), q.Id);
                 StringAssert.Contains(q.Objective, TextOf(q), q.Id);
                 StringAssert.Contains(QuestCatalog.RewardText(q.Reward), TextOf(q), q.Id);
@@ -249,6 +295,7 @@ namespace ProjectJ.Tests.PlayMode
             yield return null;
             foreach (var q in book.Sub)
             {
+                if (q.Goal == QuestGoal.ClearRaid && q.Level > 75) continue;
                 if (q.Level <= 75) StringAssert.Contains(q.Story, TextOf(q), q.Id);
                 else StringAssert.DoesNotContain(q.Story, TextOf(q), q.Id);
             }
