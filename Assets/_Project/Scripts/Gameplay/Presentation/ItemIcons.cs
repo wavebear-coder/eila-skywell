@@ -242,7 +242,7 @@ namespace ProjectJ.Gameplay
         }
 
         /// <summary>HUD / menu icons by key (bag, gacha, mission, menu, stat, character, skill, enhance, looks, raid, pet,
-        /// settings, powersave, recall, hunt, potion, swap, close, weapon, armor, accessory, worn). Null for unknown keys.</summary>
+        /// settings, powersave, recall, hunt, potion, swap, close, weapon, armor, accessory, worn, honor). Null for unknown keys.</summary>
         public static Sprite Menu(string key)
         {
             var paper = new Color(0.93f, 0.88f, 0.72f);
@@ -280,8 +280,19 @@ namespace ProjectJ.Gameplay
                         new Part(p => Circle(p, 14f, 52f, 5f) || Circle(p, 50f, 12f, 5f), Leather),
                         new Part(p => Box(p, 32f, 32f, 18f, 22f), paper),
                     });
+                case "honor": // medal with crossed swords on a red · blue ribbon
+                    return Get("menu:honor", () => new[]
+                    {
+                        new Part(p => Segment(p, 26f, 21f, 29f, 18f, 1.4f) || Segment(p, 38f, 21f, 35f, 18f, 1.4f), Gold),
+                        new Part(p => Segment(p, 24f, 16f, 40f, 32f, 1.9f) || Segment(p, 40f, 16f, 24f, 32f, 1.9f), Steel),
+                        new Part(p => Circle(p, 32f, 24f, 11f), new Color(0.85f, 0.58f, 0.18f)),
+                        new Part(p => Circle(p, 32f, 24f, 15.5f), Gold),
+                        new Part(p => Box(p, 32f, 41f, 7f, 2.5f), SteelDark),
+                        new Part(p => Segment(p, 22f, 58f, 29f, 40f, 5f), red),
+                        new Part(p => Segment(p, 42f, 58f, 35f, 40f, 5f), new Color(0.3f, 0.5f, 0.85f)),
+                    });
                 case "menu":
-                    return Get("menu:menu", () => new[]
+                    return Get("menu:menu",() => new[]
                     {
                         new Part(p => Box(p, 32f, 18f, 20f, 3.5f) || Box(p, 32f, 32f, 20f, 3.5f) || Box(p, 32f, 46f, 20f, 3.5f), Steel),
                     });

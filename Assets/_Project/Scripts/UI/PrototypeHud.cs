@@ -1162,7 +1162,7 @@ namespace ProjectJ.UI
             _menuBagDot = m.Tile("BagMenuButton", "bag", "가방", () => _inventoryPanel.SetOpen(true));
             m.Tile("GachaMenuButton", "gacha", "뽑기", () => _gachaPanel.SetOpen(true));
             m.Tile("PotionButton", "potion", "물약", () => _potionPanel.SetOpen(true));
-            m.Tile("HonorMenuButton", "quest", "명예", () => _honorPanel.SetOpen(true)); // icon: placeholder
+            m.Tile("HonorMenuButton", "honor", "명예", () => _honorPanel.SetOpen(true));
 
             m.BottomTile("SettingsButton", "settings", "설정", () => _settingsPanel.SetOpen(true));
             m.BottomTile("PowerSaveMenuButton", "powersave", "절전", () => _powerSave.SetOn(true));
