@@ -157,7 +157,7 @@ namespace ProjectJ.UI
             BuildSideTabs();
             _invasion = new InvasionAlert(_canvas, Toast, () =>
             {
-                if (_controller != null && !_controller.IsRecalling) OnRecallPressed(); // 피하기 = 귀환
+                if (_controller != null && !_controller.IsRecalling) OnRecallPressed(); // 침입 경고의 귀환
             });
             BuildPotionButtons();
             BuildTalkButton();

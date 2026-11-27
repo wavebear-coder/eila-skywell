@@ -1,4 +1,5 @@
 using System;
+using ProjectJ.Core.Combat;
 using ProjectJ.Gameplay;
 using UnityEngine;
 using UnityEngine.UI;
@@ -7,9 +8,9 @@ using static ProjectJ.UI.HudKit;
 namespace ProjectJ.UI
 {
     /// <summary>
-    /// 침입 경고: while a 적대 플레이어 hunts the player, a pulsing red bar under the location name shows who and how far,
-    /// with 맞서기 (지정 대상 → fight) and 피하기 (귀환). 자동 전투 leaves 적대 플레이어 alone unless 설정 says otherwise,
-    /// so the player decides.
+    /// 침입 경고: when a 적대 플레이어 starts hunting the player, a pulsing red bar under the location name shows who it is
+    /// (이름 · 직업 · 레벨) with 교전 (지정 대상 → fight), 귀환 and 무시. 자동 사냥 waits for the answer (see
+    /// <see cref="InvasionPrompt"/> for the timing).
     /// </summary>
     internal sealed class InvasionAlert
     {
@@ -18,11 +19,10 @@ namespace ProjectJ.UI
         private readonly Text _text;
         private readonly Action<string, Color> _toast;
         private readonly Action _flee;
-        private Combatant _shown;
+        private readonly InvasionPrompt _prompt = new InvasionPrompt();
+        private Combatant _invader;
         private PlayerController _player;
-
-        public bool Visible => _root.activeSelf;
-        public Combatant Invader => _shown;
+        private Combatant _listening;
 
         public InvasionAlert(RectTransform canvas, Action<string, Color> toast, Action flee)
         {
@@ -33,7 +33,7 @@ namespace ProjectJ.UI
             _root = _bg.gameObject;
 
             _text = NewText("Text", _bg.transform, 28, TextAnchor.MiddleLeft);
-            Anchor(_text.rectTransform, new Vector2(0f, 0.5f), new Vector2(255f, 0f), new Vector2(490f, 64f));
+            Anchor(_text.rectTransform, new Vector2(0f, 0.5f), new Vector2(245f, 0f), new Vector2(460f, 64f));
             _text.supportRichText = true;
             _text.horizontalOverflow = HorizontalWrapMode.Wrap;
             _text.resizeTextForBestFit = true;
@@ -41,51 +41,88 @@ namespace ProjectJ.UI
             _text.resizeTextMaxSize = 25;
             AddOutline(_text);
 
-            var fight = NewButton(_bg.transform, "InvasionFight", "맞서기", 26, new Color(0.85f, 0.45f, 0.15f), Fight);
-            Anchor(fight.background.rectTransform, new Vector2(1f, 0.5f), new Vector2(-215f, 0f), new Vector2(130f, 54f));
-            var fleeButton = NewButton(_bg.transform, "InvasionFlee", "피하기", 26, new Color(0.22f, 0.42f, 0.32f), () => _flee?.Invoke());
-            Anchor(fleeButton.background.rectTransform, new Vector2(1f, 0.5f), new Vector2(-75f, 0f), new Vector2(130f, 54f));
+            Choice("InvasionFight", "교전", new Color(0.85f, 0.45f, 0.15f), -265f, Fight);
+            Choice("InvasionFlee", "귀환", new Color(0.22f, 0.42f, 0.32f), -160f, Flee);
+            Choice("InvasionIgnore", "무시", new Color(0.3f, 0.34f, 0.42f), -55f, Ignore);
             _root.SetActive(false);
+        }
+
+        private void Choice(string name, string label, Color color, float x, Action onClick)
+        {
+            var button = NewButton(_bg.transform, name, label, 26, color, onClick);
+            Anchor(button.background.rectTransform, new Vector2(1f, 0.5f), new Vector2(x, 0f), new Vector2(98f, 54f));
         }
 
         private void Fight()
         {
-            if (_player == null || _shown == null) return;
-            if (_player.Engage(_shown)) _toast?.Invoke($"맞서기: {NearbyDetector.NameOf(_shown)}", new Color(1f, 0.75f, 0.45f));
+            if (_player == null || _invader == null) return;
+            if (_player.Engage(_invader)) _toast?.Invoke($"교전: {NearbyDetector.NameOf(_invader)}", new Color(1f, 0.75f, 0.45f));
             else _toast?.Invoke("지금은 공격할 수 없습니다", new Color(1f, 0.6f, 0.5f));
+            _prompt.Fight(Time.time);
+            Apply();
+        }
+
+        private void Flee()
+        {
+            _prompt.Flee();
+            Apply();
+            _flee?.Invoke();
+        }
+
+        private void Ignore()
+        {
+            _prompt.Ignore(Time.time);
+            Apply();
         }
 
         /// <summary>Call every frame.</summary>
         public void Tick(PlayerController player, Combatant invader)
         {
             _player = player;
-            bool show = player != null && invader != null && !invader.IsDead;
+            Listen(player != null ? player.Self : null);
+            _invader = player != null && player.Self != null && !player.Self.IsDead && invader != null && !invader.IsDead
+                ? invader
+                : null;
+
+            bool wasVisible = _prompt.Visible;
+            _prompt.Tick(_invader != null ? IdOf(_invader) : null, Time.time);
+            if (!wasVisible && _prompt.Visible)
+                _toast?.Invoke($"침입 경고! {NearbyDetector.NameOf(_invader)}이(가) 노리고 있습니다", new Color(1f, 0.45f, 0.35f));
+            Apply();
+        }
+
+        private void Apply()
+        {
+            if (_player != null) _player.AutoHuntPaused = _prompt.HoldsAutoHunt;
+            bool show = _prompt.Visible && _invader != null;
             if (show != _root.activeSelf) _root.SetActive(show); // stays under the modal windows (built after it)
-            if (!show)
-            {
-                _shown = null;
-                return;
-            }
-            if (invader != _shown)
-            {
-                _shown = invader;
-                _toast?.Invoke($"침입 경고! {NearbyDetector.NameOf(invader)}이(가) 노리고 있습니다", new Color(1f, 0.45f, 0.35f));
-            }
-            Vector3 a = player.transform.position, b = invader.transform.position;
-            float d = CombatantRegistry.FlatDistance(a, b);
-            _text.text = $"<color=#FFD25A>침입 경고</color>  {NearbyDetector.NameOf(invader)} · {d:0}m {Direction(b - a)}";
+            if (!show) return;
+            var progression = _invader.GetComponent<PlayerProgression>();
+            string cls = progression != null && progression.Class != null ? $" · {progression.Class.DisplayName}" : "";
+            _text.text = $"<color=#FFD25A>침입 경고</color>  {NearbyDetector.NameOf(_invader)}{cls}";
             float pulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 6f);
             _bg.color = Color.Lerp(new Color(0.45f, 0.06f, 0.05f, 0.85f), new Color(0.8f, 0.12f, 0.08f, 0.95f), pulse);
         }
 
-        /// <summary>8-way compass word (north = +Z, like the minimap).</summary>
-        public static string Direction(Vector3 delta)
+        private static string IdOf(Combatant invader)
         {
-            if (delta.x * delta.x + delta.z * delta.z < 0.01f) return "";
-            float angle = Mathf.Atan2(delta.x, delta.z) * Mathf.Rad2Deg; // 0 = north, clockwise
-            int sector = Mathf.RoundToInt(((angle + 360f) % 360f) / 45f) % 8;
-            string[] names = { "북쪽", "북동쪽", "동쪽", "남동쪽", "남쪽", "남서쪽", "서쪽", "북서쪽" };
-            return names[sector];
+            var tag = invader.GetComponent<FieldPlayer>();
+            return tag != null && tag.Id != null ? tag.Id : invader.name;
+        }
+
+        private void Listen(Combatant self)
+        {
+            if (self == _listening) return;
+            if (_listening != null) _listening.Damaged -= OnPlayerDamaged;
+            _listening = self;
+            if (_listening != null) _listening.Damaged += OnPlayerDamaged;
+        }
+
+        private void OnPlayerDamaged(DamageResult result, Combatant source)
+        {
+            if (source == null || source != _invader) return;
+            _prompt.Hit(Time.time);
+            Apply();
         }
     }
 }

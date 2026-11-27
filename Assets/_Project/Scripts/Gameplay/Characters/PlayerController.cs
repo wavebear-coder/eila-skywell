@@ -110,6 +110,9 @@ namespace ProjectJ.Gameplay
 
         public void ClearEngage() => _engage = null;
 
+        /// <summary>자동 사냥 waits (침입 경고 not answered yet). The 자동 setting itself is untouched; manual attacks still work.</summary>
+        public bool AutoHuntPaused { get; set; }
+
         /// <summary>Map travel: walking a waypoint route on its own (no auto-combat on the way).</summary>
         public bool IsTraveling => _travel.Count > 0;
         public Vector3 TravelDestination => IsTraveling ? _travel[_travel.Count - 1] : transform.position;
@@ -504,7 +507,7 @@ namespace ProjectJ.Gameplay
             }
             if (TickTravel()) return;
 
-            if (GameSettings.AutoCombat || IsAttackHeld || EngageTarget != null) AutoCombat();
+            if ((GameSettings.AutoCombat && !AutoHuntPaused) || IsAttackHeld || EngageTarget != null) AutoCombat();
             else
             {
                 CurrentTarget = null;

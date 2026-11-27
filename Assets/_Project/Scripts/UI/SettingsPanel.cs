@@ -75,7 +75,7 @@ namespace ProjectJ.UI
                 v => GameSettings.AutoChaseRange = GameSettings.AutoChaseRanges[v]);
             Segmented("물약 소진 시 귀환", "필드에서 HP 물약이 다 떨어지면 마을로 돌아갑니다", OnOff,
                 () => GameSettings.AutoRecallWhenOutOfPotions ? 0 : 1, v => GameSettings.AutoRecallWhenOutOfPotions = v == 0);
-            Note("적대 플레이어: 자동 전투는 먼저 공격해 온 플레이어에게만 반격합니다 (침입 경고의 맞서기 · 피하기는 직접).");
+            Note("적대 플레이어: 자동 전투는 먼저 공격해 온 플레이어에게만 반격합니다 (침입 경고의 교전 · 귀환 · 무시는 직접).");
 
             // ---------- 자동 보급 ----------
             BeginTab("자동 보급");

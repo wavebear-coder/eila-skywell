@@ -51,6 +51,60 @@ namespace ProjectJ.Tests.EditMode
         }
 
         [Test]
+        public void Invasion_TimeoutIsIgnore_AndAHitAsksAgainWithoutHolding()
+        {
+            var p = new InvasionPrompt();
+            p.Tick("rival:12", 0f);
+            Assert.IsTrue(p.Visible && p.HoldsAutoHunt);
+            p.Tick("rival:12", 9.9f);
+            Assert.IsTrue(p.HoldsAutoHunt);
+            p.Tick("rival:12", 10f);
+            Assert.IsFalse(p.Visible || p.HoldsAutoHunt, "10초 무응답 = 무시");
+
+            p.Hit(11f);
+            Assert.IsTrue(p.Visible);
+            Assert.IsFalse(p.HoldsAutoHunt, "재경고는 반격을 막지 않음");
+            p.Ignore(12f);
+            p.Hit(13f);
+            Assert.IsFalse(p.Visible, "두 번 무시하면 한동안 조용");
+            p.Hit(12f + PvpRules.InvasionRewarnSeconds);
+            Assert.IsTrue(p.Visible);
+        }
+
+        [Test]
+        public void Invasion_ComingBackSoon_DoesNotAskAgain()
+        {
+            var p = new InvasionPrompt();
+            p.Tick("rival:10", 0f);
+            p.Tick(null, 3f); // crossed the border
+            Assert.IsFalse(p.Visible || p.HoldsAutoHunt);
+            p.Tick("rival:10", 23f);
+            Assert.IsFalse(p.Visible);
+            p.Tick("rival:11", 24f);
+            Assert.IsTrue(p.Visible, "다른 상대는 경고");
+            p.Tick(null, 25f);
+            p.Tick("rival:10", PvpRules.InvasionRewarnSeconds);
+            Assert.IsTrue(p.Visible, "시간이 지나면 다시 경고");
+        }
+
+        [Test]
+        public void Invasion_FightStaysQuiet_FleeAsksAgainOnHit()
+        {
+            var fight = new InvasionPrompt();
+            fight.Tick("rival:12", 0f);
+            fight.Fight(1f);
+            fight.Hit(2f);
+            Assert.IsFalse(fight.Visible);
+
+            var flee = new InvasionPrompt();
+            flee.Tick("rival:12", 0f);
+            flee.Flee();
+            Assert.IsFalse(flee.Visible || flee.HoldsAutoHunt);
+            flee.Hit(1f);
+            Assert.IsTrue(flee.Visible, "귀환이 끊기면 다시 경고");
+        }
+
+        [Test]
         public void Hostiles_OnlyFromLevelTen()
         {
             Assert.IsFalse(PvpRules.SpotHasHostile(1));

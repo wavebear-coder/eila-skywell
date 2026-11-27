@@ -440,6 +440,106 @@ namespace ProjectJ.Tests.PlayMode
             Assert.IsNull(player.Aggressor, "부활 후에는 반격 대상 없음");
         }
 
+        /// <summary>HUD + 자동 사냥 on + a monster in reach, then a 침입 by a hostile that only hits when the test says so.</summary>
+        private IEnumerator StartInvasion(System.Action<Combatant, Combatant> ready)
+        {
+            yield return Boot();
+            _boot.FieldPlayers.InvadeDelay = 0f;
+            var spot = HuntingGrounds.PositionOf(12);
+            Ground(spot);
+            var player = PrototypeBootstrap.Player;
+            player.Teleport(spot);
+            new GameObject("HUD").AddComponent<ProjectJ.UI.PrototypeHud>();
+            yield return null;
+            var monster = _boot.Spawner.SpawnAt(spot + new Vector3(2f, 0f, 0f));
+            monster.GetComponent<MonsterController>().enabled = false;
+            GameSettings.AutoCombat = true;
+            _boot.FieldPlayers.Tick(); // spawn
+            foreach (var c in FieldPlayersNear(spot)) c.GetComponent<CompanionController>().enabled = false;
+            _boot.FieldPlayers.Tick(); // 침입
+            var invader = _boot.FieldPlayers.Invader;
+            Assert.IsNotNull(invader);
+            yield return null;
+            yield return null;
+            ready(invader, monster);
+        }
+
+        private static void Press(string button)
+        {
+            var go = GameObject.Find(button);
+            Assert.IsNotNull(go, button);
+            go.GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
+        }
+
+        private static void Swing(Combatant invader) =>
+            PrototypeBootstrap.Player.Self.ReceiveDamage(new ProjectJ.Core.Combat.DamageResult(1, false), invader);
+
+        [UnityTest]
+        public IEnumerator InvasionWarning_HoldsAutoHunt_IgnoreResumes_HitAsksAgain()
+        {
+            Combatant invader = null, monster = null;
+            yield return StartInvasion((i, m) => { invader = i; monster = m; });
+            var player = PrototypeBootstrap.Player;
+            Assert.IsNotNull(GameObject.Find("InvasionAlert"));
+            Assert.IsTrue(player.AutoHuntPaused);
+            Assert.IsNull(player.CurrentTarget, "선택 전까지 자동 사냥 일시정지");
+
+            Press("InvasionIgnore");
+            yield return null;
+            yield return null;
+            Assert.IsNull(GameObject.Find("InvasionAlert"));
+            Assert.IsFalse(player.AutoHuntPaused);
+            Assert.IsNotNull(player.CurrentTarget, "자동 사냥 재개");
+
+            Swing(invader);
+            yield return null;
+            yield return null;
+            Assert.IsNotNull(GameObject.Find("InvasionAlert"), "피격 시 다시 경고");
+            Assert.IsFalse(player.AutoHuntPaused);
+            Assert.AreSame(invader, player.CurrentTarget, "8초 자동 반격 유지");
+        }
+
+        [UnityTest]
+        public IEnumerator InvasionWarning_NoAnswer_ResumesAfterTenSeconds()
+        {
+            yield return StartInvasion((i, m) => { });
+            var player = PrototypeBootstrap.Player;
+            Assert.IsTrue(player.AutoHuntPaused);
+            yield return new WaitForSeconds(ProjectJ.Core.Combat.PvpRules.InvasionAnswerSeconds + 0.5f);
+            Assert.IsNull(GameObject.Find("InvasionAlert"));
+            Assert.IsFalse(player.AutoHuntPaused);
+        }
+
+        [UnityTest]
+        public IEnumerator InvasionWarning_Fight_EngagesTheInvader()
+        {
+            Combatant invader = null;
+            yield return StartInvasion((i, m) => invader = i);
+            var player = PrototypeBootstrap.Player;
+            Press("InvasionFight");
+            yield return null;
+            Assert.AreSame(invader, player.EngageTarget);
+            Assert.IsFalse(player.AutoHuntPaused);
+            Assert.IsNull(GameObject.Find("InvasionAlert"));
+        }
+
+        [UnityTest]
+        public IEnumerator InvasionWarning_Flee_Recalls_AndAHitCancelsIt()
+        {
+            Combatant invader = null;
+            yield return StartInvasion((i, m) => invader = i);
+            var player = PrototypeBootstrap.Player;
+            Press("InvasionFlee");
+            Assert.IsTrue(player.IsRecalling, "귀환 시전");
+            Assert.IsFalse(player.AutoHuntPaused);
+            yield return null;
+
+            Swing(invader);
+            Assert.IsFalse(player.IsRecalling, "피격되면 취소");
+            yield return null;
+            Assert.IsNotNull(GameObject.Find("InvasionAlert"), "다시 경고");
+        }
+
         [UnityTest]
         public IEnumerator LowSpot_OnlyFriendly()
         {

@@ -13,6 +13,11 @@ namespace ProjectJ.Core.Combat
         /// <summary>Hunting spots of this level and above are PvP 구역 (적대 플레이어 appear); below is 안전 (초보 보호).</summary>
         public const int MinHostileLevel = 10;
 
+        /// <summary>침입 경고: no answer within this long counts as 무시.</summary>
+        public const float InvasionAnswerSeconds = 10f;
+        /// <summary>침입 경고: how long the same opponent stays quiet (coming back, or after the second warning).</summary>
+        public const float InvasionRewarnSeconds = 60f;
+
         public static float DamageScale(float pvpAttack, float pvpDefense) =>
             Math.Min(MaxScale, Math.Max(MinScale, 1f + pvpAttack - pvpDefense));
 

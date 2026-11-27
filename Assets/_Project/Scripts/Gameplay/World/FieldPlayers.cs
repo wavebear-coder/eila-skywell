@@ -19,7 +19,7 @@ namespace ProjectJ.Gameplay
 
     /// <summary>
     /// PvP 기초: AI 다른 플레이어. 침입: a living 적대 플레이어 near the player starts hunting the player after
-    /// <see cref="InvadeDelay"/> s (침입 경고 on the HUD: 맞서기 / 피하기); it gives up when the player dies, reaches a town or
+    /// <see cref="InvadeDelay"/> s (침입 경고 on the HUD: 교전 / 귀환 / 무시); it gives up when the player dies, reaches a town or
     /// gets more than <see cref="InvadeRange"/> m away, and tries again later. around the hunting spot the player is in. Every spot gets one 호의 플레이어 (hunts monsters,
     /// fights 적대 플레이어); spots from Lv.<see cref="PvpRules.MinHostileLevel"/> also get one 적대 플레이어 (attacks the player,
     /// 호의 플레이어 and monsters). They spawn when the player comes near, despawn far away and come back 45 s after dying.
