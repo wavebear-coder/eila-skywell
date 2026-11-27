@@ -33,6 +33,10 @@ namespace ProjectJ.UI
             title.text = "명예";
             _balance = NewText("Balance", frame, 30, TextAnchor.MiddleLeft);
             Anchor(_balance.rectTransform, new Vector2(0f, 1f), new Vector2(560f, -55f), new Vector2(400f, 60f));
+            var source = NewText("HonorSourceNotice", frame, 22, TextAnchor.MiddleLeft);
+            Anchor(source.rectTransform, new Vector2(0f, 1f), new Vector2(610f, -98f), new Vector2(500f, 30f));
+            source.color = new Color(0.67f, 0.67f, 0.67f);
+            source.text = "PvP 경기장·길드전에서 획득 (준비 중)";
             var close = NewButton(frame, "Close", "닫기", 30, new Color(0.5f, 0.3f, 0.3f), () => SetOpen(false));
             Anchor(close.background.rectTransform, new Vector2(1f, 1f), new Vector2(-100f, -55f), new Vector2(140f, 60f));
 

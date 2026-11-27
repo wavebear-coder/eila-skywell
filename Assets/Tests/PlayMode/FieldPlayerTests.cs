@@ -830,6 +830,7 @@ namespace ProjectJ.Tests.PlayMode
                 if (b.name == "HonorMenuButton") b.onClick.Invoke();
             yield return null;
             Assert.IsTrue(ShowsText($"{entry.Nickname} (Lv.32 사냥터)"), "복수 목록 표시");
+            Assert.IsTrue(ShowsText("PvP 경기장·길드전에서 획득 (준비 중)"), "획득처 안내");
             Press("HonorBuy0");
             Assert.AreEqual(0, _boot.Bag.Honor);
             Assert.AreEqual(had + offer.Count, _boot.Bag.CountOf(offer.ConsumableId));
