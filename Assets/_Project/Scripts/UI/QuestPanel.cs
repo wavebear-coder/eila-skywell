@@ -160,7 +160,7 @@ namespace ProjectJ.UI
                 trt.offsetMax = new Vector2(-150f, -2f);
                 text.supportRichText = true;
                 text.horizontalOverflow = HorizontalWrapMode.Wrap;
-                var state =NewText("State", row.transform, 22, TextAnchor.MiddleRight);
+                var state = NewText("State", row.transform, 22, TextAnchor.MiddleRight);
                 var srt = state.rectTransform;
                 srt.anchorMin = new Vector2(1f, 0f);
                 srt.anchorMax = Vector2.one;
