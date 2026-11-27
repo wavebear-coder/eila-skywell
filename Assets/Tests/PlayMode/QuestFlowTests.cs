@@ -117,6 +117,7 @@ namespace ProjectJ.Tests.PlayMode
             yield return null;
             var book = _boot.QuestBook;
             _boot.Quests.Sanitize(book);
+            LevelTo(LevelCurve.MaxLevel); // every sub open, so every 설명 is on screen
             _boot.Quests.SubDone[book.Sub.FindIndex(q => q.Id == "sub_z1_towns")] = true;
             foreach (var b in Resources.FindObjectsOfTypeAll<UnityEngine.UI.Button>())
                 if (b.name == "QuestMenuButton") b.onClick.Invoke();
@@ -157,6 +158,61 @@ namespace ProjectJ.Tests.PlayMode
                 float height = story.cachedTextGeneratorForLayout.GetPreferredHeight(q.Story, settings) / story.pixelsPerUnit;
                 Assert.LessOrEqual(height, lineHeight * 2.6f, $"{q.Id}: at most two lines");
                 Assert.LessOrEqual(height, story.rectTransform.rect.height, $"{q.Id}: not cut off");
+            }
+        }
+
+        private static void LevelTo(int level)
+        {
+            var progression = Player.GetComponent<PlayerProgression>();
+            long need = 0;
+            for (int lv = progression.Level; lv < level; lv++) need += LevelCurve.ExpToNext(lv);
+            progression.GainExp(need);
+            Assert.AreEqual(level, progression.Level);
+        }
+
+        [UnityTest]
+        public IEnumerator LockedSubs_HideTheirStory_UntilTheLevelIsReached()
+        {
+            yield return Boot();
+            new GameObject("HUD").AddComponent<ProjectJ.UI.PrototypeHud>();
+            yield return null;
+            var book = _boot.QuestBook;
+            var buttons = Resources.FindObjectsOfTypeAll<UnityEngine.UI.Button>();
+            var open = System.Array.Find(buttons, b => b.name == "QuestMenuButton");
+            open.onClick.Invoke();
+            yield return null;
+            var content = System.Array.Find(Object.FindObjectsByType<UnityEngine.UI.ScrollRect>(FindObjectsSortMode.None),
+                s => s.name == "SubView").content;
+
+            Transform Row(QuestDef q)
+            {
+                for (int i = 0; i < book.Sub.Count; i++)
+                {
+                    var row = content.Find($"Sub{i}");
+                    string t = row.Find("Text").GetComponent<UnityEngine.UI.Text>().text;
+                    if (t.StartsWith($"{q.Title}  <size") || t.StartsWith($"<color=#888888>{q.Title}</color>")) return row;
+                }
+                Assert.Fail($"no row for {q.Id}");
+                return null;
+            }
+
+            string TextOf(QuestDef q) => Row(q).Find("Text").GetComponent<UnityEngine.UI.Text>().text;
+
+            foreach (var q in book.Sub) // Lv.1: all locked
+            {
+                StringAssert.DoesNotContain(q.Story, TextOf(q), q.Id);
+                StringAssert.Contains(q.Objective, TextOf(q), q.Id);
+                StringAssert.Contains(QuestCatalog.RewardText(q.Reward), TextOf(q), q.Id);
+                StringAssert.Contains($"Lv.{q.Level}", Row(q).Find("State").GetComponent<UnityEngine.UI.Text>().text, q.Id);
+            }
+
+            LevelTo(75);
+            open.onClick.Invoke(); // reopening refreshes
+            yield return null;
+            foreach (var q in book.Sub)
+            {
+                if (q.Level <= 75) StringAssert.Contains(q.Story, TextOf(q), q.Id);
+                else StringAssert.DoesNotContain(q.Story, TextOf(q), q.Id);
             }
         }
 

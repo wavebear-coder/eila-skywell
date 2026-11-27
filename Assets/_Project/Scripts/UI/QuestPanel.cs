@@ -232,8 +232,10 @@ namespace ProjectJ.UI
                 bool subDone = log.SubDone[n], subLocked = !subDone && log.SubLocked(book, n, level);
                 _subBg[i].color = subDone ? CardDone : subLocked ? CardLocked : Card;
                 string head = subLocked ? $"<color=#888888>{sub.Title}</color>" : sub.Title;
+                // A locked quest keeps its 설명 to itself: later ones give the story away.
+                string story = subLocked ? "" : $"<size=18><color=#BBBBBB>{sub.Story}</color></size>\n";
                 _subText[i].text = $"{head}  <size=18><color=#AAAAAA>{sub.Objective}</color></size>\n" +
-                                   $"<size=18><color={(subLocked ? "#666666" : "#BBBBBB")}>{sub.Story}</color></size>\n" +
+                                   story +
                                    $"<size=18><color={(subLocked ? "#666666" : "#8FD3FF")}>보상: {QuestCatalog.RewardText(sub.Reward)}</color></size>";
                 _subState[i].text = subDone ? "<color=#7FE08A>완료</color>"
                     : subLocked ? $"<color=#FF8A7A>Lv.{sub.Level}</color>"
