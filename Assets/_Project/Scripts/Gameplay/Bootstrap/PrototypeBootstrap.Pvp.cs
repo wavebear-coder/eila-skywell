@@ -8,8 +8,10 @@ namespace ProjectJ.Gameplay
     {
         public RepeatDeathGuard DeathGuard { get; } = new RepeatDeathGuard();
 
-        /// <summary>Raised when the protection starts (spot level).</summary>
-        public event System.Action<int> PvpProtectionStarted;
+        /// <summary>Raised when the protection starts (opponent's name).</summary>
+        public event System.Action<string> PvpProtectionStarted;
+
+        private string _protectedId, _protectedName;
 
         /// <summary>Raised when the player earns 명예 (amount, opponent).</summary>
         public event System.Action<int, FieldPlayer> HonorGained;
@@ -20,8 +22,11 @@ namespace ProjectJ.Gameplay
             PayHonor(victim, killer);
             if (victim != Player.Self || !victim.KilledByPlayer) return;
             RecordRevenge(killer);
-            int spot = HuntingGrounds.NearestSpot(victim.transform.position).Level;
-            if (DeathGuard.RecordDeath(victim.KillerPlayerId, spot, Time.time)) PvpProtectionStarted?.Invoke(spot);
+            if (!DeathGuard.RecordDeath(victim.KillerPlayerId, Time.time)) return;
+            var opponent = killer.GetComponent<FieldPlayer>();
+            _protectedId = victim.KillerPlayerId;
+            _protectedName = opponent != null ? opponent.DisplayName : "상대";
+            PvpProtectionStarted?.Invoke(_protectedName);
         }
 
         /// <summary>복수 목록 of this save.</summary>
@@ -55,14 +60,16 @@ namespace ProjectJ.Gameplay
             if (honor > 0) HonorGained?.Invoke(honor, opponent);
         }
 
-        /// <summary>Seconds of PvP 보호 the player has at <paramref name="p"/> (0 = none).</summary>
-        public float PvpProtectionAt(Vector3 p) =>
-            DeathGuard.AnyActive(Time.time) ? DeathGuard.Remaining(HuntingGrounds.NearestSpot(p).Level, Time.time) : 0f;
+        /// <summary>The newest PvP 보호: seconds left (0 = none) and against whom.</summary>
+        public float PvpProtectionLeft(out string opponentName)
+        {
+            opponentName = _protectedName;
+            return DeathGuard.Remaining(_protectedId, Time.time);
+        }
 
         /// <summary>
-        /// True when PvP 보호 stops a fight between the player and <paramref name="a"/> / <paramref name="b"/>, in either
-        /// direction: the player stands in a protected spot, or the opponent belongs to that spot (chasing out of it
-        /// doesn't end the protection against them).
+        /// True when PvP 보호 stops a fight between the player and one opponent who killed them repeatedly, in either
+        /// direction. Position doesn't matter; 동료 are not covered.
         /// </summary>
         public bool IsPvpProtected(Combatant a, Combatant b)
         {
@@ -70,9 +77,8 @@ namespace ProjectJ.Gameplay
             var me = Player.Self;
             var other = a == me ? b : b == me ? a : null;
             if (other == null) return false;
-            if (PvpProtectionAt(me.transform.position) > 0f) return true;
             var opponent = other.GetComponent<FieldPlayer>();
-            return opponent != null && DeathGuard.Remaining(opponent.Level, Time.time) > 0f;
+            return opponent != null && DeathGuard.Remaining(opponent.Id, Time.time) > 0f;
         }
     }
 }

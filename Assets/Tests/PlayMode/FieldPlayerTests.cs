@@ -594,7 +594,7 @@ namespace ProjectJ.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator SecondDeathBySameOpponent_ProtectsBothWays_InThatSpot()
+        public IEnumerator SecondDeathBySameOpponent_ProtectsBothWays_AgainstThatOpponentOnly()
         {
             yield return Boot();
             var hostile = HostileAtPvpSpot(out var spot);
@@ -611,7 +611,8 @@ namespace ProjectJ.Tests.PlayMode
             }
             player.Teleport(spot);
             hostile.transform.position = spot + new Vector3(2f, 0f, 0f);
-            Assert.Greater(_boot.PvpProtectionAt(spot), 299f - 5f);
+            Assert.Greater(_boot.PvpProtectionLeft(out string from), 299f - 5f);
+            Assert.AreEqual(hostile.GetComponent<FieldPlayer>().DisplayName, from);
 
             float mine = player.Self.Health, theirs = hostile.Health;
             player.Self.ReceiveDamage(new ProjectJ.Core.Combat.DamageResult(50, false), hostile);
@@ -620,14 +621,25 @@ namespace ProjectJ.Tests.PlayMode
             Assert.AreEqual(theirs, hostile.Health, "공격도 불가");
             Assert.IsFalse(player.Engage(hostile));
             yield return new WaitForSeconds(0.6f);
-            Assert.IsTrue(ShowsText("PvP 보호 "), "남은 시간 HUD");
+            Assert.IsTrue(ShowsText($"{from} 보호 "), "남은 시간 HUD");
 
             var other = HuntingGrounds.PositionOf(40);
-            Assert.AreEqual(0f, _boot.PvpProtectionAt(other), "다른 사냥터는 보호 없음");
             Ground(other);
             player.Teleport(other);
             hostile.transform.position = other + new Vector3(2f, 0f, 0f);
-            Assert.IsTrue(Combatant.PvpBlocked(player.Self, hostile), "보호를 만든 상대는 따라와도 공격 불가");
+            Assert.IsTrue(Combatant.PvpBlocked(player.Self, hostile), "그 상대는 어디서든 공격 불가");
+
+            _boot.FieldPlayers.enabled = true;
+            _boot.FieldPlayers.Tick(); // the Lv.40 pair
+            Combatant another = null;
+            foreach (var c in FieldPlayersNear(other))
+            {
+                var tag = c.GetComponent<FieldPlayer>();
+                if (tag.Hostile && tag.Level == 40) another = c;
+            }
+            Assert.IsNotNull(another);
+            another.transform.position = other + new Vector3(-2f, 0f, 0f);
+            Assert.IsFalse(Combatant.PvpBlocked(player.Self, another), "다른 상대는 그대로");
         }
 
         [UnityTest]

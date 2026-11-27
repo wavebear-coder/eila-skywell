@@ -60,7 +60,8 @@ namespace ProjectJ.UI
         private bool? _wasInPvp;
         private const float PvpToastCooldown = 15f;
         private float _nextPvpToast;
-        private bool _protectionToast;
+        /// <summary>Opponent name of a protection that just started (null = nothing to announce).</summary>
+        private string _protectionToast;
         private PrototypeBootstrap _protectionSource;
         private Image _hurtVignette, _recallFill, _recallBg;
         private float _hurtAt = -10f, _bannerAt = -10f;
@@ -276,7 +277,7 @@ namespace ProjectJ.UI
             if (target != null && target == _player && result.Amount > 0) _hurtAt = Time.unscaledTime;
         }
 
-        private void OnProtectionStarted(int spotLevel) => _protectionToast = true;
+        private void OnProtectionStarted(string opponentName) => _protectionToast = opponentName;
 
         private void OnHonorGained(int honor, FieldPlayer opponent) =>
             Toast($"명예 +{honor}  ({opponent.DisplayName} 처치)", new Color(1f, 0.85f, 0.4f));
@@ -477,15 +478,15 @@ namespace ProjectJ.UI
             _wasSafe = safe;
             string label = safe ? $"<color=#8CFFA0>안전 지대</color>  ·  {area}" : $"<color=#FF7A68>위험 지대</color>  ·  {area}";
             bool? pvp = boot.PvpStateAt(_controller.transform.position);
-            // 연속 사망 보호 replaces "PvP 가능" with the time left.
-            int guard = pvp == true ? Mathf.CeilToInt(boot.PvpProtectionAt(_controller.transform.position)) : 0;
-            if (guard > 0) label += $"  ·  <color=#8CFFA0>PvP 보호 {guard / 60}:{guard % 60:00}</color>";
-            else if (pvp.HasValue) label += pvp.Value ? "  ·  <color=#FFB35A>PvP 가능</color>" : "  ·  <color=#8CD8FF>PvP 불가</color>";
-            if (_protectionToast)
+            if (pvp.HasValue) label += pvp.Value ? "  ·  <color=#FFB35A>PvP 가능</color>" : "  ·  <color=#8CD8FF>PvP 불가</color>";
+            // 연속 사망 보호: time left against that opponent, wherever the player is.
+            int guard = Mathf.CeilToInt(boot.PvpProtectionLeft(out string guardedFrom));
+            if (guard > 0) label += $"  ·  <color=#8CFFA0>{guardedFrom} 보호 {guard / 60}:{guard % 60:00}</color>";
+            if (_protectionToast != null)
             {
-                _protectionToast = false;
-                Toast($"연속 처치 보호: 이 사냥터에서 {Mathf.RoundToInt(ProjectJ.Core.Combat.PvpRules.ProtectionSeconds / 60f)}분 동안 PvP가 막힙니다",
+                Toast($"연속 처치 보호: {_protectionToast}와(과) {Mathf.RoundToInt(ProjectJ.Core.Combat.PvpRules.ProtectionSeconds / 60f)}분 동안 서로 공격할 수 없습니다",
                     new Color(0.55f, 1f, 0.65f));
+                _protectionToast = null;
             }
             bool inPvp = pvp == true;
             // Walking along the border must not repeat the notice.
