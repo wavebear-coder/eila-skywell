@@ -205,6 +205,7 @@ namespace ProjectJ.Gameplay
         {
             Core.Missions.MissionEvents.Reported -= OnMissionEvent;
             Combatant.AnyDied -= OnAnyDiedForMissions;
+            Combatant.AnyDied -= OnAnyDiedForPvp;
             Core.Quests.QuestEvents.Reported -= OnQuestEvent;
             if (_dirty) SaveNow();
             GameSettings.FrameRateChanged -= ApplyFrameRate;
@@ -663,6 +664,7 @@ namespace ProjectJ.Gameplay
             Missions.Changed += MarkDirty;
             Core.Missions.MissionEvents.Reported += OnMissionEvent;
             Combatant.AnyDied += OnAnyDiedForMissions;
+            Combatant.AnyDied += OnAnyDiedForPvp;
             Quests.Sanitize(QuestBook);
             Quests.Changed += MarkDirty;
             Core.Quests.QuestEvents.Reported += OnQuestEvent;

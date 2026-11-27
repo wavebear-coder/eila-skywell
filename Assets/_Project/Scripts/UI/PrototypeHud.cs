@@ -57,6 +57,8 @@ namespace ProjectJ.UI
         private Text _nameText, _hpText, _expText, _mechanicText, _autoText;
         private Text _locationText, _bannerText, _recallText;
         private bool? _wasInPvp;
+        private bool _protectionToast;
+        private PrototypeBootstrap _protectionSource;
         private Image _hurtVignette, _recallFill, _recallBg;
         private float _hurtAt = -10f, _bannerAt = -10f;
         private GameObject _recallBar;
@@ -428,6 +430,11 @@ namespace ProjectJ.UI
         {
             var boot = PrototypeBootstrap.Instance;
             if (boot == null || _controller == null) return;
+            if (_protectionSource != boot)
+            {
+                _protectionSource = boot;
+                boot.PvpProtectionStarted += _ => _protectionToast = true;
+            }
             UpdateBannerFade();
             UpdateRecall(boot);
             if (Time.unscaledTime < _nextLocationTick) return;
@@ -450,7 +457,15 @@ namespace ProjectJ.UI
             _wasSafe = safe;
             string label = safe ? $"<color=#8CFFA0>안전 지대</color>  ·  {area}" : $"<color=#FF7A68>위험 지대</color>  ·  {area}";
             bool? pvp = boot.PvpStateAt(_controller.transform.position);
-            if (pvp.HasValue) label += pvp.Value ? "  ·  <color=#FFB35A>PvP 가능</color>" : "  ·  <color=#8CD8FF>PvP 불가</color>";
+            // 연속 사망 보호 replaces "PvP 가능" with the time left.
+            int guard = pvp == true ? Mathf.CeilToInt(boot.PvpProtectionAt(_controller.transform.position)) : 0;
+            if (guard > 0) label += $"  ·  <color=#8CFFA0>PvP 보호 {guard / 60}:{guard % 60:00}</color>";
+            else if (pvp.HasValue) label += pvp.Value ? "  ·  <color=#FFB35A>PvP 가능</color>" : "  ·  <color=#8CD8FF>PvP 불가</color>";
+            if (_protectionToast)
+            {
+                _protectionToast = false;
+                Toast("연속 처치 보호: 이 사냥터에서 5분 동안 PvP가 막힙니다", new Color(0.55f, 1f, 0.65f));
+            }
             bool inPvp = pvp == true;
             if (_wasInPvp == false && inPvp) Toast("PvP 가능 지역에 들어섰습니다", new Color(1f, 0.7f, 0.35f));
             _wasInPvp = inPvp;

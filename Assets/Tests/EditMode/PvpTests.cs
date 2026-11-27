@@ -105,6 +105,31 @@ namespace ProjectJ.Tests.EditMode
         }
 
         [Test]
+        public void RepeatDeath_TwoBySameOpponentInTenMinutes_ProtectsThatSpot()
+        {
+            var g = new RepeatDeathGuard();
+            Assert.IsFalse(g.RecordDeath("rival:32", 32, 0f));
+            Assert.IsFalse(g.RecordDeath("rival:33", 32, 1f), "다른 상대");
+            Assert.IsTrue(g.RecordDeath("rival:32", 32, 599f));
+            Assert.AreEqual(PvpRules.ProtectionSeconds, g.Remaining(32, 599f), 1e-3f);
+            Assert.AreEqual(0f, g.Remaining(33, 599f), "그 사냥터만");
+            Assert.AreEqual(1f, g.Remaining(32, 898f), 1e-3f);
+            Assert.AreEqual(0f, g.Remaining(32, 899f));
+            Assert.IsFalse(g.AnyActive(899f));
+            Assert.IsFalse(g.RecordDeath("rival:32", 32, 900f), "보호 뒤에는 처음부터");
+        }
+
+        [Test]
+        public void RepeatDeath_OutsideWindowOrUnknownKiller_NotCounted()
+        {
+            var g = new RepeatDeathGuard();
+            g.RecordDeath("rival:32", 32, 0f);
+            Assert.IsFalse(g.RecordDeath("rival:32", 32, PvpRules.RepeatDeathWindowSeconds));
+            Assert.IsFalse(g.RecordDeath(null, 32, 700f));
+            Assert.IsFalse(g.RecordDeath(null, 32, 701f));
+        }
+
+        [Test]
         public void Hostiles_OnlyFromLevelThirty()
         {
             Assert.IsFalse(PvpRules.SpotHasHostile(1));

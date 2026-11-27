@@ -18,6 +18,11 @@ namespace ProjectJ.Core.Combat
         /// <summary>침입 경고: how long the same opponent stays quiet (coming back, or after the second warning).</summary>
         public const float InvasionRewarnSeconds = 60f;
 
+        /// <summary>연속 사망 보호: this many deaths by the same opponent within the window start the protection.</summary>
+        public const int RepeatDeathCount = 2;
+        public const float RepeatDeathWindowSeconds = 600f;
+        public const float ProtectionSeconds = 300f;
+
         public static float DamageScale(float pvpAttack, float pvpDefense) =>
             Math.Min(MaxScale, Math.Max(MinScale, 1f + pvpAttack - pvpDefense));
 

@@ -116,7 +116,8 @@ namespace ProjectJ.Gameplay
         /// </summary>
         public static bool PvpBlocked(Combatant a, Combatant b) =>
             a != null && b != null && PvpRules.IsPvp(a.IsCharacter, b.IsCharacter, a._team == b._team) &&
-            (!HuntingGrounds.InPvpArea(a.transform.position) || !HuntingGrounds.InPvpArea(b.transform.position));
+            (!HuntingGrounds.InPvpArea(a.transform.position) || !HuntingGrounds.InPvpArea(b.transform.position) ||
+             (PrototypeBootstrap.Instance != null && PrototypeBootstrap.Instance.IsPvpProtected(a, b)));
 
         public bool CanMove => !IsDead && Status.CanMove(Time.time);
         public bool CanAct => !IsDead && Status.CanAct(Time.time);

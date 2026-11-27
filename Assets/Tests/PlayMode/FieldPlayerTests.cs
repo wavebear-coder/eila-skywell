@@ -594,6 +594,43 @@ namespace ProjectJ.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator SecondDeathBySameOpponent_ProtectsBothWays_InThatSpot()
+        {
+            yield return Boot();
+            var hostile = HostileAtPvpSpot(out var spot);
+            var player = PrototypeBootstrap.Player;
+            new GameObject("HUD").AddComponent<ProjectJ.UI.PrototypeHud>();
+            yield return null;
+
+            for (int death = 1; death <= 2; death++)
+            {
+                player.Teleport(spot);
+                player.Self.ReceiveDamage(new ProjectJ.Core.Combat.DamageResult(1_000_000, false), hostile);
+                Assert.IsTrue(player.Self.IsDead, $"death {death}");
+                Assert.IsTrue(player.RespawnInTown());
+            }
+            player.Teleport(spot);
+            hostile.transform.position = spot + new Vector3(2f, 0f, 0f);
+            Assert.Greater(_boot.PvpProtectionAt(spot), 299f - 5f);
+
+            float mine = player.Self.Health, theirs = hostile.Health;
+            player.Self.ReceiveDamage(new ProjectJ.Core.Combat.DamageResult(50, false), hostile);
+            hostile.ReceiveDamage(new ProjectJ.Core.Combat.DamageResult(50, false), player.Self);
+            Assert.AreEqual(mine, player.Self.Health, "면역 중 피격 없음");
+            Assert.AreEqual(theirs, hostile.Health, "공격도 불가");
+            Assert.IsFalse(player.Engage(hostile));
+            yield return new WaitForSeconds(0.6f);
+            Assert.IsTrue(ShowsText("PvP 보호 "), "남은 시간 HUD");
+
+            var other = HuntingGrounds.PositionOf(40);
+            Assert.AreEqual(0f, _boot.PvpProtectionAt(other), "다른 사냥터는 보호 없음");
+            Ground(other);
+            player.Teleport(other);
+            hostile.transform.position = other + new Vector3(2f, 0f, 0f);
+            Assert.IsTrue(Combatant.PvpBlocked(player.Self, hostile), "보호를 만든 상대는 따라와도 공격 불가");
+        }
+
+        [UnityTest]
         public IEnumerator LowSpot_OnlyFriendly()
         {
             yield return Boot();
