@@ -708,25 +708,103 @@ namespace ProjectJ.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator KillingHostile_PaysHonor_OnlyForThePlayersOwnKill()
+        public IEnumerator FieldPkKill_PaysNoHonor_ContentEntryPointDoes()
         {
             yield return Boot();
-            var hostile = HostileAtPvpSpot(out var spot);
+            var hostile = HostileAtPvpSpot(out _);
             var self = PrototypeBootstrap.Player.Self;
             int level = self.GetComponent<PlayerProgression>().Level;
             _boot.Bag.HonorLog.Clear();
-            int before = _boot.Bag.Honor;
-            hostile.ReceiveDamage(new ProjectJ.Core.Combat.DamageResult(1_000_000, false), self);
-            Assert.AreEqual(before + ProjectJ.Core.Combat.HonorRules.Reward(32, level), _boot.Bag.Honor);
+            int before = _boot.Bag.Honor, raised = 0;
+            _boot.HonorGained += (amount, name) => raised++;
 
-            Combatant friendly = null;
+            hostile.ReceiveDamage(new ProjectJ.Core.Combat.DamageResult(1_000_000, false), self);
+            yield return null;
+            Assert.IsTrue(hostile.IsDead);
+            Assert.AreEqual(before, _boot.Bag.Honor, "필드 PK: 명예 0");
+            Assert.AreEqual(0, _boot.Bag.HonorLog.Count);
+            Assert.AreEqual(0, raised);
+
+            int paid = _boot.GrantHonor(ProjectJ.Core.Combat.HonorSource.Arena, "rival:32", 32, "상대");
+            Assert.AreEqual(ProjectJ.Core.Combat.HonorRules.Reward(32, level), paid);
+            Assert.AreEqual(before + paid, _boot.Bag.Honor);
+            Assert.AreEqual(1, raised);
+        }
+
+        /// <summary>The leak places of 지시서 §0.2, checked on real hits and 침입 rather than on the area function alone.</summary>
+        [UnityTest]
+        public IEnumerator LeakPlaces_BlockHitsAndTargeting()
+        {
+            yield return Boot();
+            var hostile = HostileAtPvpSpot(out _);
+            var player = PrototypeBootstrap.Player;
+            var gap = new Vector3(91f, 0f, HuntingGrounds.PositionOf(14).z);
+            var emptyCell = new Vector3(60f, 0f, HuntingGrounds.PositionOf(30).z);
+            var road = Vector3.Lerp(HuntingGrounds.PositionOf(29), HuntingGrounds.PositionOf(30), 0.5f);
+            foreach (var p in new[] { gap, emptyCell, road })
+            {
+                Ground(p);
+                player.Teleport(p);
+                hostile.transform.position = p + new Vector3(2f, 0f, 0f);
+                player.Self.HealToFull();
+                float mine = player.Self.Health, theirs = hostile.Health;
+                player.Self.ReceiveDamage(new ProjectJ.Core.Combat.DamageResult(5, false), hostile);
+                hostile.ReceiveDamage(new ProjectJ.Core.Combat.DamageResult(5, false), player.Self);
+                Assert.AreEqual(mine, player.Self.Health, $"{p} 피격 없음");
+                Assert.AreEqual(theirs, hostile.Health, $"{p} 공격 불가");
+                Assert.IsFalse(player.Engage(hostile), $"{p} 지정 불가");
+            }
+        }
+
+        /// <summary>2구역 is open everywhere: roads and empty ground included.</summary>
+        [Test]
+        public void LaterZones_AllowPvpOnEmptyGroundAndRoads()
+        {
+            float x = HuntingGrounds.Zones[1].X;
+            foreach (var p in new[]
+            {
+                new Vector3(x, 0f, HuntingGrounds.NorthHighwayZ),
+                new Vector3(x, 0f, HuntingGrounds.SouthHighwayZ),
+                new Vector3(HuntingGrounds.LaneXOf(1), 0f, 0f),
+                new Vector3(x + HuntingGrounds.ZoneSpacing * 0.5f, 0f, 0f),
+            })
+                Assert.IsTrue(HuntingGrounds.InPvpArea(p), p.ToString());
+        }
+
+        [UnityTest]
+        public IEnumerator RepeatDeathProtection_NotAfterOne_StopsInvasion_LeavesCompanionsOut()
+        {
+            yield return Boot();
+            _boot.FieldPlayers.InvadeDelay = 0f;
+            var spot = HuntingGrounds.PositionOf(32);
+            Ground(spot);
+            var player = PrototypeBootstrap.Player;
+            player.Teleport(spot);
+            _boot.FieldPlayers.Tick(); // spawn
+            Combatant hostile = null, friendly = null;
             foreach (var c in FieldPlayersNear(spot))
-                if (!c.GetComponent<FieldPlayer>().Hostile) friendly = c;
+                if (c.GetComponent<FieldPlayer>().Hostile) hostile = c;
+                else friendly = c;
+            Assert.IsNotNull(hostile);
             Assert.IsNotNull(friendly);
-            hostile.Revive();
-            int after = _boot.Bag.Honor;
-            hostile.ReceiveDamage(new ProjectJ.Core.Combat.DamageResult(1_000_000, false), friendly);
-            Assert.AreEqual(after, _boot.Bag.Honor, "호의 플레이어의 처치는 제외");
+            hostile.GetComponent<CompanionController>().enabled = false;
+            friendly.GetComponent<CompanionController>().enabled = false;
+            _boot.FieldPlayers.enabled = false;
+
+            for (int death = 1; death <= 2; death++)
+            {
+                player.Teleport(spot);
+                hostile.transform.position = spot + new Vector3(2f, 0f, 0f);
+                player.Self.ReceiveDamage(new ProjectJ.Core.Combat.DamageResult(1_000_000, false), hostile);
+                Assert.IsTrue(player.RespawnInTown());
+                player.Teleport(spot);
+                Assert.AreEqual(death == 2, Combatant.PvpBlocked(player.Self, hostile), $"after death {death}");
+            }
+
+            _boot.FieldPlayers.Tick();
+            Assert.IsNull(_boot.FieldPlayers.Invader, "보호 중인 상대는 침입하지 않음");
+            friendly.transform.position = spot + new Vector3(-2f, 0f, 0f);
+            Assert.IsFalse(Combatant.PvpBlocked(friendly, hostile), "동료·호의 플레이어는 보호 대상 아님");
         }
 
         [UnityTest]

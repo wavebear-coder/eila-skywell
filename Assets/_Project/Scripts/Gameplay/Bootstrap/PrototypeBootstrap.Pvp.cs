@@ -13,8 +13,8 @@ namespace ProjectJ.Gameplay
 
         private string _protectedId, _protectedName;
 
-        /// <summary>Raised when the player earns 명예 (amount, opponent).</summary>
-        public event System.Action<int, FieldPlayer> HonorGained;
+        /// <summary>Raised when the player earns 명예 (amount, opponent's name).</summary>
+        public event System.Action<int, string> HonorGained;
 
         private void OnAnyDiedForPvp(Combatant victim, Combatant killer)
         {
@@ -48,16 +48,27 @@ namespace ProjectJ.Gameplay
             Bag.NotifyChanged(); // marks the save dirty
         }
 
-        /// <summary>명예 only for the player's own last hit on a 적대 플레이어 (동료 and 호의 플레이어 kills don't count).</summary>
+        /// <summary>The player's own last hit on a 적대 플레이어 out in the field.</summary>
         private void PayHonor(Combatant victim, Combatant killer)
         {
             if (killer == null || killer != Player.Self) return;
             var opponent = victim.GetComponent<FieldPlayer>();
             if (opponent == null || !opponent.Hostile) return;
-            var progression = Player.GetComponent<PlayerProgression>();
-            if (progression == null) return;
-            int honor = Bag.AwardHonor(opponent.Id, opponent.Level, progression.Level, System.DateTimeOffset.UtcNow.ToUnixTimeSeconds());
-            if (honor > 0) HonorGained?.Invoke(honor, opponent);
+            GrantHonor(HonorSource.FieldPk, opponent.Id, opponent.Level, opponent.DisplayName);
+        }
+
+        /// <summary>
+        /// The one way 명예 is earned: PvP content calls this for the player's kill with its own <paramref name="source"/>.
+        /// Returns the amount paid (0 for 필드 PK — see <see cref="HonorRules.Pays"/>).
+        /// </summary>
+        public int GrantHonor(HonorSource source, string opponentId, int opponentLevel, string opponentName)
+        {
+            var progression = Player != null ? Player.GetComponent<PlayerProgression>() : null;
+            if (progression == null) return 0;
+            int honor = Bag.AwardHonor(source, opponentId, opponentLevel, progression.Level,
+                System.DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+            if (honor > 0) HonorGained?.Invoke(honor, opponentName);
+            return honor;
         }
 
         /// <summary>The newest PvP 보호: seconds left (0 = none) and against whom.</summary>

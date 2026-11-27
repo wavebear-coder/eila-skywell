@@ -153,11 +153,12 @@ namespace ProjectJ.Tests.EditMode
         public void Honor_ThreePerOpponentPerHour_UnknownOpponentNothing()
         {
             var bag = new ProjectJ.Core.Items.Inventory();
-            for (int i = 0; i < 3; i++) Assert.AreEqual(10, bag.AwardHonor("rival:32", 32, 32, 1000 + i));
-            Assert.AreEqual(0, bag.AwardHonor("rival:32", 32, 32, 1100), "1시간 3회");
-            Assert.AreEqual(10, bag.AwardHonor("rival:33", 33, 33, 1100), "다른 상대");
-            Assert.AreEqual(10, bag.AwardHonor("rival:32", 32, 32, 1000 + HonorRules.WindowSeconds), "첫 지급 후 1시간");
-            Assert.AreEqual(0, bag.AwardHonor(null, 32, 32, 9999));
+            const HonorSource arena = HonorSource.Arena;
+            for (int i = 0; i < 3; i++) Assert.AreEqual(10, bag.AwardHonor(arena, "rival:32", 32, 32, 1000 + i));
+            Assert.AreEqual(0, bag.AwardHonor(arena, "rival:32", 32, 32, 1100), "1시간 3회");
+            Assert.AreEqual(10, bag.AwardHonor(arena, "rival:33", 33, 33, 1100), "다른 상대");
+            Assert.AreEqual(10, bag.AwardHonor(arena, "rival:32", 32, 32, 1000 + HonorRules.WindowSeconds), "첫 지급 후 1시간");
+            Assert.AreEqual(0, bag.AwardHonor(arena, null, 32, 32, 9999));
             Assert.AreEqual(50, bag.Honor);
             Assert.IsFalse(bag.TrySpendHonor(51));
             Assert.IsTrue(bag.TrySpendHonor(50));
@@ -182,7 +183,7 @@ namespace ProjectJ.Tests.EditMode
         public void Save_V5_HonorSurvivesJsonRoundTrip()
         {
             var data = new ProjectJ.Core.Save.SaveData();
-            data.Bag.AwardHonor("rival:32", 32, 30, 5000);
+            data.Bag.AwardHonor(HonorSource.Arena, "rival:32", 32, 30, 5000);
             var back = UnityEngine.JsonUtility.FromJson<ProjectJ.Core.Save.SaveData>(UnityEngine.JsonUtility.ToJson(data));
             ProjectJ.Core.Save.SaveRules.Migrate(back);
             ProjectJ.Core.Save.SaveRules.Sanitize(back);
@@ -230,6 +231,35 @@ namespace ProjectJ.Tests.EditMode
             ProjectJ.Core.Save.SaveRules.Sanitize(back);
             Assert.AreEqual("흑철", back.Revenge.Entries[0].Nickname);
             Assert.AreEqual(RevengeList.MaxEntries, back.Revenge.Entries.Count);
+        }
+
+        [Test]
+        public void Honor_FieldPkPaysNothing_ContentSourcesPay_SavedHonorStays()
+        {
+            Assert.IsFalse(HonorRules.Pays(HonorSource.FieldPk));
+            Assert.IsTrue(HonorRules.Pays(HonorSource.Arena));
+            Assert.IsTrue(HonorRules.Pays(HonorSource.GuildWar));
+            Assert.IsFalse(HonorRules.Pays((HonorSource)99), "허용 목록에 없는 출처");
+
+            var bag = new ProjectJ.Core.Items.Inventory { Honor = 40 }; // earned before the change
+            Assert.AreEqual(0, bag.AwardHonor(HonorSource.FieldPk, "rival:32", 90, 1, 1000));
+            Assert.AreEqual(40, bag.Honor);
+            Assert.AreEqual(0, bag.HonorLog.Count, "필드 처치는 지급 횟수에도 넣지 않음");
+            Assert.AreEqual(10, bag.AwardHonor(HonorSource.GuildWar, "rival:32", 32, 32, 1000));
+            Assert.AreEqual(50, bag.Honor);
+        }
+
+        [Test]
+        public void Invasion_UnansweredThenLeft_StaysQuietOnReturn_ButAHitAsksAgain()
+        {
+            var p = new InvasionPrompt();
+            p.Tick("rival:32", 0f);
+            p.Tick(null, 3f); // left the PvP area without answering
+            p.Tick("rival:32", 23f);
+            Assert.IsFalse(p.Visible || p.HoldsAutoHunt);
+            p.Hit(24f);
+            Assert.IsTrue(p.Visible);
+            Assert.IsFalse(p.HoldsAutoHunt);
         }
 
         [Test]

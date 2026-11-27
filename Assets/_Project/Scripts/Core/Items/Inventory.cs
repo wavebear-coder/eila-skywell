@@ -254,12 +254,12 @@ namespace ProjectJ.Core.Items
         }
 
         /// <summary>
-        /// Pays 명예 for killing <paramref name="opponentId"/> (see <see cref="Combat.HonorRules"/>). Returns the amount;
-        /// 0 without an opponent id or past the hourly limit.
+        /// Pays 명예 for killing <paramref name="opponentId"/> in <paramref name="source"/> (see <see cref="Combat.HonorRules"/>).
+        /// Returns the amount; 0 for a source that doesn't pay, without an opponent id or past the hourly limit.
         /// </summary>
-        public int AwardHonor(string opponentId, int opponentLevel, int myLevel, long nowUnix)
+        public int AwardHonor(Combat.HonorSource source, string opponentId, int opponentLevel, int myLevel, long nowUnix)
         {
-            if (opponentId == null) return 0;
+            if (!Combat.HonorRules.Pays(source) || opponentId == null) return 0;
             // Entries older than the window go; so do ones far in the future (clock moved back).
             HonorLog.RemoveAll(a => a == null || Math.Abs(nowUnix - a.At) >= Combat.HonorRules.WindowSeconds);
             int paid = 0;

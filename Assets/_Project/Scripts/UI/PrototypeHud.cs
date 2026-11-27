@@ -279,8 +279,8 @@ namespace ProjectJ.UI
 
         private void OnProtectionStarted(string opponentName) => _protectionToast = opponentName;
 
-        private void OnHonorGained(int honor, FieldPlayer opponent) =>
-            Toast($"명예 +{honor}  ({opponent.DisplayName} 처치)", new Color(1f, 0.85f, 0.4f));
+        private void OnHonorGained(int honor, string opponentName) =>
+            Toast($"명예 +{honor}  ({opponentName} 처치)", new Color(1f, 0.85f, 0.4f));
 
         private void OnDisable()
         {
