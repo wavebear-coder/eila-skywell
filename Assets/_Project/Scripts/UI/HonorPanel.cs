@@ -33,6 +33,7 @@ namespace ProjectJ.UI
             title.text = "명예";
             _balance = NewText("Balance", frame, 30, TextAnchor.MiddleLeft);
             Anchor(_balance.rectTransform, new Vector2(0f, 1f), new Vector2(560f, -55f), new Vector2(400f, 60f));
+            // Hand-written to match HonorRules.Pays: change it together with that list when the content ships.
             var source = NewText("HonorSourceNotice", frame, 22, TextAnchor.MiddleLeft);
             Anchor(source.rectTransform, new Vector2(0f, 1f), new Vector2(610f, -98f), new Vector2(500f, 30f));
             source.color = new Color(0.67f, 0.67f, 0.67f);
