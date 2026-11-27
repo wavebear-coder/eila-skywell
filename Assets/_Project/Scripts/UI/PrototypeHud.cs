@@ -57,6 +57,8 @@ namespace ProjectJ.UI
         private Text _nameText, _hpText, _expText, _mechanicText, _autoText;
         private Text _locationText, _bannerText, _recallText;
         private bool? _wasInPvp;
+        private const float PvpToastCooldown = 15f;
+        private float _nextPvpToast;
         private bool _protectionToast;
         private PrototypeBootstrap _protectionSource;
         private Image _hurtVignette, _recallFill, _recallBg;
@@ -474,7 +476,12 @@ namespace ProjectJ.UI
                 Toast("연속 처치 보호: 이 사냥터에서 5분 동안 PvP가 막힙니다", new Color(0.55f, 1f, 0.65f));
             }
             bool inPvp = pvp == true;
-            if (_wasInPvp == false && inPvp) Toast("PvP 가능 지역에 들어섰습니다", new Color(1f, 0.7f, 0.35f));
+            // Walking along the border must not repeat the notice.
+            if (_wasInPvp == false && inPvp && Time.time >= _nextPvpToast)
+            {
+                Toast("PvP 가능 지역에 들어섰습니다", new Color(1f, 0.7f, 0.35f));
+                _nextPvpToast = Time.time + PvpToastCooldown;
+            }
             _wasInPvp = inPvp;
             if (_locationText.text != label) _locationText.text = label;
         }

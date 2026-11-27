@@ -667,6 +667,24 @@ namespace ProjectJ.Tests.PlayMode
             Assert.IsNull(GameObject.Find("InvasionAlert"));
         }
 
+        /// <summary>Pins the confirmed A안 edges, and the layout premise the row-based judgement relies on.</summary>
+        [Test]
+        public void PvpEdges_AreWhereDecided()
+        {
+            int first = ProjectJ.Core.Combat.PvpRules.MinHostileLevel;
+            var row = HuntingGrounds.PositionOf(first);
+            Assert.AreNotEqual(HuntingGrounds.PositionOf(first - 1).z, row.z, "the first PvP level must start its own row");
+
+            float edge = row.z + HuntingGrounds.SpotSpacing * 0.5f - 1f;
+            Assert.IsFalse(HuntingGrounds.InPvpArea(new Vector3(row.x, 0f, edge + 0.1f)));
+            Assert.IsTrue(HuntingGrounds.InPvpArea(new Vector3(row.x, 0f, edge - 0.1f)));
+
+            float between = (HuntingGrounds.Zones[0].X + HuntingGrounds.Zones[1].X) * 0.5f;
+            float z = HuntingGrounds.PositionOf(14).z;
+            Assert.IsFalse(HuntingGrounds.InPvpArea(new Vector3(between - 1f, 0f, z)), "1구역 쪽");
+            Assert.IsTrue(HuntingGrounds.InPvpArea(new Vector3(between + 1f, 0f, z)), "2구역 쪽");
+        }
+
         [UnityTest]
         public IEnumerator LowSpot_OnlyFriendly()
         {
