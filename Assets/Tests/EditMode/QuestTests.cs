@@ -185,6 +185,20 @@ namespace ProjectJ.Tests.EditMode
             Assert.AreEqual(5, SaveData.CurrentVersion, "save format unchanged");
         }
 
+        [Test]
+        public void StoryScript_HasOneLinePerHuntingStep()
+        {
+            var regions = HuntingGrounds.Regions;
+            Assert.AreEqual(regions.Length, QuestScript.Chapters.Length, "one chapter per region");
+            for (int r = 0; r < regions.Length; r++)
+            {
+                int steps = System.Math.Min(regions[r].MaxLevel, LevelCurve.MaxLevel - 1) - regions[r].MinLevel + 1;
+                int lines = 0;
+                foreach (var bundle in QuestScript.Chapters[r].Bundles) lines += bundle.Lines.Length;
+                Assert.AreEqual(steps, lines, $"chapter {r + 1}: too few lines breaks the book, extra lines are silently dropped");
+            }
+        }
+
         private static QuestBook SmallBook()
         {
             var book = new QuestBook();

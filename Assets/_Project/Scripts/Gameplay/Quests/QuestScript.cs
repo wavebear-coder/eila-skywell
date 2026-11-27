@@ -5,9 +5,9 @@ namespace ProjectJ.Gameplay
     /// level order, grouped into 묶음 (one line per level). Text only; steps, goals and rewards come from
     /// <see cref="QuestCatalog"/>.
     /// </summary>
-    internal static class QuestScript
+    public static class QuestScript
     {
-        internal sealed class Bundle
+        public sealed class Bundle
         {
             public readonly string Name;
             public readonly string[] Lines;
@@ -19,7 +19,7 @@ namespace ProjectJ.Gameplay
             }
         }
 
-        internal sealed class Chapter
+        public sealed class Chapter
         {
             public readonly string Title, TownLine;
             public readonly Bundle[] Bundles;
