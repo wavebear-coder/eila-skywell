@@ -563,6 +563,8 @@ namespace ProjectJ.Gameplay
             Saves = new SaveService(GameSession.Active ? GameSession.CharacterSavePath : SavePathOverride);
             SaveState = Saves.Load(out var status);
             LoadStatus = status;
+            // A newer build's file: what we run on now is an empty stand-in and must never be written over it.
+            if (status == SaveLoadStatus.NewerVersion) _suppressSave = true;
             if (GameSession.Active)
             {
                 // One character = one class; 외형 보관함 is shared by the server's characters (account.json),

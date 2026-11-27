@@ -367,7 +367,7 @@ namespace ProjectJ.UI
             {
                 case SaveLoadStatus.Loaded: load = "저장 데이터를 불러왔습니다"; break;
                 case SaveLoadStatus.RecoveredFromCorrupt: load = "<color=#FF8C78>저장 파일이 손상되어 새로 시작했습니다 (백업 보관)</color>"; break;
-                case SaveLoadStatus.NewerVersion: load = "<color=#FF8C78>더 새로운 버전의 저장 파일이라 불러오지 않았습니다</color>"; break;
+                case SaveLoadStatus.NewerVersion: load = "<color=#FF8C78>더 새로운 버전의 저장 파일이라 불러오지 않았습니다 (이번 실행은 저장하지 않음)</color>"; break;
                 default: load = "새 계정"; break;
             }
             _status.text =

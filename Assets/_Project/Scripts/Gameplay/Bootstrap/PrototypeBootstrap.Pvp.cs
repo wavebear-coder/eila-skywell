@@ -48,7 +48,10 @@ namespace ProjectJ.Gameplay
             Bag.NotifyChanged(); // marks the save dirty
         }
 
-        /// <summary>The player's own last hit on a 적대 플레이어 out in the field.</summary>
+        /// <summary>
+        /// The player's own last hit on a 적대 플레이어 out in the field. The source stays <see cref="HonorSource.FieldPk"/>:
+        /// field kills pay nothing.
+        /// </summary>
         private void PayHonor(Combatant victim, Combatant killer)
         {
             if (killer == null || killer != Player.Self) return;
@@ -60,6 +63,7 @@ namespace ProjectJ.Gameplay
         /// <summary>
         /// The one way 명예 is earned: PvP content calls this for the player's kill with its own <paramref name="source"/>.
         /// Returns the amount paid (0 for 필드 PK — see <see cref="HonorRules.Pays"/>).
+        /// Deaths inside instances are not handled here, so instanced content must call this itself.
         /// </summary>
         public int GrantHonor(HonorSource source, string opponentId, int opponentLevel, string opponentName)
         {

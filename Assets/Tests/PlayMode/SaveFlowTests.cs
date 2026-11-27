@@ -115,6 +115,25 @@ namespace ProjectJ.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator NewerVersionFile_IsNeverOverwritten_AndKeptAsCopy()
+        {
+            const string newer = "{\"Version\":99,\"Bag\":{\"Gold\":123}}";
+            File.WriteAllText(_path, newer);
+            yield return Boot();
+            Assert.AreEqual(SaveLoadStatus.NewerVersion, Boot0.LoadStatus);
+
+            Boot0.AutosaveDelay = 0.2f;
+            Boot0.Bag.AddCurrency(5, 0);
+            yield return new WaitForSecondsRealtime(0.5f); // autosave
+            Assert.IsFalse(Boot0.SaveNow(), "지금 저장");
+            Object.Destroy(Boot0.gameObject); // leaving the scene saves too
+            yield return null;
+
+            Assert.AreEqual(newer, File.ReadAllText(_path), "원본 그대로");
+            Assert.AreEqual(newer, File.ReadAllText(_path + ".newer.bak"), "사본 보관");
+        }
+
+        [UnityTest]
         public IEnumerator CorruptFile_StartsFresh_AndKeepsBackup()
         {
             File.WriteAllText(_path, "{ this is not json");
