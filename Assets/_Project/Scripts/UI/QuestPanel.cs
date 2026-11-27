@@ -14,7 +14,8 @@ namespace ProjectJ.UI
     /// </summary>
     internal sealed class QuestPanel
     {
-        private const float SubRowHeight = 66f, SubRowGap = 6f;
+        private const float SubRowHeight = 112f, SubRowGap = 6f; // title, 설명 (up to two lines), reward
+        private const string LastRaidSub = "sub_raid90";
         private static readonly Color Card = new Color(0.14f, 0.16f, 0.21f, 0.97f);
         private static readonly Color CardDone = new Color(0.12f, 0.2f, 0.14f, 0.95f);
         private static readonly Color CardLocked = new Color(0.1f, 0.1f, 0.12f, 0.9f);
@@ -158,7 +159,8 @@ namespace ProjectJ.UI
                 trt.offsetMin = new Vector2(14f, 2f);
                 trt.offsetMax = new Vector2(-150f, -2f);
                 text.supportRichText = true;
-                var state = NewText("State", row.transform, 22, TextAnchor.MiddleRight);
+                text.horizontalOverflow = HorizontalWrapMode.Wrap;
+                var state =NewText("State", row.transform, 22, TextAnchor.MiddleRight);
                 var srt = state.rectTransform;
                 srt.anchorMin = new Vector2(1f, 0f);
                 srt.anchorMax = Vector2.one;
@@ -192,7 +194,12 @@ namespace ProjectJ.UI
             {
                 _chapter.text = "<color=#FFD25A>메인 퀘스트</color>";
                 _mainTitle.text = "모든 메인 퀘스트 완료";
-                _mainStory.text = "<color=#BBBBBB>균열의 근원을 끊었습니다. 다음 이야기는 레벨 확장과 함께 이어집니다.</color>";
+                // The chain ends at Lv.89; the story ends only once 벨자르 falls.
+                int last = book.Sub.FindIndex(q => q.Id == LastRaidSub);
+                bool ended = last >= 0 && log.SubDone[last];
+                _mainStory.text = ended
+                    ? "<color=#BBBBBB>균열의 근원을 끊었습니다. 다음 이야기는 레벨 확장과 함께 이어집니다.</color>"
+                    : "<color=#BBBBBB>마지막 문이 열렸습니다. 남은 것은 심연 군주 벨자르입니다.</color>";
                 _mainGoal.text = "";
                 _mainReward.text = "";
                 SetFill(1f);
@@ -226,6 +233,7 @@ namespace ProjectJ.UI
                 _subBg[i].color = subDone ? CardDone : subLocked ? CardLocked : Card;
                 string head = subLocked ? $"<color=#888888>{sub.Title}</color>" : sub.Title;
                 _subText[i].text = $"{head}  <size=18><color=#AAAAAA>{sub.Objective}</color></size>\n" +
+                                   $"<size=18><color={(subLocked ? "#666666" : "#BBBBBB")}>{sub.Story}</color></size>\n" +
                                    $"<size=18><color={(subLocked ? "#666666" : "#8FD3FF")}>보상: {QuestCatalog.RewardText(sub.Reward)}</color></size>";
                 _subState[i].text = subDone ? "<color=#7FE08A>완료</color>"
                     : subLocked ? $"<color=#FF8A7A>Lv.{sub.Level}</color>"

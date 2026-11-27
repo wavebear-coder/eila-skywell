@@ -20,6 +20,7 @@ namespace ProjectJ.Tests.PlayMode
         private HashSet<GameObject> _preexisting;
         private PrototypeBootstrap _boot;
         private bool _autoBefore, _potionBefore;
+        private int? _tabBefore;
 
         private static PlayerController Player => PrototypeBootstrap.Player;
 
@@ -42,6 +43,8 @@ namespace ProjectJ.Tests.PlayMode
         {
             GameSettings.AutoCombat = _autoBefore;
             GameSettings.AutoPotion = _potionBefore;
+            if (_tabBefore.HasValue) GameSettings.HudSideTab = _tabBefore.Value;
+            _tabBefore = null;
             foreach (var go in SceneManager.GetActiveScene().GetRootGameObjects())
                 if (!_preexisting.Contains(go)) Object.Destroy(go);
         }
@@ -134,7 +137,12 @@ namespace ProjectJ.Tests.PlayMode
                 StringAssert.Contains(sorted[i].Title, text.text, $"row {i}");
                 Assert.AreEqual(sorted[i].Id == "sub_z1_towns", row.Find("State").GetComponent<UnityEngine.UI.Text>().text.Contains("완료"),
                     $"done state follows the quest, row {i}");
+                StringAssert.Contains(sorted[i].Story, text.text, $"설명, row {i}");
+                Assert.AreEqual(HorizontalWrapMode.Wrap, text.horizontalOverflow, "wraps instead of running out of the row");
                 Assert.LessOrEqual(text.preferredHeight, text.rectTransform.rect.height + 0.5f, $"{sorted[i].Id} fits its row");
+                var rowSettings = text.GetGenerationSettings(text.rectTransform.rect.size);
+                float Height(string s) => text.cachedTextGeneratorForLayout.GetPreferredHeight($"<size=18>{s}</size>", rowSettings) / text.pixelsPerUnit;
+                Assert.LessOrEqual(Height(sorted[i].Story), Height("가") * 2.6f, $"{sorted[i].Id}: 설명 at most two lines");
             }
             Assert.Greater(content.rect.height, scroll.viewport.rect.height, "needs scrolling");
             scroll.verticalNormalizedPosition = 0f;
@@ -150,6 +158,59 @@ namespace ProjectJ.Tests.PlayMode
                 Assert.LessOrEqual(height, lineHeight * 2.6f, $"{q.Id}: at most two lines");
                 Assert.LessOrEqual(height, story.rectTransform.rect.height, $"{q.Id}: not cut off");
             }
+        }
+
+        [UnityTest]
+        public IEnumerator FinishedMain_SaysTheLastRaidRemains_UntilItIsDone()
+        {
+            yield return Boot();
+            new GameObject("HUD").AddComponent<ProjectJ.UI.PrototypeHud>();
+            yield return null;
+            var book = _boot.QuestBook;
+            _boot.Quests.Sanitize(book);
+            _boot.Quests.MainIndex = book.Main.Count;
+            foreach (var b in Resources.FindObjectsOfTypeAll<UnityEngine.UI.Button>())
+                if (b.name == "QuestMenuButton") b.onClick.Invoke();
+            yield return null;
+            var story = System.Array.Find(Object.FindObjectsByType<UnityEngine.UI.Text>(FindObjectsSortMode.None),
+                t => t.name == "Story");
+            StringAssert.Contains("마지막 문이 열렸습니다. 남은 것은 심연 군주 벨자르입니다.", story.text);
+
+            _boot.Quests.SubDone[book.Sub.FindIndex(q => q.Id == "sub_raid90")] = true;
+            foreach (var b in Resources.FindObjectsOfTypeAll<UnityEngine.UI.Button>())
+                if (b.name == "QuestMenuButton") b.onClick.Invoke(); // reopening refreshes
+            yield return null;
+            StringAssert.Contains("균열의 근원을 끊었습니다", story.text);
+        }
+
+        [UnityTest]
+        public IEnumerator HudTracker_FitsTheLongestStepTitle()
+        {
+            yield return Boot();
+            _tabBefore = GameSettings.HudSideTab;
+            GameSettings.HudSideTab = 1; // 과제 tab
+            new GameObject("HUD").AddComponent<ProjectJ.UI.PrototypeHud>();
+            yield return new WaitForSecondsRealtime(0.7f);
+            var tracker = System.Array.Find(Resources.FindObjectsOfTypeAll<RectTransform>(), t => t.name == "MissionTracker");
+            Assert.IsTrue(tracker.gameObject.activeInHierarchy);
+            var row = tracker.Find("Row0/Text").GetComponent<UnityEngine.UI.Text>();
+
+            // The title shows while the step waits for its level; pick the widest one a Lv.1 character can be shown.
+            var main = _boot.QuestBook.Main;
+            var settings = row.GetGenerationSettings(row.rectTransform.rect.size);
+            int widest = 0;
+            float best = 0f;
+            for (int i = 0; i < main.Count; i++)
+            {
+                if (main[i].Level <= 1) continue;
+                float w = row.cachedTextGeneratorForLayout.GetPreferredWidth($"{main[i].Title}  Lv.{main[i].Level}", settings);
+                if (w > best) { best = w; widest = i; }
+            }
+            _boot.Quests.MainIndex = widest;
+            _boot.Quests.MainProgress = 0;
+            yield return new WaitForSecondsRealtime(0.7f);
+            StringAssert.Contains(main[widest].Title, row.text);
+            Assert.LessOrEqual(row.preferredWidth, row.rectTransform.rect.width, $"{main[widest].Title}: {row.text}");
         }
 
         [UnityTest]
