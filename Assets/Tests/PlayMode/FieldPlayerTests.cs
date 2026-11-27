@@ -667,22 +667,32 @@ namespace ProjectJ.Tests.PlayMode
             Assert.IsNull(GameObject.Find("InvasionAlert"));
         }
 
-        /// <summary>Pins the confirmed A안 edges, and the layout premise the row-based judgement relies on.</summary>
+        /// <summary>지시서 §0.2 edges at the places that were found to leak, and the layout premise behind them.</summary>
         [Test]
         public void PvpEdges_AreWhereDecided()
         {
             int first = ProjectJ.Core.Combat.PvpRules.MinHostileLevel;
-            var row = HuntingGrounds.PositionOf(first);
-            Assert.AreNotEqual(HuntingGrounds.PositionOf(first - 1).z, row.z, "the first PvP level must start its own row");
+            Assert.AreEqual(HuntingGrounds.Zones[0].MaxLevel, first, "the first PvP level must be the last spot of 1구역");
+            var spot = HuntingGrounds.PositionOf(first);
+            float reach = HuntingGrounds.SpotRadius + HuntingGrounds.PvpSpotMargin;
+            foreach (var dir in new[] { Vector3.forward, Vector3.back, Vector3.left, Vector3.right })
+            {
+                Assert.IsTrue(HuntingGrounds.InPvpArea(spot + dir * (reach - 0.1f)), $"{dir} 안쪽");
+                Assert.IsFalse(HuntingGrounds.InPvpArea(spot + dir * (reach + 0.1f)), $"{dir} 바깥");
+            }
 
-            float edge = row.z + HuntingGrounds.SpotSpacing * 0.5f - 1f;
-            Assert.IsFalse(HuntingGrounds.InPvpArea(new Vector3(row.x, 0f, edge + 0.1f)));
-            Assert.IsTrue(HuntingGrounds.InPvpArea(new Vector3(row.x, 0f, edge - 0.1f)));
+            // Empty ground of the Lv.30 row and the south highway.
+            Assert.IsFalse(HuntingGrounds.InPvpArea(new Vector3(60f, 0f, spot.z)), "Lv.30 줄의 빈 칸");
+            Assert.IsFalse(HuntingGrounds.InPvpArea(new Vector3(spot.x, 0f, HuntingGrounds.SouthHighwayZ)), "남쪽 큰길");
+            Assert.IsFalse(HuntingGrounds.InPvpArea(new Vector3(60f, 0f, HuntingGrounds.SouthHighwayZ)), "남쪽 큰길 동쪽");
 
-            float between = (HuntingGrounds.Zones[0].X + HuntingGrounds.Zones[1].X) * 0.5f;
+            // The gap between 1구역 and 2구역 (Lv.14 eastwards).
             float z = HuntingGrounds.PositionOf(14).z;
-            Assert.IsFalse(HuntingGrounds.InPvpArea(new Vector3(between - 1f, 0f, z)), "1구역 쪽");
-            Assert.IsTrue(HuntingGrounds.InPvpArea(new Vector3(between + 1f, 0f, z)), "2구역 쪽");
+            float from = HuntingGrounds.PvpZonesFromX;
+            Assert.AreEqual(111f, from, 1e-3f);
+            foreach (float x in new[] { 70f, 89f, 91f, from - 0.1f })
+                Assert.IsFalse(HuntingGrounds.InPvpArea(new Vector3(x, 0f, z)), $"사이 빈 땅 x={x}");
+            Assert.IsTrue(HuntingGrounds.InPvpArea(new Vector3(from + 0.1f, 0f, z)), "2구역");
         }
 
         [UnityTest]

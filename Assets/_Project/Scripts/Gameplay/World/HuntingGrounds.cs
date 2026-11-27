@@ -439,25 +439,22 @@ namespace ProjectJ.Gameplay
             return p.z;
         }
 
-        /// <summary>How far inside the first PvP spot's row strip PvP starts: the lane on the strip edge itself stays safe.</summary>
-        private const float PvpEdgeMargin = 1f;
+        /// <summary>PvP reaches this far beyond the circle of the first PvP spot.</summary>
+        public const float PvpSpotMargin = 4f;
+
+        /// <summary>West edge of the zones that allow PvP everywhere: the spot strip of the zone after the first PvP level's.</summary>
+        public static float PvpZonesFromX =>
+            Zones[ZoneOf(ProjectJ.Core.Combat.PvpRules.MinHostileLevel) + 1].X + FirstColumnX - SpotRadius;
 
         /// <summary>
-        /// 구역 등급: false = 안전 (PvP 불가). Everything before the row of the first PvP spot
-        /// (<see cref="ProjectJ.Core.Combat.PvpRules.MinHostileLevel"/>) is safe; that row and all later ones allow PvP.
-        /// Judged by spot row, not by region (Lv.30 is the last spot of 수정 협곡). The level must be the first of its row,
-        /// or the lower levels sharing the row would allow PvP too.
+        /// 구역 등급: false = PvP 불가. In the zone of the first PvP level (<see cref="ProjectJ.Core.Combat.PvpRules.MinHostileLevel"/>)
+        /// only that spot's circle plus <see cref="PvpSpotMargin"/> allows PvP — empty ground, roads and the lanes don't, and
+        /// neither does the gap up to the next zone. The later zones allow PvP everywhere. Assumes that level is the last
+        /// spot of its zone (higher spots of the same zone would stay safe).
         /// </summary>
-        public static bool InPvpArea(Vector3 p)
-        {
-            int level = ProjectJ.Core.Combat.PvpRules.MinHostileLevel;
-            int zone = ZoneOf(level);
-            int at = ZoneAt(p);
-            if (at != zone) return at > zone;
-            float row = PositionOf(level).z;
-            float reach = SpotSpacing * 0.5f - PvpEdgeMargin;
-            return Zones[zone].SouthToNorth ? p.z >= row - reach : p.z <= row + reach;
-        }
+        public static bool InPvpArea(Vector3 p) =>
+            p.x >= PvpZonesFromX ||
+            CombatantRegistry.FlatDistance(p, PositionOf(ProjectJ.Core.Combat.PvpRules.MinHostileLevel)) <= SpotRadius + PvpSpotMargin;
 
         /// <summary>The spot whose centre is closest to <paramref name="p"/>.</summary>
         public static HuntingSpot NearestSpot(Vector3 p)
