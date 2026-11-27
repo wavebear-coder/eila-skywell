@@ -127,9 +127,10 @@ namespace ProjectJ.Tests.PlayMode
                 s => s.name == "SubView");
             var content = scroll.content;
             var sorted = new List<QuestDef>(book.Sub);
-            // stable sort by level
+            // stable sort: general subs by level, then the raid group by level
+            int Key(QuestDef q) => (q.Goal == QuestGoal.ClearRaid ? 1000 : 0) + q.Level;
             for (int i = 1; i < sorted.Count; i++)
-                for (int j = i; j > 0 && sorted[j - 1].Level > sorted[j].Level; j--)
+                for (int j = i; j > 0 && Key(sorted[j - 1]) > Key(sorted[j]); j--)
                     (sorted[j - 1], sorted[j]) = (sorted[j], sorted[j - 1]);
             for (int i = 0; i < sorted.Count; i++)
             {
@@ -159,6 +160,43 @@ namespace ProjectJ.Tests.PlayMode
                 Assert.LessOrEqual(height, lineHeight * 2.6f, $"{q.Id}: at most two lines");
                 Assert.LessOrEqual(height, story.rectTransform.rect.height, $"{q.Id}: not cut off");
             }
+        }
+
+        [UnityTest]
+        public IEnumerator RaidSubs_AreGroupedUnderATitle_HigherClearsCount_AndDoneStays()
+        {
+            yield return Boot();
+            new GameObject("HUD").AddComponent<ProjectJ.UI.PrototypeHud>();
+            yield return null;
+            var book = _boot.QuestBook;
+            _boot.Quests.Sanitize(book);
+            _boot.Quests.SubDone[book.Sub.FindIndex(q => q.Id == "sub_raid90")] = true; // done before the grouping
+            LevelTo(60);
+            QuestEvents.Report(QuestGoal.ClearRaid, 60); // 하르그림 first: 모르겐 · 이셀다 count too
+            foreach (var b in Resources.FindObjectsOfTypeAll<UnityEngine.UI.Button>())
+                if (b.name == "QuestMenuButton") b.onClick.Invoke();
+            yield return null;
+            var content = System.Array.Find(Object.FindObjectsByType<UnityEngine.UI.ScrollRect>(FindObjectsSortMode.None),
+                s => s.name == "SubView").content;
+            var header = (RectTransform)content.Find("RaidHeader");
+            StringAssert.Contains("레이드", header.GetComponent<UnityEngine.UI.Text>().text);
+
+            string[] bosses = { "모르겐", "이셀다", "하르그림", "아크라온", "벨자르" };
+            bool[] done = { true, true, true, false, true };
+            int first = book.Sub.Count - bosses.Length;
+            RectTransform Row(int i) => (RectTransform)content.Find($"Sub{i}");
+            float Top(RectTransform rt) => -rt.anchoredPosition.y;
+            float Bottom(RectTransform rt) => Top(rt) + rt.rect.height;
+            for (int i = 0; i < bosses.Length; i++)
+            {
+                var row = Row(first + i);
+                StringAssert.Contains($"{bosses[i]} 토벌", row.Find("Text").GetComponent<UnityEngine.UI.Text>().text);
+                string state = row.Find("State").GetComponent<UnityEngine.UI.Text>().text;
+                Assert.AreEqual(done[i], state.Contains("완료"), $"{bosses[i]}: {state}");
+            }
+            Assert.LessOrEqual(Bottom(Row(first - 1)), Top(header), "title below the general subs");
+            Assert.LessOrEqual(Bottom(header), Top(Row(first)), "title above the raid subs");
+            Assert.AreEqual(Bottom(Row(book.Sub.Count - 1)), content.rect.height, 6.5f, "scroll height counts the title");
         }
 
         private static void LevelTo(int level)
