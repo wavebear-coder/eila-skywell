@@ -128,7 +128,7 @@ namespace ProjectJ.Core.Quests
         public static long MainExp(int level) =>
             (long)Math.Round(LevelCurve.ExpToNext(level) * MainExpShare(level), MidpointRounding.AwayFromZero);
 
-        /// <summary>The design size of a level's kill step before rounding and the cap: half of its hunting kills.</summary>
+        /// <summary>The design size of a level's kill step before rounding and the cap: <see cref="GrowthPace.HuntShare"/> × <see cref="KillShare"/> (40%) of the level's kills.</summary>
         public static double DesignKills(int level) => GrowthPace.KillsPerLevel(level) * GrowthPace.HuntShare * KillShare;
 
         /// <summary>Kills for a level's main step: <see cref="DesignKills"/> rounded to 5, within 5..<see cref="MaxKills"/>.</summary>
