@@ -279,6 +279,35 @@ namespace ProjectJ.Tests.PlayMode
             Assert.IsTrue(Raid.CanStart(out _));
         }
 
+        /// <summary>입장 조건은 레벨만: 강화 0 장비로도 각 레이드의 입장 레벨에서 5개 모두 들어갈 수 있다.</summary>
+        [UnityTest]
+        public IEnumerator EveryRaid_AtEntryLevel_WithUnenhancedGear_CanStart()
+        {
+            yield return Boot();
+            var progression = Player.GetComponent<PlayerProgression>();
+            for (int i = 0; i < RaidCatalog.Count; i++)
+            {
+                int level = RaidCatalog.All[i].Level;
+                ReachLevel(level);
+                var loadout = GearBalance.RaidEntryLoadout(ClassId.BladeDancer, level, 0);
+                _boot.Bag.Items.Clear();
+                for (int s = 0; s < loadout.Slots.Length; s++)
+                {
+                    var item = loadout.Slots[s];
+                    if (item == null) continue;
+                    _boot.Bag.TryAdd(item);
+                    progression.Equipment.Equip(_boot.Bag, item.Uid, level, (EquipSlot)s);
+                    Assert.AreSame(item, progression.Equipment.Slots[s], $"Lv.{level} wears slot {(EquipSlot)s}");
+                    Assert.AreEqual(0, item.Enhance);
+                }
+                _boot.Bag.Items.Clear();
+
+                Raid.Select(i);
+                Assert.AreEqual(level, progression.Level);
+                Assert.IsTrue(Raid.CanStart(out var reason), $"Lv.{level} raid with +0 gear: {reason}");
+            }
+        }
+
         [UnityTest]
         public IEnumerator WeeklyLimitReached_CannotStart()
         {

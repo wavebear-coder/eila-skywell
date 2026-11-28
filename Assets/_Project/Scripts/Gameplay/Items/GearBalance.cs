@@ -182,13 +182,16 @@ namespace ProjectJ.Gameplay
         public static EquipmentSet FieldLoadout(ClassId cls, int level, ItemGrade grade, int itemLevel) =>
             FieldLoadout(cls, level, _ => grade, itemLevel);
 
-        /// <summary>레이드 입장 기준 장비: 무기 · 갑옷 전설, 나머지 영웅 (그 레벨 사냥터 장비, 전부 +8).</summary>
+        /// <summary>레이드 클리어 권장 장비 (입장 제한 아님): 무기 · 갑옷 전설, 나머지 영웅 (그 레벨 사냥터 장비, 전부 +8).</summary>
         public static readonly ItemSlotType[] RaidEntryLegendarySlots = { ItemSlotType.Weapon, ItemSlotType.Armor };
 
         public const int RaidEntryEnhance = 8;
 
-        public static EquipmentSet RaidEntryLoadout(ClassId cls, int level) =>
-            FieldLoadout(cls, level, slot => Array.IndexOf(RaidEntryLegendarySlots, slot) >= 0 ? ItemGrade.Legendary : ItemGrade.Heroic, level, RaidEntryEnhance);
+        public static EquipmentSet RaidEntryLoadout(ClassId cls, int level) => RaidEntryLoadout(cls, level, RaidEntryEnhance);
+
+        /// <summary>Same grades as the recommended gear at another enhancement (+8 미만 밸런스 비교용).</summary>
+        public static EquipmentSet RaidEntryLoadout(ClassId cls, int level, int enhance) =>
+            FieldLoadout(cls, level, slot => Array.IndexOf(RaidEntryLegendarySlots, slot) >= 0 ? ItemGrade.Legendary : ItemGrade.Heroic, level, enhance);
 
         /// <summary>레이드 압도 기준 장비: 무기 · 갑옷 신화, 나머지 전설 (그 레벨 사냥터 장비, 전부 +8) — 이 정도면 자동 전투로 클리어.</summary>
         public static readonly ItemSlotType[] RaidMasteryMythicSlots = { ItemSlotType.Weapon, ItemSlotType.Armor };

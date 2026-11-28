@@ -21,8 +21,23 @@ namespace ProjectJ.Tests.PlayMode
     [Explicit("raid balance simulation (several minutes)")]
     public class RaidBalanceSimTests
     {
-        /// <summary>자동 = 입장 장비 · 패턴 안 피함 (실패해야 함), 회피 = 입장 장비 · 피함 (클리어), 신화 자동 = 신화 2 + 전설 +8 · 안 피함 (압도로 클리어).</summary>
-        public enum SimMode { Auto, Dodge, DodgeDelayed, MythicAuto }
+        /// <summary>자동 = 권장 장비 · 패턴 안 피함 (실패해야 함), 회피 = 권장 장비 · 피함 (클리어), 신화 자동 = 신화 2 + 전설 +8 · 안 피함 (압도로 클리어),
+        /// DodgeDelayed5 / DodgeDelayed0 = 권장 장비와 같은 등급의 +5 / +0 · 0.4초 지연 회피.</summary>
+        public enum SimMode { Auto, Dodge, DodgeDelayed, MythicAuto, DodgeDelayed5, DodgeDelayed0 }
+
+        private static int EnhanceOf(SimMode mode) =>
+            mode == SimMode.DodgeDelayed5 ? 5 : mode == SimMode.DodgeDelayed0 ? 0 : GearBalance.RaidEntryEnhance;
+
+        private static string LabelOf(SimMode mode)
+        {
+            switch (mode)
+            {
+                case SimMode.Auto: return "자동";
+                case SimMode.Dodge: return "회피";
+                case SimMode.MythicAuto: return "신화2+전설 +8 자동";
+                default: return $"회피(0.4초 지연) +{EnhanceOf(mode)}";
+            }
+        }
 
         /// <summary>회피(반응 지연): seconds between a circle appearing under the player and the player starting to move.</summary>
         private const float ReactionDelay = 0.4f;
@@ -61,10 +76,11 @@ namespace ProjectJ.Tests.PlayMode
 
         [UnityTest, Timeout(3_000_000)]
         public IEnumerator EveryRaid_AtEntryLevel_WithFieldGear([Values(ClassId.BladeDancer, ClassId.Bulwark, ClassId.Astromancer, ClassId.Tracker, ClassId.Wellkeeper)] ClassId cls,
-            [Values(SimMode.Auto, SimMode.Dodge, SimMode.DodgeDelayed, SimMode.MythicAuto)] SimMode mode)
+            [Values(SimMode.Auto, SimMode.Dodge, SimMode.DodgeDelayed, SimMode.MythicAuto, SimMode.DodgeDelayed5, SimMode.DodgeDelayed0)] SimMode mode)
         {
-            bool dodge = mode == SimMode.Dodge || mode == SimMode.DodgeDelayed;
-            _reaction = mode == SimMode.DodgeDelayed ? ReactionDelay : 0f;
+            bool delayed = mode == SimMode.DodgeDelayed || mode == SimMode.DodgeDelayed5 || mode == SimMode.DodgeDelayed0;
+            bool dodge = delayed || mode == SimMode.Dodge;
+            _reaction = delayed ? ReactionDelay : 0f;
             _boot = new GameObject("Boot").AddComponent<PrototypeBootstrap>();
             _boot.MonsterCount = 0;
             _boot.StartingClass = cls;
@@ -80,7 +96,7 @@ namespace ProjectJ.Tests.PlayMode
             {
                 var def = RaidCatalog.All[i];
                 while (Progression.Level < def.Level) Progression.GainExp(ProjectJ.Core.Growth.LevelCurve.ExpToNext(Progression.Level));
-                Wear(cls, def.Level, mode == SimMode.MythicAuto);
+                Wear(cls, def.Level, mode == SimMode.MythicAuto, EnhanceOf(mode));
                 _boot.Bag.AddConsumable(ConsumableCatalog.HpPotion, ConsumableStack.MaxStack - _boot.Bag.CountOf(ConsumableCatalog.HpPotion));
                 Player.Self.HealToFull();
                 _store.Clears = 0;
@@ -144,7 +160,7 @@ namespace ProjectJ.Tests.PlayMode
                 var boss = Raid.BossOf(i);
                 float bossLeft = Raid.Boss != null ? Raid.Boss.Health / Raid.Boss.Stats.MaxHealth : 0f;
                 int potions = potionsBefore - _boot.Bag.CountOf(ConsumableCatalog.HpPotion);
-                string line = $"[RaidSim] {(mode == SimMode.Dodge ? "회피" : mode == SimMode.DodgeDelayed ? "회피(0.4초 지연)" : mode == SimMode.MythicAuto ? "신화2+전설 +8 자동" : "자동")} {cls} Lv.{def.Level} {boss.DisplayName}: {Raid.State} (패턴 ×{Raid.PlayerHazardScale:0.00}) {fightEnd - Mathf.Max(0f, fightStart):0}s · " +
+                string line = $"[RaidSim] {LabelOf(mode)} {cls} Lv.{def.Level} {boss.DisplayName}: {Raid.State} (패턴 ×{Raid.PlayerHazardScale:0.00}) {fightEnd - Mathf.Max(0f, fightStart):0}s · " +
                               $"보스 HP {bossLeft * 100f:0}% 남음 · 동료 사망 {dead.Count}/4 · 플레이어 사망 {(playerDied ? "예" : "아니오")} · " +
                               $"물약 {potions}개 · 최저 HP 나 {playerLow * 100f:0}% 동료 {partyLow * 100f:0}% · 보스 HP {boss.Stats.MaxHealth:N0} 공격 {boss.Stats.Attack:0} 방어 {boss.Stats.Defense:0} · " +
                               $"플레이어 공격 {Player.Self.Stats.Attack:0} 방어 {Player.Self.Stats.Defense:0} HP {Player.Self.Stats.MaxHealth:0}";
@@ -177,12 +193,13 @@ namespace ProjectJ.Tests.PlayMode
             return new Vector2(Vector3.Dot(escape, right), Vector3.Dot(escape, forward)).normalized;
         }
 
-        /// <summary>Replaces everything worn with the raid-entry gear (전설 2부위 + 영웅, the level's region, item level = level).</summary>
-        private void Wear(ClassId cls, int level, bool mythic)
+        /// <summary>Replaces everything worn with the recommended gear (전설 2부위 + 영웅, the level's region, item level = level)
+        /// at <paramref name="enhance"/>; <paramref name="mythic"/> = the mastery gear instead.</summary>
+        private void Wear(ClassId cls, int level, bool mythic, int enhance)
         {
             var bag = _boot.Bag;
             bag.Items.Clear();
-            var loadout = mythic ? GearBalance.RaidMasteryLoadout(cls, level) : GearBalance.RaidEntryLoadout(cls, level);
+            var loadout = mythic ? GearBalance.RaidMasteryLoadout(cls, level) : GearBalance.RaidEntryLoadout(cls, level, enhance);
             for (int s = 0; s < loadout.Slots.Length; s++)
             {
                 var item = loadout.Slots[s];
