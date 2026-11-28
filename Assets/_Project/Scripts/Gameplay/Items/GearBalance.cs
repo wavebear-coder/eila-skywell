@@ -81,13 +81,13 @@ namespace ProjectJ.Gameplay
             return worn.Slots;
         }
 
-        public static Score Evaluate(ClassId cls, ItemInstance[] worn)
+        public static Score Evaluate(ClassId cls, ItemInstance[] worn, int level = Level, int raid = 0)
         {
             var profile = DefaultContent.CreateClass(cls).ToProfile();
             var bonus = new StatBonus();
             foreach (var item in worn) item?.AddTo(ref bonus);
             ItemSets.AddBonuses(worn, ref bonus);
-            var s = StatFormula.Derive(profile, Level, bonus);
+            var s = StatFormula.Derive(profile, level, bonus);
 
             float dmgBonus = 1f + s.DamageBonus + (s.BasicAttackDamage + s.SkillDamage) * 0.5f;
             float reduction = s.DamageReduction;
@@ -104,7 +104,7 @@ namespace ProjectJ.Gameplay
             }
             s.DamageReduction = reduction;
             // Against the raid boss: every 세부 능력치 counts (basic and skill hits averaged).
-            var boss = DefaultContent.CreateMorgen();
+            var boss = DefaultContent.CreateRaidBoss(raid);
             var target = boss.Stats;
             float perHit = (ExpectedHit(s, target, true) + ExpectedHit(s, target, false)) * 0.5f;
             float dps = perHit / Math.Max(0.1f, s.AttackInterval) * dmgBonus;
