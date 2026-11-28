@@ -237,6 +237,21 @@ namespace ProjectJ.Tests.EditMode
             Assert.AreEqual(-1, ProjectJ.Gameplay.RaidCatalog.HighestFor(29));
         }
 
+        /// <summary>Lv.60 · 75: 전설 풀세트 beats the same pieces without set effects by 10~15% against that raid's boss, every class.</summary>
+        [Test]
+        public void Lv60And75_FullSet_BeatsPlainPieces_By10To15Percent([Values(2, 3)] int raid)
+        {
+            int level = ProjectJ.Gameplay.DefaultContent.RaidLevel(raid);
+            foreach (var cls in ProjectJ.Gameplay.DefaultContent.AllClasses)
+            {
+                float Power(int classPieces, int commonPieces) => ProjectJ.Gameplay.GearBalance.Evaluate(cls,
+                    ProjectJ.EditorTools.BalanceReview.RaidLoadout(cls, raid, ItemGrade.Legendary, classPieces, commonPieces), level, raid).Power;
+                float plain = Power(0, 0);
+                Assert.That(Power(6, 3) / plain - 1f, Is.InRange(0.10f, 0.15f), $"Lv.{level} {cls} 풀세트");
+                Assert.That(Power(2, 0) / plain - 1f, Is.InRange(0.03f, 0.09f), $"Lv.{level} {cls} 2세트");
+            }
+        }
+
         [Test]
         public void EveryRaid_HasItsOwnClassSetsAndAccessorySet_StrongerEachTime()
         {

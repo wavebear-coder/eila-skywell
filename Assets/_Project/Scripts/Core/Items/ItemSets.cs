@@ -74,6 +74,21 @@ namespace ProjectJ.Core.Items
         private static readonly float[] RaidFlatScale = { 1f, 1.36f, 1.6f, 1.84f, 2.08f };
         private static readonly float[] RaidPercentScale = { 1f, 1.15f, 1.3f, 1.45f, 1.6f };
 
+        /// <summary>
+        /// Flat scale of the tiers above 2 pieces (직업 4세트), per raid and class (ClassId order). Lv.60 / 75 are far above
+        /// the 2-piece scale so a full set beats plain pieces by 10~15% there while the 2-piece bonus stays as it was; at 75
+        /// the classes fall short by different amounts, so each has its own number. Percent values use
+        /// <see cref="RaidPercentScale"/> at every tier. 장신구 3세트 has percent bonuses only.
+        /// </summary>
+        private static readonly float[][] RaidFullFlatScale =
+        {
+            new[] { 1f, 1f, 1f, 1f, 1f },
+            new[] { 1.36f, 1.36f, 1.36f, 1.36f, 1.36f },
+            new[] { 4.08f, 4.08f, 4.08f, 4.08f, 4.08f },
+            new[] { 9.12f, 6.96f, 7.28f, 5.92f, 9.48f },
+            new[] { 2.08f, 2.08f, 2.08f, 2.08f, 2.08f },
+        };
+
         /// <summary>Class set ids of raid <paramref name="raid"/> (ClassId order).</summary>
         public static string[] ClassSetsOf(int raid) =>
             raid <= 0 ? (string[])ClassSets.Clone() : Array.ConvertAll(ClassSets, id => $"{id}_r{raid + 1}");
@@ -200,7 +215,9 @@ namespace ProjectJ.Core.Items
                         for (int b = 0; b < bonuses.Length; b++)
                         {
                             var o = src.Tiers[t].Bonuses[b];
-                            float scale = ItemStats.IsPercent(o.Stat) ? RaidPercentScale[raid] : RaidFlatScale[raid];
+                            float scale = ItemStats.IsPercent(o.Stat) ? RaidPercentScale[raid]
+                                : src.Tiers[t].Pieces > 2 && i < ClassSets.Length ? RaidFullFlatScale[raid][i]
+                                : RaidFlatScale[raid];
                             bonuses[b] = O(o.Stat, (float)Math.Round(o.Value * scale, 1));
                         }
                         tiers[t] = T(src.Tiers[t].Pieces, src.Tiers[t].Effect, bonuses);

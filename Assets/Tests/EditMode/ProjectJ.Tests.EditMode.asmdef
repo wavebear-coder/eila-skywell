@@ -1,7 +1,7 @@
 {
     "name": "ProjectJ.Tests.EditMode",
     "rootNamespace": "ProjectJ.Tests.EditMode",
-    "references": ["ProjectJ.Core", "ProjectJ.Gameplay", "UnityEngine.TestRunner", "UnityEditor.TestRunner"],
+    "references": ["ProjectJ.Core", "ProjectJ.Gameplay", "ProjectJ.Editor", "UnityEngine.TestRunner", "UnityEditor.TestRunner"],
     "includePlatforms": ["Editor"],
     "overrideReferences": true,
     "precompiledReferences": ["nunit.framework.dll"],

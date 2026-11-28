@@ -90,7 +90,7 @@ namespace ProjectJ.EditorTools
         }
 
         /// <summary>Raid armour and accessories; raids drop no weapon, so <paramref name="fieldWeapon"/> keeps the field tier's own multiplier on it.</summary>
-        private static ItemInstance[] RaidLoadout(ClassId cls, int raid, ItemGrade grade, int classPieces, int commonPieces, bool fieldWeapon = false)
+        public static ItemInstance[] RaidLoadout(ClassId cls, int raid, ItemGrade grade, int classPieces, int commonPieces, bool fieldWeapon = false)
         {
             var set = DefaultContent.CreateRaidSetItems();
             var field = DefaultContent.CreateItems();
