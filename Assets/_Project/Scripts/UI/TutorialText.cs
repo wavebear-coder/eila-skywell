@@ -5,7 +5,7 @@ namespace ProjectJ.UI
     /// <summary>Every 튜토리얼 line in one place (one short line each).</summary>
     internal static class TutorialText
     {
-        public const string Skip = "건너뛰기";
+        public const string Skip = "건너뛰기\n<size=14>Backspace</size>";
         public const string Next = "확인";
 
         public static string Step(TutorialStep step)

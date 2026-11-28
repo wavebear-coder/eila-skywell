@@ -257,6 +257,14 @@ namespace ProjectJ.UI
             }
         }
 
+        /// <summary>A window that would cover the 첫 접속 안내.</summary>
+        private bool AnyWindowOpen() =>
+            _statPanel.IsOpen || _skillPanel.IsOpen || _classPanel.IsOpen || _inventoryPanel.IsOpen || _raidPanel.IsOpen ||
+            _settingsPanel.IsOpen || _petDungeonPanel.IsOpen || _missionPanel.IsOpen || _questPanel.IsOpen || _honorPanel.IsOpen ||
+            _enhancePanel.IsOpen || _shopPanel.IsOpen || _bookPanel.IsOpen || _storagePanel.IsOpen || _teleportPanel.IsOpen ||
+            _potionPanel.IsOpen || _gachaPanel.IsOpen || _collectionPanel.IsOpen || _previewPanel.IsOpen || _mainMenu.IsOpen ||
+            _miniMap.IsWorldMapOpen || _characterConfirm.activeSelf;
+
         private void OnEnable()
         {
             _tutorial?.Enable();
@@ -616,7 +624,7 @@ namespace ProjectJ.UI
             _invasion.Tick(_controller, detectBoot != null && detectBoot.FieldPlayers != null ? detectBoot.FieldPlayers.Invader : null);
             if (_player == null) return;
             UpdateLocation();
-            _tutorial.Tick(_controller, _inventoryPanel.IsOpen);
+            _tutorial.Tick(_controller, AnyWindowOpen());
 
             _attackBg.color = _controller.IsAttackHeld ? AttackPressedColor : AttackIdleColor;
 
@@ -1468,7 +1476,7 @@ namespace ProjectJ.UI
                 bg.color = Color.Lerp(skill.EffectColor, Color.black, 0.35f);
                 var button = rt.gameObject.AddComponent<Button>();
                 button.targetGraphic = bg;
-                button.onClick.AddListener(() => _caster.TryCast(slot));
+                button.onClick.AddListener(() => _caster.TryCastByPlayer(slot));
 
                 var label = NewText("Label", rt, size > 170f ? 30 : 26, TextAnchor.MiddleCenter);
                 Stretch(label.rectTransform);

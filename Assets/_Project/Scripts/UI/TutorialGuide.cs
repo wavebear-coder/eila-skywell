@@ -12,8 +12,8 @@ namespace ProjectJ.UI
 {
     /// <summary>
     /// 첫 접속 안내: a one-line banner under the location line and a frame around the control it talks about.
-    /// Blocks nothing but its own two buttons; doing the thing moves on. Hidden in instances, while dead and
-    /// during an 침입 경고. Built below the modal windows so those cover it.
+    /// Blocks nothing but its own two buttons; doing the thing moves on. Hidden in instances, while dead,
+    /// during an 침입 경고 and while a window is open. Enter = 확인, Backspace = 건너뛰기.
     /// </summary>
     internal sealed class TutorialGuide
     {
@@ -116,7 +116,7 @@ namespace ProjectJ.UI
         private void Bind(PrototypeBootstrap boot, PlayerController player)
         {
             if (_boot != null) _boot.QuestTravelUsed -= OnQuestTravel;
-            if (_caster != null) _caster.SkillCast -= OnSkillCast;
+            if (_caster != null) _caster.ManualSkillCast -= OnSkillCast;
             if (_equipment != null) _equipment.Equipped -= OnEquipped;
             _boot = boot;
             _player = player;
@@ -127,7 +127,7 @@ namespace ProjectJ.UI
             _moved = 0f;
             _nextCheck = 0f;
             if (_boot != null) _boot.QuestTravelUsed += OnQuestTravel;
-            if (_caster != null) _caster.SkillCast += OnSkillCast;
+            if (_caster != null) _caster.ManualSkillCast += OnSkillCast;
             if (_equipment != null) _equipment.Equipped += OnEquipped;
         }
 
@@ -141,12 +141,12 @@ namespace ProjectJ.UI
         private void OnEquipped() => Complete(TutorialStep.Equip);
         private void OnQuestTravel() => Complete(TutorialStep.Quest);
 
-        public void Tick(PlayerController player, bool bagOpen)
+        public void Tick(PlayerController player, bool windowOpen)
         {
             var boot = PrototypeBootstrap.Instance;
             if (boot != _boot || player != _player) Bind(boot, player);
             if (_boot == null || _player == null || !_boot.TutorialEnabled || !_boot.Tutorial.Started ||
-                _boot.InInstance || _player.Self.IsDead || _invaded())
+                _boot.InInstance || _player.Self.IsDead || _invaded() || windowOpen)
             {
                 Hide();
                 _nextCheck = 0f;
@@ -161,17 +161,21 @@ namespace ProjectJ.UI
             }
             else if (!state.Active || state.Current != TutorialStep.Move) _moved = 0f;
 
-            if (_banner.activeSelf && Keyboard.current != null && Keyboard.current.enterKey.wasPressedThisFrame && _next.activeSelf)
-                Press(OnNext);
+            var keyboard = Keyboard.current;
+            if (_banner.activeSelf && keyboard != null)
+            {
+                if (_next.activeSelf && keyboard.enterKey.wasPressedThisFrame) Press(OnNext);
+                else if (_skip.activeSelf && keyboard.backspaceKey.wasPressedThisFrame) Press(OnSkip);
+            }
             if (_hint.HasValue && (_hintLeft -= Time.unscaledDeltaTime) <= 0f) _hint = null;
 
             if (Time.unscaledTime < _nextCheck) return;
             _nextCheck = Time.unscaledTime + 0.2f;
-            if (state.Active) ShowStep(state.Current, bagOpen);
+            if (state.Active) ShowStep(state.Current);
             else ShowHint(state);
         }
 
-        private void ShowStep(TutorialStep step, bool bagOpen)
+        private void ShowStep(TutorialStep step)
         {
             _hint = null;
             _banner.SetActive(true);
@@ -182,7 +186,7 @@ namespace ProjectJ.UI
                         step == TutorialStep.Quest && !CanTravel();
             _next.SetActive(next);
             Show($"<color=#FFD25A>{(int)step + 1}/{(int)TutorialStep.Done}</color>  {TutorialText.Step(step)}");
-            Highlight(TargetOf(step, bagOpen));
+            Highlight(TargetOf(step));
         }
 
         private void ShowHint(TutorialState state)
@@ -256,7 +260,7 @@ namespace ProjectJ.UI
             }
         }
 
-        private RectTransform TargetOf(TutorialStep step, bool bagOpen)
+        private RectTransform TargetOf(TutorialStep step)
         {
             switch (step)
             {
@@ -265,7 +269,7 @@ namespace ProjectJ.UI
                 case TutorialStep.AutoCombat: return Find("AutoCombatToggle");
                 case TutorialStep.Skill: return Find("Skills/Skill1");
                 case TutorialStep.Potion: return Find("HpPotion");
-                case TutorialStep.Equip: return bagOpen ? null : Find("BagButton");
+                case TutorialStep.Equip: return Find("BagButton");
                 case TutorialStep.Quest: return Find("MissionTracker/Row0") ?? Find("SideTab1");
                 case TutorialStep.Wrap: return Find("MenuButton");
                 default: return null;

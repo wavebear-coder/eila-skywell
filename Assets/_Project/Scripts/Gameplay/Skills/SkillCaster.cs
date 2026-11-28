@@ -209,7 +209,18 @@ namespace ProjectJ.Gameplay
         {
             if (_progression == null) _progression = GetComponent<PlayerProgression>();
             int index = _progression != null ? _progression.HotbarSkill(hotbarSlot) : hotbarSlot;
-            return index >= 0 ? TryCast(index) : CastResult.Unavailable;
+            return index >= 0 ? TryCastByPlayer(index) : CastResult.Unavailable;
+        }
+
+        /// <summary>A successful cast the player asked for (button or key); 자동 사용 does not raise it.</summary>
+        public event Action<int> ManualSkillCast;
+
+        /// <summary><see cref="TryCast"/> from the player's own input.</summary>
+        public CastResult TryCastByPlayer(int slot)
+        {
+            var result = TryCast(slot);
+            if (result == CastResult.Success) ManualSkillCast?.Invoke(slot);
+            return result;
         }
 
         public CastResult TryCast(int slot)

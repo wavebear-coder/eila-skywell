@@ -7,6 +7,8 @@ using ProjectJ.Core.Items;
 using ProjectJ.Core.Tutorial;
 using ProjectJ.Gameplay;
 using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using UnityEngine.UI;
@@ -109,13 +111,13 @@ namespace ProjectJ.Tests.PlayMode
             GameSettings.AutoCombatMode = AutoCombatMode.Off;
             Assert.AreEqual(TutorialStep.Skill, State.Current);
 
-            // The guide hears SkillCast; casting itself is covered by the skill tests.
+            // The guide hears the player's casts only; casting itself is covered by the skill tests.
             var caster = Player.GetComponent<SkillCaster>();
             for (int i = 0; i < caster.Skills.Count && State.Current == TutorialStep.Skill; i++)
             {
                 var enemy = CharacterFactory.Create(monster, Team.Monster, Player.transform.position + Player.transform.forward * 2f, "Target");
                 yield return null;
-                caster.TryCast(i);
+                caster.TryCastByPlayer(i);
                 yield return new WaitForSeconds(1f);
                 Object.Destroy(enemy.gameObject);
             }
@@ -250,6 +252,176 @@ namespace ProjectJ.Tests.PlayMode
             Player.Self.ReceiveDamage(new ProjectJ.Core.Combat.DamageResult(1000000, false), null);
             yield return Settle();
             Assert.IsFalse(BannerShows);
+        }
+
+        [UnityTest]
+        public IEnumerator SkillStep_AutoCastDoesNotCount_NorACastMadeBeforeIt()
+        {
+            yield return Boot();
+            var caster = Player.GetComponent<SkillCaster>();
+            var monster = DefaultContent.CreateMossBlob();
+            IEnumerator Cast(System.Func<int, CastResult> cast)
+            {
+                var enemy = CharacterFactory.Create(monster, Team.Monster, Player.transform.position + Player.transform.forward * 2f, "Target");
+                yield return null;
+                var result = CastResult.Unavailable;
+                float until = Time.time + 20f;
+                while (result != CastResult.Success && Time.time < until)
+                {
+                    for (int i = 0; i < caster.Skills.Count && result != CastResult.Success; i++) result = cast(i);
+                    yield return null;
+                }
+                Assert.AreEqual(CastResult.Success, result); // waited out the cooldown
+                yield return new WaitForSeconds(1f);
+                Object.Destroy(enemy.gameObject);
+            }
+
+            State.Complete(TutorialStep.Move);
+            State.Complete(TutorialStep.Hunt);
+            yield return Cast(caster.TryCastByPlayer);
+            State.Complete(TutorialStep.AutoCombat);
+            Assert.AreEqual(TutorialStep.Skill, State.Current, "used before the step");
+
+            yield return Cast(caster.TryCast); // the path 자동 사용 takes
+            Assert.AreEqual(TutorialStep.Skill, State.Current);
+
+            yield return Cast(caster.TryCastByPlayer);
+            Assert.AreEqual(TutorialStep.Potion, State.Current);
+        }
+
+        [UnityTest]
+        public IEnumerator OpenWindow_HidesTheGuide_ClosingBringsItBack()
+        {
+            yield return Boot();
+            for (var step = TutorialStep.Move; step < TutorialStep.Equip; step++) State.Complete(step);
+            var weapon = ItemGenerator.Generate(ItemCatalog.FindTemplate("wpn_shard_blade"), ItemGrade.Heroic, 3, new SystemRandomSource(1));
+            Boot0.Bag.TryAdd(weapon);
+            yield return Settle();
+            Assert.IsTrue(BannerShows);
+
+            yield return Press("BagButton");
+            Assert.IsFalse(BannerShows);
+            Assert.IsFalse(Rect("TutorialHighlight").gameObject.activeSelf);
+            yield return Press("BagButton");
+            Assert.IsTrue(BannerShows);
+
+            yield return Press("BagButton");
+            var progression = Player.GetComponent<PlayerProgression>();
+            Assert.AreEqual(EquipResult.Success, progression.Equipment.Equip(Boot0.Bag, weapon.Uid, progression.Level));
+            Assert.AreEqual(TutorialStep.Quest, State.Current, "equipping in the open bag still counts");
+            yield return Press("BagButton");
+            Assert.IsTrue(BannerShows);
+
+            yield return Press("MenuButton");
+            Assert.IsFalse(BannerShows);
+        }
+
+        [UnityTest]
+        public IEnumerator Keys_EnterConfirms_BackspaceSkips_NotWhileHidden()
+        {
+            var settings = InputSystem.settings;
+            var background = settings.backgroundBehavior;
+            var editor = settings.editorInputBehaviorInPlayMode;
+            settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            try
+            {
+                IEnumerator Tap(Key key)
+                {
+                    InputSystem.QueueStateEvent(keyboard, new KeyboardState(key));
+                    yield return null;
+                    yield return null;
+                    InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+                    yield return Settle();
+                }
+
+                yield return Boot();
+                yield return Tap(Key.Enter);
+                Assert.AreEqual(TutorialStep.Move, State.Current, "no 확인 on this step");
+
+                for (var step = TutorialStep.Move; step < TutorialStep.Potion; step++) State.Complete(step);
+                yield return Settle();
+                yield return Press("BagButton");
+                yield return Tap(Key.Enter);
+                yield return Tap(Key.Backspace);
+                Assert.AreEqual(TutorialStep.Potion, State.Current, "hidden behind the bag");
+                yield return Press("BagButton");
+
+                yield return Tap(Key.Enter);
+                Assert.AreEqual(TutorialStep.Equip, State.Current);
+                yield return Tap(Key.Backspace);
+                Assert.IsFalse(State.Active);
+            }
+            finally
+            {
+                InputSystem.RemoveDevice(keyboard);
+                settings.backgroundBehavior = background;
+                settings.editorInputBehaviorInPlayMode = editor;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator Guide_HidesInARaid()
+        {
+            yield return Boot();
+            var progression = Player.GetComponent<PlayerProgression>();
+            while (progression.Level < Boot0.Raid.RequiredLevel) progression.GainExp(Core.Growth.LevelCurve.ExpToNext(progression.Level));
+            var week = Core.Raid.WeeklyLockout.WeekKeyFor(System.DateTime.Now);
+            Boot0.Raid.Setup(Boot0, new Core.Raid.MemoryLockoutStore { WeekKey = week }, () => System.DateTime.Now);
+            yield return Settle();
+            Assert.IsTrue(BannerShows);
+            Assert.IsTrue(Boot0.Raid.Begin());
+            yield return Settle();
+            Assert.IsFalse(BannerShows);
+        }
+
+        [UnityTest]
+        public IEnumerator Guide_HidesInThePetDungeon()
+        {
+            yield return Boot();
+            var progression = Player.GetComponent<PlayerProgression>();
+            while (progression.Level < 15) progression.GainExp(Core.Growth.LevelCurve.ExpToNext(progression.Level));
+            yield return Settle();
+            Assert.IsTrue(BannerShows);
+            Assert.IsTrue(Boot0.PetDungeon.Begin());
+            yield return Settle();
+            Assert.IsFalse(BannerShows);
+        }
+
+        [UnityTest]
+        public IEnumerator Guide_HidesDuringAnInvasionWarning_AndReturns()
+        {
+            var boot = new GameObject("Boot").AddComponent<PrototypeBootstrap>();
+            boot.MonsterCount = 0;
+            boot.FieldSpecies = DefaultContent.CreateFieldSpecies();
+            boot.MonstersPerSpot = 1;
+            boot.TownRadius = 6f;
+            boot.PlayerSpawn = boot.TownCenter;
+            boot.SpawnFieldPlayers = true;
+            yield return null;
+            boot.FieldPlayers.InvadeDelay = 0f;
+            var spot = HuntingGrounds.PositionOf(32);
+            var ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
+            ground.transform.position = spot;
+            ground.transform.localScale = new Vector3(6f, 1f, 6f);
+            Player.Teleport(spot);
+            new GameObject("HUD").AddComponent<ProjectJ.UI.PrototypeHud>();
+            yield return Settle();
+            State.Replay(); // start the guide whatever this boot decided
+            yield return Settle();
+            Assert.IsTrue(BannerShows);
+
+            boot.FieldPlayers.Tick(); // spawn
+            foreach (var ai in Object.FindObjectsByType<CompanionController>()) ai.enabled = false;
+            boot.FieldPlayers.Tick(); // 침입
+            Assert.IsNotNull(boot.FieldPlayers.Invader);
+            yield return Settle();
+            Assert.IsTrue(Rect("InvasionAlert").gameObject.activeInHierarchy);
+            Assert.IsFalse(BannerShows);
+
+            yield return Press("InvasionIgnore");
+            Assert.IsTrue(BannerShows);
         }
 
         private static IEnumerator Destroy()
