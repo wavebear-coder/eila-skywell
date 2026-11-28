@@ -72,6 +72,11 @@ namespace ProjectJ.UI
             _skip = skip.background.gameObject;
 
             Hide();
+        }
+
+        /// <summary>Pairs with <see cref="Dispose"/>: call from the HUD's OnEnable. The next Tick binds the rest.</summary>
+        public void Enable()
+        {
             Combatant.AnyDied += OnAnyDied;
             GameSettings.AutoCombatModeChanged += OnAutoModeChanged;
         }
@@ -112,7 +117,7 @@ namespace ProjectJ.UI
         {
             if (_boot != null) _boot.QuestTravelUsed -= OnQuestTravel;
             if (_caster != null) _caster.SkillCast -= OnSkillCast;
-            if (_equipment != null) _equipment.Changed -= OnEquipmentChanged;
+            if (_equipment != null) _equipment.Equipped -= OnEquipped;
             _boot = boot;
             _player = player;
             _progression = player != null ? player.GetComponent<PlayerProgression>() : null;
@@ -123,7 +128,7 @@ namespace ProjectJ.UI
             _nextCheck = 0f;
             if (_boot != null) _boot.QuestTravelUsed += OnQuestTravel;
             if (_caster != null) _caster.SkillCast += OnSkillCast;
-            if (_equipment != null) _equipment.Changed += OnEquipmentChanged;
+            if (_equipment != null) _equipment.Equipped += OnEquipped;
         }
 
         private void OnAnyDied(Combatant victim, Combatant killer)
@@ -133,7 +138,7 @@ namespace ProjectJ.UI
 
         private void OnAutoModeChanged(AutoCombatMode mode) => Complete(TutorialStep.AutoCombat);
         private void OnSkillCast(int slot) => Complete(TutorialStep.Skill);
-        private void OnEquipmentChanged() => Complete(TutorialStep.Equip);
+        private void OnEquipped() => Complete(TutorialStep.Equip);
         private void OnQuestTravel() => Complete(TutorialStep.Quest);
 
         public void Tick(PlayerController player, bool bagOpen)

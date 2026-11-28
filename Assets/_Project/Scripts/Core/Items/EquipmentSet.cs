@@ -22,6 +22,8 @@ namespace ProjectJ.Core.Items
         public ItemInstance[] Slots = new ItemInstance[SlotCount];
 
         [field: NonSerialized] public event Action Changed;
+        /// <summary>Only when something is put on; <see cref="Changed"/> also covers taking off and enhancement.</summary>
+        [field: NonSerialized] public event Action Equipped;
 
         public ItemInstance this[EquipSlot slot] => Slots[(int)slot];
 
@@ -64,6 +66,7 @@ namespace ProjectJ.Core.Items
             if (previous != null) bag.Items.Add(previous); // never overflows: one in, one out
             bag.NotifyChanged();
             Changed?.Invoke();
+            Equipped?.Invoke();
             return EquipResult.Success;
         }
 

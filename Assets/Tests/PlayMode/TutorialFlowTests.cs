@@ -169,6 +169,32 @@ namespace ProjectJ.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator EquipStep_TakingOffDoesNotCount_AndAReturningHudListensAgain()
+        {
+            yield return Boot();
+            var progression = Player.GetComponent<PlayerProgression>();
+            var weapon = ItemGenerator.Generate(ItemCatalog.FindTemplate("wpn_shard_blade"), ItemGrade.Heroic, 3, new SystemRandomSource(1));
+            Boot0.Bag.TryAdd(weapon);
+            Assert.AreEqual(EquipResult.Success, progression.Equipment.Equip(Boot0.Bag, weapon.Uid, progression.Level));
+            for (var step = TutorialStep.Move; step < TutorialStep.Equip; step++) State.Complete(step);
+            yield return Settle();
+            Assert.AreEqual(EquipResult.Success, progression.Equipment.Unequip(Boot0.Bag, EquipSlot.Weapon));
+            Assert.AreEqual(TutorialStep.Equip, State.Current, "taking off is not equipping");
+            Assert.AreEqual(EquipResult.Success, progression.Equipment.Equip(Boot0.Bag, weapon.Uid, progression.Level));
+            Assert.AreEqual(TutorialStep.Quest, State.Current);
+
+            var hud = Object.FindAnyObjectByType<ProjectJ.UI.PrototypeHud>();
+            hud.enabled = false;
+            hud.enabled = true;
+            State.Replay();
+            State.Complete(TutorialStep.Move);
+            State.Complete(TutorialStep.Hunt);
+            yield return Settle();
+            GameSettings.AutoCombatMode = AutoCombatMode.BasicOnly;
+            Assert.AreEqual(TutorialStep.Skill, State.Current);
+        }
+
+        [UnityTest]
         public IEnumerator Progress_SurvivesRestart_SkipStays_ReplayStartsOver()
         {
             yield return Boot();

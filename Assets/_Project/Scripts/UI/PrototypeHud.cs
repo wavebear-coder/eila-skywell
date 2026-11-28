@@ -259,6 +259,7 @@ namespace ProjectJ.UI
 
         private void OnEnable()
         {
+            _tutorial?.Enable();
             PrototypeBootstrap.PlayerSpawned += Bind;
             LootPickup.Collected += Toast;
             LootPickup.ItemCollected += OnItemCollected;
