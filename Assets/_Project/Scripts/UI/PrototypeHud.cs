@@ -117,6 +117,7 @@ namespace ProjectJ.UI
         private MissionPanel _missionPanel;
         private QuestPanel _questPanel;
         private InvasionAlert _invasion;
+        private TutorialGuide _tutorial;
         private Image _missionDot;
         private RaidEntryPanel _raidPanel;
         private SettingsPanel _settingsPanel;
@@ -169,6 +170,7 @@ namespace ProjectJ.UI
             });
             BuildPotionButtons();
             BuildTalkButton();
+            _tutorial = new TutorialGuide(_canvas, () => _invasion.IsShowing); // below the modal panels
             _raidOverlay = new RaidOverlay(_canvas); // below the modal panels
             _statPanel = new StatPanel(_canvas);
             _skillPanel = new SkillPanel(_canvas);
@@ -285,6 +287,7 @@ namespace ProjectJ.UI
         private void OnDisable()
         {
             _invasion?.Dispose();
+            _tutorial?.Dispose();
             if (_protectionSource != null)
             {
                 _protectionSource.PvpProtectionStarted -= OnProtectionStarted;
@@ -612,6 +615,7 @@ namespace ProjectJ.UI
             _invasion.Tick(_controller, detectBoot != null && detectBoot.FieldPlayers != null ? detectBoot.FieldPlayers.Invader : null);
             if (_player == null) return;
             UpdateLocation();
+            _tutorial.Tick(_controller, _inventoryPanel.IsOpen);
 
             _attackBg.color = _controller.IsAttackHeld ? AttackPressedColor : AttackIdleColor;
 

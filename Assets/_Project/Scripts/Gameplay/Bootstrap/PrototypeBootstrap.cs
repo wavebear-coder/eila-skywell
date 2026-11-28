@@ -669,6 +669,7 @@ namespace ProjectJ.Gameplay
             Combatant.AnyDied += OnAnyDiedForPvp;
             Quests.Sanitize(QuestBook);
             Quests.Changed += MarkDirty;
+            Tutorial.Changed += MarkDirty;
             Core.Quests.QuestEvents.Reported += OnQuestEvent;
             Loot = gameObject.AddComponent<LootDropper>();
             Loot.Bag = Bag;
@@ -1067,7 +1068,9 @@ namespace ProjectJ.Gameplay
             Player = controller;
             controller.RecallEnded += OnPlayerRecallEnded;
             controller.TravelEnded += OnPlayerTravelEnded;
-            if (Quests.Begin(QuestBook, progression.Level)) MarkDirty();
+            bool firstQuests = Quests.Begin(QuestBook, progression.Level);
+            if (firstQuests) MarkDirty();
+            Tutorial.Begin(firstQuests && progression.Level <= 1);
             PlayerSpawned?.Invoke(controller);
         }
 

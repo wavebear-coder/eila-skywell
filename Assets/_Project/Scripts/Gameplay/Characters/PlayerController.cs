@@ -465,8 +465,12 @@ namespace ProjectJ.Gameplay
             _self.Regenerate(_self.Stats.MaxHealth * _self.Stats.HpRegen);
         }
 
+        /// <summary>The joystick / movement keys are moving the character this frame.</summary>
+        public bool IsSteering { get; private set; }
+
         private void Update()
         {
+            IsSteering = false;
             TickHpRegen();
             TickNaturalHp();
             TickOutOfCombatRegen();
@@ -504,6 +508,7 @@ namespace ProjectJ.Gameplay
             }
             if (input.sqrMagnitude > 0.01f && _self.CanMove)
             {
+                IsSteering = true;
                 CameraFacing.GroundAxes(out var right, out var forward);
                 Vector3 dir = right * input.x + forward * input.y;
                 if (dir.sqrMagnitude > 1f) dir.Normalize();

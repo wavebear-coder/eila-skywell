@@ -67,7 +67,7 @@ namespace ProjectJ.Gameplay
         /// 퀘스트 자동 이동: walks to where the current main step happens — its town, or the hunting spot of the
         /// character's level (any monster at or above the step's level counts). False with a reason otherwise.
         /// </summary>
-        public bool TravelToQuest(out string message)
+        private bool MoveToQuest(out string message)
         {
             var def = Quests.CurrentMain(QuestBook);
             if (def == null)

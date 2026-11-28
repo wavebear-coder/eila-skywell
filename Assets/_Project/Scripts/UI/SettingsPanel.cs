@@ -58,6 +58,13 @@ namespace ProjectJ.UI
             Segmented("프레임", "60 FPS는 부드럽지만 배터리 · 발열이 늘어납니다", new[] { "30 FPS", "60 FPS" },
                 () => GameSettings.HighFrameRate ? 1 : 0, v => GameSettings.HighFrameRate = v == 1);
             ActionRow("근처 탐지 항목", "미니맵 옆 탐지 목록에 표시할 대상", "항목 설정", () => SetDetectOpen(true));
+            ActionRow("첫 접속 안내", "이 캐릭터의 단계 안내를 처음부터 다시 보여 줍니다", "안내 다시 보기", () =>
+            {
+                var boot = PrototypeBootstrap.Instance;
+                if (boot == null) return;
+                boot.Tutorial.Replay();
+                SetOpen(false);
+            });
 
             // ---------- 전투 ----------
             BeginTab("전투");

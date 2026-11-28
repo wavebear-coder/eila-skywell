@@ -45,6 +45,8 @@ namespace ProjectJ.Core.Save
         public Missions.MissionBoard Missions = new Missions.MissionBoard();
         /// <summary>메인 · 서브 퀘스트 (the character's own).</summary>
         public Quests.QuestLog Quests = new Quests.QuestLog();
+        /// <summary>튜토리얼 (the character's own). Absent in older saves = not started, so no format change.</summary>
+        public Tutorial.TutorialState Tutorial = new Tutorial.TutorialState();
         /// <summary>복수 목록 (v5, the character's own).</summary>
         public Combat.RevengeList Revenge = new Combat.RevengeList();
 

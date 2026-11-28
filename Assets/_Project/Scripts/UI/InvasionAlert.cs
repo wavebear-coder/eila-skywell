@@ -31,6 +31,8 @@ namespace ProjectJ.UI
         /// <summary>Bar centre below the top edge.</summary>
         private const float BarY = -150f;
 
+        public bool IsShowing => _root.activeSelf;
+
         public InvasionAlert(RectTransform canvas, Action<string, Color> toast, Func<bool> flee)
         {
             _toast = toast;
