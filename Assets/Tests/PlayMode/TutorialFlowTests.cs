@@ -348,6 +348,15 @@ namespace ProjectJ.Tests.PlayMode
                 Assert.AreEqual(TutorialStep.Potion, State.Current, "hidden behind the bag");
                 yield return Press("BagButton");
 
+                yield return Press("PowerSaveButton");
+                Assert.IsFalse(BannerShows, "the power-save screen covers the guide");
+                yield return Tap(Key.Enter);
+                yield return Tap(Key.Backspace);
+                Assert.IsTrue(State.Active);
+                Assert.AreEqual(TutorialStep.Potion, State.Current, "hidden behind power save");
+                yield return Press("PowerSaveExit");
+                Assert.IsTrue(BannerShows);
+
                 yield return Tap(Key.Enter);
                 Assert.AreEqual(TutorialStep.Equip, State.Current);
                 yield return Tap(Key.Backspace);

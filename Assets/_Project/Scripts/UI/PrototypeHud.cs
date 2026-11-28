@@ -263,7 +263,7 @@ namespace ProjectJ.UI
             _settingsPanel.IsOpen || _petDungeonPanel.IsOpen || _missionPanel.IsOpen || _questPanel.IsOpen || _honorPanel.IsOpen ||
             _enhancePanel.IsOpen || _shopPanel.IsOpen || _bookPanel.IsOpen || _storagePanel.IsOpen || _teleportPanel.IsOpen ||
             _potionPanel.IsOpen || _gachaPanel.IsOpen || _collectionPanel.IsOpen || _previewPanel.IsOpen || _mainMenu.IsOpen ||
-            _miniMap.IsWorldMapOpen || _characterConfirm.activeSelf;
+            _miniMap.IsWorldMapOpen || _characterConfirm.activeSelf || _powerSave.IsOn;
 
         private void OnEnable()
         {
