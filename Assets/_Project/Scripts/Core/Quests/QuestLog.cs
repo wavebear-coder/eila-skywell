@@ -117,8 +117,8 @@ namespace ProjectJ.Core.Quests
         public const int MinKills = 5;
         /// <summary>One 구간 of a kill step (about 50 minutes); longer steps are split into several.</summary>
         public const int StageKills = 300;
-        /// <summary>Cap on a step's 구간 (20 ≈ 17 hours of hunting); above it the step falls short of the design share.</summary>
-        public const int MaxStages = 20;
+        /// <summary>Cap on a step's 구간 (5 ≈ 4 hours of hunting); above it the step falls short of the design share.</summary>
+        public const int MaxStages = 5;
         public const int MaxKills = StageKills * MaxStages;
         /// <summary>Kill steps count monsters up to this many levels below the step (the EXP penalty starts after it).</summary>
         public const int KillLevelSlack = 3;

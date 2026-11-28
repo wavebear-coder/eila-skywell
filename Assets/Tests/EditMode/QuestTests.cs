@@ -80,7 +80,8 @@ namespace ProjectJ.Tests.EditMode
                     Assert.LessOrEqual(q.Target, huntKills * 0.5 + 2.5, $"Lv.{q.Level}: the kills fit inside the level's own hunting");
             }
             Assert.AreEqual(5, QuestRules.KillTarget(1), "Lv.1 is a quick start");
-            Assert.AreEqual(QuestRules.MaxKills, QuestRules.KillTarget(89));
+            Assert.AreEqual(5, QuestRules.MaxStages);
+            Assert.AreEqual(1500, QuestRules.KillTarget(89), "capped at 5 구간 of 300");
         }
 
         [Test]
