@@ -69,7 +69,7 @@ namespace ProjectJ.EditorTools
         {
             var main = QuestCatalog.Book.Main.Where(q => q.Goal == QuestGoal.KillMonsters).ToDictionary(q => q.Level);
             sb.AppendLine("## B. 메인 퀘스트만 (처치 10초, 하루 20시간)");
-            sb.AppendLine("lv(도달) | 필요EXP | 퀘스트EXP | 목표처치 | 실제처치(코스튬) | 구간시간h | 누적일(코스튬) | 누적일(코스튬 없음) | 계획일 | 목표처치 비중%");
+            sb.AppendLine("lv(도달) | 필요EXP | 퀘스트EXP | 목표처치 | 실제처치(코스튬) | 구간시간h | 누적일(코스튬) | 누적일(코스튬 없음) | 계획일 | 목표처치 비중% | 구간 수 | 설계처치 | 설계 도달%");
             double hours = 0, bare = 0;
             for (int lv = 1; lv < LevelCurve.MaxLevel; lv++)
             {
@@ -83,7 +83,8 @@ namespace ProjectJ.EditorTools
                 hours += h;
                 bare += bareKills * GrowthPace.SecondsPerKill / 3600.0;
                 sb.AppendLine($"{lv + 1} | {need} | {q.Reward.Exp} | {q.Target} | {kills:0} | {h:0.00} | {hours / GrowthPace.HuntHoursPerDay:0.00} | " +
-                              $"{bare / GrowthPace.HuntHoursPerDay:0.00} | {GrowthPace.DaysTo(lv + 1):0.00} | {q.Target / kills * 100:0.##}");
+                              $"{bare / GrowthPace.HuntHoursPerDay:0.00} | {GrowthPace.DaysTo(lv + 1):0.00} | {q.Target / kills * 100:0.##} | {q.Stages} | " +
+                              $"{QuestRules.DesignKills(lv):0} | {q.Target / QuestRules.DesignKills(lv) * 100:0.#}");
             }
             sb.AppendLine();
         }

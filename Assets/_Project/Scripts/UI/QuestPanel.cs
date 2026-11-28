@@ -226,7 +226,10 @@ namespace ProjectJ.UI
                 _mainGoal.text = locked
                     ? $"<color=#FF8A7A>Lv.{def.Level} 달성 후 진행</color>  <color=#888888>(지금 Lv.{level})</color>"
                     : $"{def.Objective}   <color=#FFFFFF>{log.MainProgress:N0} / {def.Target:N0}</color>";
-                _mainReward.text = $"<color=#8FD3FF>보상: {QuestCatalog.RewardText(def.Reward)}</color>";
+                if (!locked && def.Stages > 1)
+                    _mainGoal.text += $"  <color=#AAAAAA>(구간 {log.MainProgress / def.StageSize + 1}/{def.Stages})</color>";
+                string split = def.Stages > 1 ? " (구간마다 나눠 지급)" : "";
+                _mainReward.text = $"<color=#8FD3FF>보상: {QuestCatalog.RewardText(def.Reward)}{split}</color>";
                 SetFill(locked ? 0f : (float)log.MainProgress / Mathf.Max(1, def.Target));
                 SetGo(!locked && (def.Goal == QuestGoal.VisitTown || def.Goal == QuestGoal.KillMonsters), locked ? $"Lv.{def.Level} 필요" : "자동 이동");
             }

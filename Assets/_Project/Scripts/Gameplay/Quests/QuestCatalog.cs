@@ -78,6 +78,7 @@ namespace ProjectJ.Gameplay
                         Goal = QuestGoal.KillMonsters,
                         Param = minLevel,
                         Target = kills,
+                        StageSize = QuestRules.StageKills,
                         Level = lv,
                         Objective = $"Lv.{minLevel} 이상 몬스터 {kills:N0}마리 처치",
                         Reward = new QuestReward { Exp = QuestRules.MainExp(lv) },

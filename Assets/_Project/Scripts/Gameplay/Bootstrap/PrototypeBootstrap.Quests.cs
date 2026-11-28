@@ -55,9 +55,9 @@ namespace ProjectJ.Gameplay
                 foreach (GachaBanner b in Enum.GetValues(typeof(GachaBanner))) Cosmetics.AddTickets(b, r.TicketsEach);
             if (r.PetTickets > 0) Cosmetics.AddTickets(GachaBanner.Pet, r.PetTickets);
             string kind = def.Kind == QuestKind.Main ? "메인" : "서브";
-            Notice?.Invoke(r.IsEmpty ? $"[{kind}] {def.Title} 완료!" : $"[{kind}] {def.Title} 완료! {QuestCatalog.RewardText(r)}",
-                new Color(1f, 0.85f, 0.4f));
-            QuestCompleted?.Invoke(def);
+            string head = def.IsStagePayout ? $"[{kind}] {def.Title} 구간 {def.StageCleared}/{def.Stages} 달성!" : $"[{kind}] {def.Title} 완료!";
+            Notice?.Invoke(r.IsEmpty ? head : $"{head} {QuestCatalog.RewardText(r)}", new Color(1f, 0.85f, 0.4f));
+            if (!def.IsStagePayout) QuestCompleted?.Invoke(def);
             // EXP last: a level-up can unlock the next step, and its toast should follow the completion.
             if (r.Exp > 0 && Player != null && Player.TryGetComponent<PlayerProgression>(out var progression)) progression.GainExp(r.Exp);
             MarkDirty();

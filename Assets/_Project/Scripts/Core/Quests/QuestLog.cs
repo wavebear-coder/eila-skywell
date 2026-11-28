@@ -64,6 +64,35 @@ namespace ProjectJ.Core.Quests
 
         /// <summary>Short goal text with the target, e.g. "Lv.7 이상 몬스터 30마리 처치".</summary>
         public string Objective;
+
+        /// <summary>
+        /// Main steps longer than this are split into 구간 of this many counts; each pays its part of the EXP when it is
+        /// cleared (the step still advances only at <see cref="Target"/>). 0 = not split.
+        /// </summary>
+        public int StageSize;
+
+        /// <summary>Set on the copy <see cref="QuestLog.Record"/> returns for a cleared 구간 that does not finish the step.</summary>
+        public bool IsStagePayout;
+        public int StageCleared;
+
+        public int Stages => StageSize > 0 && Target > StageSize ? (Target + StageSize - 1) / StageSize : 1;
+
+        /// <summary>EXP already paid by the 구간 cleared at <paramref name="progress"/> (the whole reward at the target).</summary>
+        public long StagedExp(int progress)
+        {
+            if (progress >= Target) return Reward.Exp;
+            return Stages <= 1 ? 0 : Reward.Exp * (progress / StageSize * StageSize) / Target;
+        }
+
+        /// <summary>A copy paying only <paramref name="exp"/> of the reward.</summary>
+        public QuestDef Paying(long exp, int stageCleared, bool stageOnly)
+        {
+            var copy = (QuestDef)MemberwiseClone();
+            copy.Reward.Exp = exp;
+            copy.StageCleared = stageCleared;
+            copy.IsStagePayout = stageOnly;
+            return copy;
+        }
     }
 
     /// <summary>The main chain and the sub list. Built once by the game layer (it knows regions, towns and raids).</summary>
@@ -86,7 +115,11 @@ namespace ProjectJ.Core.Quests
         /// <summary>Kill step size: this part of the level's own same-level kills.</summary>
         public const double KillShare = 0.5;
         public const int MinKills = 5;
-        public const int MaxKills = 300;
+        /// <summary>One 구간 of a kill step (about 50 minutes); longer steps are split into several.</summary>
+        public const int StageKills = 300;
+        /// <summary>Cap on a step's 구간 (20 ≈ 17 hours of hunting); above it the step falls short of the design share.</summary>
+        public const int MaxStages = 20;
+        public const int MaxKills = StageKills * MaxStages;
         /// <summary>Kill steps count monsters up to this many levels below the step (the EXP penalty starts after it).</summary>
         public const int KillLevelSlack = 3;
 
@@ -95,11 +128,13 @@ namespace ProjectJ.Core.Quests
         public static long MainExp(int level) =>
             (long)Math.Round(LevelCurve.ExpToNext(level) * MainExpShare(level), MidpointRounding.AwayFromZero);
 
-        /// <summary>Kills for a level's main step: half of that level's hunting kills, rounded to 5, within 5..300.</summary>
+        /// <summary>The design size of a level's kill step before rounding and the cap: half of its hunting kills.</summary>
+        public static double DesignKills(int level) => GrowthPace.KillsPerLevel(level) * GrowthPace.HuntShare * KillShare;
+
+        /// <summary>Kills for a level's main step: <see cref="DesignKills"/> rounded to 5, within 5..<see cref="MaxKills"/>.</summary>
         public static int KillTarget(int level)
         {
-            double kills = GrowthPace.KillsPerLevel(level) * GrowthPace.HuntShare * KillShare;
-            int n = (int)Math.Round(kills / 5.0, MidpointRounding.AwayFromZero) * 5;
+            int n = (int)Math.Round(Math.Min(DesignKills(level), MaxKills) / 5.0, MidpointRounding.AwayFromZero) * 5;
             return Math.Max(MinKills, Math.Min(MaxKills, n));
         }
 
@@ -196,7 +231,8 @@ namespace ProjectJ.Core.Quests
         /// <summary>
         /// Counts <paramref name="amount"/> toward the current main step and every open sub quest matching the event.
         /// Steps whose level is above <paramref name="level"/> do not count. Returns the quests finished by this event
-        /// (main steps chain on: one event finishes at most the current main step).
+        /// (main steps chain on: one event finishes at most the current main step). A split main step also returns a
+        /// <see cref="QuestDef.IsStagePayout"/> copy for the 구간 the event cleared.
         /// </summary>
         public List<QuestDef> Record(QuestBook book, QuestGoal goal, int param, int amount, int level)
         {
@@ -208,14 +244,17 @@ namespace ProjectJ.Core.Quests
             var main = CurrentMain(book);
             if (main != null && level >= main.Level && QuestRules.Matches(main, goal, param))
             {
+                long paid = main.StagedExp(MainProgress);
                 MainProgress = Math.Min(main.Target, MainProgress + amount);
                 changed = true;
                 if (MainProgress >= main.Target)
                 {
-                    done.Add(main);
+                    done.Add(main.Stages > 1 ? main.Paying(main.Reward.Exp - paid, main.Stages, false) : main);
                     MainIndex++;
                     MainProgress = 0;
                 }
+                else if (main.StagedExp(MainProgress) > paid)
+                    done.Add(main.Paying(main.StagedExp(MainProgress) - paid, MainProgress / main.StageSize, true));
             }
 
             for (int i = 0; i < book.Sub.Count; i++)

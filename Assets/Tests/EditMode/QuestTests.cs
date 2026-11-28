@@ -84,6 +84,55 @@ namespace ProjectJ.Tests.EditMode
         }
 
         [Test]
+        public void LongHuntSteps_AreSplit_AndPayTheSameExpInTotal()
+        {
+            foreach (var q in Book.Main)
+            {
+                if (q.Goal != QuestGoal.KillMonsters) continue;
+                Assert.LessOrEqual(q.Stages, QuestRules.MaxStages);
+                var book = new QuestBook();
+                book.Main.Add(q);
+                var log = new QuestLog();
+                long paid = 0;
+                int stagePayouts = 0;
+                while (!log.MainFinished(book))
+                    foreach (var d in log.Record(book, QuestGoal.KillMonsters, q.Level, 7, q.Level))
+                    {
+                        paid += d.Reward.Exp;
+                        if (d.IsStagePayout) stagePayouts++;
+                    }
+                Assert.AreEqual(q.Reward.Exp, paid, q.Id);
+                Assert.AreEqual(q.Stages - 1, stagePayouts, q.Id);
+            }
+        }
+
+        /// <summary>Progress saved under the old 300-kill cap stays, and the step still pays its whole EXP.</summary>
+        [Test]
+        public void SaveFromBeforeTheSplit_KeepsStepAndProgress_AndPaysInFull()
+        {
+            int index = Book.Main.FindIndex(q => q.Id == "main_lv89");
+            var step = Book.Main[index];
+            var data = JsonUtility.FromJson<SaveData>(
+                "{\"Version\":5,\"Quests\":{\"Started\":true,\"MainIndex\":" + index + ",\"MainProgress\":299}}");
+            data.Quests.Sanitize(Book);
+            Assert.AreEqual(index, data.Quests.MainIndex);
+            Assert.AreEqual(299, data.Quests.MainProgress);
+
+            var done = data.Quests.Record(Book, QuestGoal.KillMonsters, 89, 1, 89);
+            Assert.AreEqual(1, done.Count, "the first 구간 ends at 300");
+            Assert.IsTrue(done[0].IsStagePayout);
+            Assert.AreEqual(step.Reward.Exp * 300 / step.Target, done[0].Reward.Exp);
+            Assert.AreEqual(index, data.Quests.MainIndex, "no longer finished at 300");
+
+            long first = done[0].Reward.Exp;
+            done = data.Quests.Record(Book, QuestGoal.KillMonsters, 89, step.Target, 89);
+            Assert.AreEqual(step.Reward.Exp, first + done[0].Reward.Exp);
+            Assert.IsFalse(done[0].IsStagePayout);
+            Assert.AreEqual(index + 1, data.Quests.MainIndex);
+            Assert.AreEqual(5, SaveData.CurrentVersion, "save format unchanged");
+        }
+
+        [Test]
         public void SubQuests_PayNoExp_AndCoverEveryRaid()
         {
             var ids = new HashSet<string>();
