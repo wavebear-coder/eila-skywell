@@ -252,6 +252,29 @@ namespace ProjectJ.Tests.EditMode
             }
         }
 
+        /// <summary>Armour and accessories only: both sides hold the newer raid's weapon and offhand.</summary>
+        [Test]
+        public void FullSet_BeatsThePreviousRaidsFullSet_AtItsOwnLevel([Range(1, 4)] int raid)
+        {
+            int level = ProjectJ.Gameplay.DefaultContent.RaidLevel(raid);
+            var weaker = new System.Collections.Generic.List<string>();
+            foreach (var cls in ProjectJ.Gameplay.DefaultContent.AllClasses)
+            {
+                ItemInstance[] Full(int r) => ProjectJ.EditorTools.BalanceReview.RaidLoadout(cls, r, ItemGrade.Legendary, 6, 3);
+                float Power(ItemInstance[] worn) => ProjectJ.Gameplay.GearBalance.Evaluate(cls, worn, level, raid).Power;
+
+                var now = Full(raid);
+                var before = Full(raid - 1);
+                for (int i = 0; i < before.Length; i++)
+                    if (now[i] != null && (now[i].SlotType == ItemSlotType.Weapon || now[i].SlotType == ItemSlotType.Offhand))
+                        before[i] = now[i];
+
+                float ratio = Power(now) / Power(before);
+                if (ratio <= 1f) weaker.Add($"[SetOrder] Lv.{level} {cls} {ratio:0.000}");
+            }
+            Assert.IsEmpty(weaker, string.Join("; ", weaker));
+        }
+
         [Test]
         public void EveryRaid_HasItsOwnClassSetsAndAccessorySet_StrongerEachTime()
         {
