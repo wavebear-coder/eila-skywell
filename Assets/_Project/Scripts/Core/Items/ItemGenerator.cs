@@ -50,6 +50,7 @@ namespace ProjectJ.Core.Items
         /// The fixed regular lines: <see cref="RegularLines"/> stats taken from the middle of the template's pool each time
         /// (pool [a b c d e f] → d, then c, then e — the picks the balance model always assumed), each at the middle of its
         /// range plus level growth, × tier × grade. Higher grades keep the lower grades' lines and add one.
+        /// Set pieces whose set restores a share of the given-up line get that next stat as one more, smaller line.
         /// </summary>
         public static List<ItemOption> FixedOptions(ItemTemplate template, ItemGrade grade, int itemLevel)
         {
@@ -57,14 +58,17 @@ namespace ProjectJ.Core.Items
             float scale = template.TierMultiplier * ItemGrades.OptionMultiplier(grade);
             int lines = RegularLines(template, grade);
             var pool = new List<ItemStat>(template.OptionPool ?? Array.Empty<ItemStat>());
-            for (int i = 0; i < lines; i++)
+            float restored = ItemSets.Find(template.SetId)?.RestoredLine ?? 0f;
+            int total = restored > 0f && lines < Math.Min(ItemGrades.OptionLines(grade), pool.Count) ? lines + 1 : lines;
+            for (int i = 0; i < total; i++)
             {
                 int pick = pool.Count / 2;
                 var stat = pool[pick];
                 pool.RemoveAt(pick);
                 var (min, max, perLevel) = ItemStats.OptionRange(stat);
-                float v = ((min + max) * 0.5f + perLevel * (Math.Max(1, itemLevel) - 1)) * scale;
-                result.Add(new ItemOption(stat, RoundOption(stat, v)));
+                float v = RoundOption(stat, ((min + max) * 0.5f + perLevel * (Math.Max(1, itemLevel) - 1)) * scale);
+                if (i >= lines) v = RoundOption(stat, v * restored);
+                result.Add(new ItemOption(stat, v));
             }
             return result;
         }

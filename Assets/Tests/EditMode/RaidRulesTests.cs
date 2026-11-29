@@ -237,9 +237,39 @@ namespace ProjectJ.Tests.EditMode
             Assert.AreEqual(-1, ProjectJ.Gameplay.RaidCatalog.HighestFor(29));
         }
 
-        /// <summary>Lv.60 · 75: 전설 풀세트 beats the same pieces without set effects by 10~15% against that raid's boss, every class.</summary>
+        /// <summary>
+        /// Every class set tier and the accessory set: 공격 · 방어 · 최대 HP never go down from one raid to the next.
+        /// A missing line counts as 0.
+        /// </summary>
         [Test]
-        public void Lv60And75_FullSet_BeatsPlainPieces_By10To15Percent([Values(2, 3)] int raid)
+        public void SetBonuses_FlatStats_NeverShrinkFromRaidToRaid()
+        {
+            var stats = new[] { ItemStat.Attack, ItemStat.Defense, ItemStat.MaxHealth };
+            var broken = new System.Collections.Generic.List<string>();
+            int sets = ItemSets.ClassSets.Length + 1;
+            string Id(int raid, int i) => i < ItemSets.ClassSets.Length ? ItemSets.ClassSetsOf(raid)[i] : ItemSets.AccessorySetOf(raid);
+            float Value(ItemSets.Tier tier, ItemStat stat) => System.Linq.Enumerable.Sum(
+                System.Linq.Enumerable.Where(tier.Bonuses, o => o.Stat == stat), o => o.Value);
+
+            for (int raid = 1; raid < ItemSets.RaidCount; raid++)
+                for (int i = 0; i < sets; i++)
+                {
+                    var now = ItemSets.Find(Id(raid, i));
+                    var before = ItemSets.Find(Id(raid - 1, i));
+                    for (int t = 0; t < now.Tiers.Length; t++)
+                        foreach (var stat in stats)
+                            if (Value(now.Tiers[t], stat) < Value(before.Tiers[t], stat))
+                                broken.Add($"{now.Id} {now.Tiers[t].Pieces}세트 {stat} {Value(now.Tiers[t], stat)} < {Value(before.Tiers[t], stat)}");
+                }
+            Assert.IsEmpty(broken, string.Join("; ", broken));
+        }
+
+        /// <summary>
+        /// 전설 풀세트 beats the same pieces without set effects by 10~15% against that raid's boss, every raid and class.
+        /// The 2-piece band (3~9%) is held at Lv.60 · 75.
+        /// </summary>
+        [Test]
+        public void FullSet_BeatsPlainPieces_By10To15Percent([Range(0, 4)] int raid)
         {
             int level = ProjectJ.Gameplay.DefaultContent.RaidLevel(raid);
             foreach (var cls in ProjectJ.Gameplay.DefaultContent.AllClasses)
@@ -248,7 +278,8 @@ namespace ProjectJ.Tests.EditMode
                     ProjectJ.EditorTools.BalanceReview.RaidLoadout(cls, raid, ItemGrade.Legendary, classPieces, commonPieces), level, raid).Power;
                 float plain = Power(0, 0);
                 Assert.That(Power(6, 3) / plain - 1f, Is.InRange(0.10f, 0.15f), $"Lv.{level} {cls} 풀세트");
-                Assert.That(Power(2, 0) / plain - 1f, Is.InRange(0.03f, 0.09f), $"Lv.{level} {cls} 2세트");
+                if (raid == 2 || raid == 3)
+                    Assert.That(Power(2, 0) / plain - 1f, Is.InRange(0.03f, 0.09f), $"Lv.{level} {cls} 2세트");
             }
         }
 

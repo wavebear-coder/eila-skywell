@@ -41,6 +41,8 @@ namespace ProjectJ.Core.Items
             public int PieceCount;
             /// <summary>Legacy sets keep fixed numbers.</summary>
             public bool ScalesWithGrade = true;
+            /// <summary>Share (0~1) of the given-up regular option line that this set's pieces keep.</summary>
+            public float RestoredLine;
             public Tier[] Tiers = Array.Empty<Tier>();
         }
 
@@ -75,19 +77,25 @@ namespace ProjectJ.Core.Items
         private static readonly float[] RaidPercentScale = { 1f, 1.15f, 1.3f, 1.45f, 1.6f };
 
         /// <summary>
-        /// Flat scale of the tiers above 2 pieces (직업 4세트), per raid and class (ClassId order). Lv.60 / 75 are far above
-        /// the 2-piece scale so a full set beats plain pieces by 10~15% there while the 2-piece bonus stays as it was; at 75
-        /// the classes fall short by different amounts, so each has its own number. Percent values use
+        /// Flat scale of the tiers above 2 pieces (직업 4세트), per raid and class (ClassId order), against the values written
+        /// in the table below (the Lv.30 sets are scaled too). Tuned so a full set beats plain pieces by 10~15% at every
+        /// raid and never shrinks from one raid to the next; 0 drops the line. Percent values use
         /// <see cref="RaidPercentScale"/> at every tier. 장신구 3세트 has percent bonuses only.
         /// </summary>
         private static readonly float[][] RaidFullFlatScale =
         {
-            new[] { 1f, 1f, 1f, 1f, 1f },
-            new[] { 1.36f, 1.36f, 1.36f, 1.36f, 1.36f },
-            new[] { 4.08f, 4.08f, 4.08f, 4.08f, 4.08f },
-            new[] { 9.12f, 6.96f, 7.28f, 5.92f, 9.48f },
-            new[] { 2.08f, 2.08f, 2.08f, 2.08f, 2.08f },
+            new[] { 0.48f, 0.72f, 0.24f, 0.08f, 0f },
+            new[] { 0.56f, 0.84f, 0.28f, 0.08f, 0f },
+            new[] { 0.64f, 0.96f, 0.48f, 0.08f, 0f },
+            new[] { 1.68f, 0.96f, 1.16f, 0.08f, 0.12f },
+            new[] { 1.68f, 0.96f, 1.16f, 0.08f, 0.12f },
         };
+
+        /// <summary>
+        /// Share of the regular option line a set piece gives up that it gets back, per raid
+        /// (<see cref="SetDefinition.RestoredLine"/>).
+        /// </summary>
+        private static readonly float[] RaidRestoredLine = { 0.15f, 0.30f, 0.55f, 0.55f, 0f };
 
         /// <summary>Class set ids of raid <paramref name="raid"/> (ClassId order).</summary>
         public static string[] ClassSetsOf(int raid) =>
@@ -211,21 +219,37 @@ namespace ProjectJ.Core.Items
                     var tiers = new Tier[src.Tiers.Length];
                     for (int t = 0; t < tiers.Length; t++)
                     {
-                        var bonuses = new ItemOption[src.Tiers[t].Bonuses.Length];
-                        for (int b = 0; b < bonuses.Length; b++)
-                        {
-                            var o = src.Tiers[t].Bonuses[b];
-                            float scale = ItemStats.IsPercent(o.Stat) ? RaidPercentScale[raid]
-                                : src.Tiers[t].Pieces > 2 && i < ClassSets.Length ? RaidFullFlatScale[raid][i]
-                                : RaidFlatScale[raid];
-                            bonuses[b] = O(o.Stat, (float)Math.Round(o.Value * scale, 1));
-                        }
-                        tiers[t] = T(src.Tiers[t].Pieces, src.Tiers[t].Effect, bonuses);
+                        float flat = src.Tiers[t].Pieces > 2 && i < ClassSets.Length ? RaidFullFlatScale[raid][i] : RaidFlatScale[raid];
+                        tiers[t] = T(src.Tiers[t].Pieces, src.Tiers[t].Effect,
+                            ScaleBonuses(src.Tiers[t].Bonuses, flat, RaidPercentScale[raid]));
                     }
                     dict[id] = new SetDefinition { Id = id, Name = names[i], PieceCount = src.PieceCount, Tiers = tiers };
                 }
             }
+
+            // The Lv.30 4-piece scale goes last: the later raids are derived from the unscaled values.
+            for (int c = 0; c < ClassSets.Length; c++)
+                foreach (var tier in dict[ClassSets[c]].Tiers)
+                    if (tier.Pieces > 2) tier.Bonuses = ScaleBonuses(tier.Bonuses, RaidFullFlatScale[0][c], RaidPercentScale[0]);
+
+            for (int raid = 0; raid < RaidCount; raid++)
+            {
+                foreach (var id in ClassSetsOf(raid)) dict[id].RestoredLine = RaidRestoredLine[raid];
+                dict[AccessorySetOf(raid)].RestoredLine = RaidRestoredLine[raid];
+            }
             return dict;
+        }
+
+        /// <summary>Flat / percent values times their scale, one decimal; lines scaled to 0 are left out.</summary>
+        private static ItemOption[] ScaleBonuses(ItemOption[] source, float flat, float percent)
+        {
+            var result = new List<ItemOption>();
+            foreach (var o in source)
+            {
+                float value = (float)Math.Round(o.Value * (ItemStats.IsPercent(o.Stat) ? percent : flat), 1);
+                if (value > 0f) result.Add(O(o.Stat, value));
+            }
+            return result.ToArray();
         }
 
         /// <summary>방어력 every class set adds at 2 and at 4 pieces, and 공격력 at 4 pieces (item Lv.8 values, scaled like the rest).</summary>

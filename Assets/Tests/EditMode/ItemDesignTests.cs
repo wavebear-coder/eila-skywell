@@ -312,9 +312,9 @@ namespace ProjectJ.Tests.EditMode
             var bulwark = Wear(ArmorSix.Select(t => Piece(t, ItemSets.Bulwark, level: 30)).ToArray());
             var all = new StatBonus();
             ItemSets.AddBonuses(bulwark, ref all);
-            Assert.AreEqual(Mathf.Round(32f * 50f / 28f) + Mathf.Round(12f * 50f / 28f), all[ItemStat.Defense], "2세트 20 + 12, 4세트 12 (rounded per line)");
-            Assert.AreEqual(2f * Mathf.Round(10f * 50f / 28f), all[ItemStat.Attack], "2세트 10 + 4세트 10");
-            Assert.AreEqual(Mathf.Round(60f * 50f / 28f), all[ItemStat.MaxHealth]);
+            Assert.AreEqual(Mathf.Round(32f * 50f / 28f) + Mathf.Round(5.8f * 50f / 28f), all[ItemStat.Defense], "2세트 20 + 12, 4세트 5.8 (rounded per line)");
+            Assert.AreEqual(Mathf.Round(10f * 50f / 28f) + Mathf.Round(4.8f * 50f / 28f), all[ItemStat.Attack], "2세트 10 + 4세트 4.8");
+            Assert.AreEqual(Mathf.Round(28.8f * 50f / 28f), all[ItemStat.MaxHealth]);
             Assert.AreEqual(4f, all[ItemStat.DamageReductionPct], "% bonuses don't scale with level");
         }
 
@@ -359,14 +359,21 @@ namespace ProjectJ.Tests.EditMode
             Two(ItemSets.Astromancer, ItemStat.Attack, 10f, ItemStat.Crit, 50f);
             Two(ItemSets.Tracker, ItemStat.Attack, 15f, ItemStat.Accuracy, 30f);
             Two(ItemSets.Wellkeeper, ItemStat.Attack, 15f, ItemStat.Defense, 27f);
-            // Every class set: +12 방어력 at 2 and 4 pieces, +10 공격력 at 4 pieces (merged into existing lines).
-            foreach (var id in ItemSets.ClassSets)
+            // 4세트 고정 수치 after the Lv.30 scale: 최대 HP / 방어력 / 공격력, a missing line is 0.
+            void Four(string id, float hp, float defense, float attack)
             {
                 var four = ItemSets.Find(id).Tiers[1].Bonuses;
-                Assert.GreaterOrEqual(four.First(o => o.Stat == ItemStat.Defense).Value, ItemSets.ClassSetDefense, id);
-                Assert.GreaterOrEqual(four.First(o => o.Stat == ItemStat.Attack).Value, ItemSets.ClassSetAttack, id);
+                Assert.AreEqual(hp, four.Where(o => o.Stat == ItemStat.MaxHealth).Sum(o => o.Value), 1e-4, id);
+                Assert.AreEqual(defense, four.Where(o => o.Stat == ItemStat.Defense).Sum(o => o.Value), 1e-4, id);
+                Assert.AreEqual(attack, four.Where(o => o.Stat == ItemStat.Attack).Sum(o => o.Value), 1e-4, id);
                 Assert.AreEqual(four.Length, four.Select(o => o.Stat).Distinct().Count(), $"{id}: one line per stat");
+                Assert.IsTrue(four.All(o => o.Value > 0f), $"{id}: no empty lines");
             }
+            Four(ItemSets.Bulwark, 28.8f, 5.8f, 4.8f);
+            Four(ItemSets.BladeDancer, 0f, 8.6f, 18f);
+            Four(ItemSets.Astromancer, 0f, 2.9f, 6f);
+            Four(ItemSets.Tracker, 0f, 1f, 2f);
+            Four(ItemSets.Wellkeeper, 0f, 0f, 0f);
             Assert.AreEqual(6f, ItemSets.Find(ItemSets.Wellkeeper).Tiers[1].Bonuses.First(o => o.Stat == ItemStat.SkillDamagePct).Value);
         }
 
@@ -384,9 +391,9 @@ namespace ProjectJ.Tests.EditMode
             var six = Wear(ArmorSix.Select(t => Piece(t, ItemSets.Bulwark)).ToArray());
             var all = new StatBonus();
             ItemSets.AddBonuses(six, ref all);
-            Assert.AreEqual(44f, all[ItemStat.Defense]);
+            Assert.AreEqual(38f, all[ItemStat.Defense], "32 + 6");
             Assert.AreEqual(4f, all[ItemStat.DamageReductionPct]);
-            Assert.AreEqual(60f, all[ItemStat.MaxHealth]);
+            Assert.AreEqual(29f, all[ItemStat.MaxHealth]);
             var effects = ItemSets.ActiveEffects(six);
             Assert.AreEqual(1, effects.Count);
             Assert.AreEqual(SetEffect.LowHealthGuard, effects[0].effect);
@@ -422,7 +429,25 @@ namespace ProjectJ.Tests.EditMode
             t.SetId = ItemSets.Bulwark;
             var setPiece = ItemGenerator.Generate(t, ItemGrade.Heroic, 1, new SystemRandomSource(2));
             Assert.AreEqual(3, plain.Options.Count(o => !ItemStats.IsSpecial(o.Stat)));
-            Assert.AreEqual(2, setPiece.Options.Count(o => !ItemStats.IsSpecial(o.Stat)), "set pieces trade one line for the set bonus");
+            // Lv.30 sets give back 15% of the traded line as a smaller third line.
+            var full = ItemGenerator.FixedOptions(Pool(null), ItemGrade.Heroic, 1);
+            var restored = ItemGenerator.FixedOptions(t, ItemGrade.Heroic, 1);
+            Assert.AreEqual(3, setPiece.Options.Count(o => !ItemStats.IsSpecial(o.Stat)));
+            CollectionAssert.AreEqual(full.Take(2).ToList(), restored.Take(2).ToList());
+            Assert.AreEqual(full[2].Stat, restored[2].Stat);
+            Assert.AreEqual(ItemGenerator.RoundOption(full[2].Stat, full[2].Value * 0.15f), restored[2].Value);
+
+            // Lv.90 sets give nothing back: set pieces trade one line for the set bonus.
+            t.SetId = ItemSets.ClassSetsOf(4)[0];
+            Assert.AreEqual(2, ItemGenerator.FixedOptions(t, ItemGrade.Heroic, 1).Count);
+
+            ItemTemplate Pool(string setId)
+            {
+                var copy = Helmet();
+                copy.OptionPool = t.OptionPool;
+                copy.SetId = setId;
+                return copy;
+            }
         }
 
         [Test]
