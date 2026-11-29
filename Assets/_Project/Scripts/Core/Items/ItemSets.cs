@@ -197,7 +197,8 @@ namespace ProjectJ.Core.Items
             var dict = new Dictionary<string, SetDefinition>();
             foreach (var s in list) dict[s.Id] = s;
 
-            // Every class set: 2세트 방어력 / 4세트 방어력 + 공격력 on top of its own bonuses (raid gear ≈ 영웅~전설 field gear).
+            // Every class set: 2세트 방어력 / 4세트 방어력 + 공격력 base values on top of its own bonuses (raid gear ≈ 영웅~전설
+            // field gear). The 4세트 values are then scaled per raid and class (RaidFullFlatScale; 0 removes the line).
             foreach (var id in ClassSets)
             {
                 var tiers = dict[id].Tiers;
@@ -252,7 +253,10 @@ namespace ProjectJ.Core.Items
             return result.ToArray();
         }
 
-        /// <summary>방어력 every class set adds at 2 and at 4 pieces, and 공격력 at 4 pieces (item Lv.8 values, scaled like the rest).</summary>
+        /// <summary>
+        /// Base 방어력 every class set adds at 2 and at 4 pieces, and 공격력 at 4 pieces (item Lv.8 values). The 4세트 part is
+        /// then scaled by <see cref="RaidFullFlatScale"/>, so it is not what a set ends up with (샘지기 30~60: none).
+        /// </summary>
         public const float ClassSetDefense = 12f, ClassSetAttack = 10f;
 
         /// <summary>Adds <paramref name="extra"/> to <paramref name="bonuses"/>, summing into an existing line of the same stat.</summary>
