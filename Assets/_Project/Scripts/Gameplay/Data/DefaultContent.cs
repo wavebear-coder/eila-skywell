@@ -180,9 +180,9 @@ namespace ProjectJ.Gameplay
             {
                 // 1구역 해오름 평원
                 CreateMossBlob(items),
-                Species("GrassRat", "풀숲 들쥐", L(1), 0.85f, 1.1f, 0.8f, move: 3.2f, range: 1.2f, interval: 1.1f,
+                Species("GrassRat", "풀숲 들쥐", L(1), 0.85f, 0.85f, 0.8f, move: 3.2f, range: 1.2f, interval: 1.1f,
                     new Color(0.62f, 0.52f, 0.36f), 0.7f, loot[0]),
-                Species("MossTortoise", "이끼 거북", L(2), 0.92f, 0.9f, 1.15f, move: 2.2f, range: 1.4f, interval: 1.8f,
+                Species("MossTortoise", "이끼 거북", L(2), 0.86f, 0.64f, 1.15f, move: 2.2f, range: 1.4f, interval: 1.8f,
                     new Color(0.33f, 0.55f, 0.34f), 1.0f, loot[0]),
                 CreateThornshell(items),
                 Species("BrambleWolf", "덤불 늑대", L(4), 0.9f, 1.0f, 0.85f, move: 3.4f, range: 1.5f, interval: 1.2f,

@@ -14,8 +14,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: ProjectJ.Gameplay::ProjectJ.Gameplay.CharacterData
   DisplayName: "\uC774\uB07C \uAC70\uBD81"
   Stats:
-    MaxHealth: 552
-    Attack: 16.3
+    MaxHealth: 516
+    Attack: 11.6
     Defense: 26.3
     CritChance: 0.05
     CritMultiplier: 1.5
