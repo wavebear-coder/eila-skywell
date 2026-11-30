@@ -166,6 +166,21 @@ namespace ProjectJ.Tests.EditMode
             foreach (var s in species) Object.DestroyImmediate(s);
         }
 
+        /// <summary>The scene spawns the .asset files while the balance tools read <see cref="DefaultContent"/>.</summary>
+        [Test]
+        public void SpeciesAssets_MatchDefaultContentStats()
+        {
+            foreach (var d in DefaultContent.CreateFieldSpecies())
+            {
+                var asset = UnityEditor.AssetDatabase.LoadAssetAtPath<CharacterData>($"Assets/_Project/Data/Monsters/{d.name}.asset");
+                Assert.IsNotNull(asset, d.name);
+                Assert.AreEqual(d.Stats.MaxHealth, asset.Stats.MaxHealth, 0.01f, $"{d.name} HP");
+                Assert.AreEqual(d.Stats.Attack, asset.Stats.Attack, 0.01f, $"{d.name} 공격");
+                Assert.AreEqual(d.Stats.Defense, asset.Stats.Defense, 0.01f, $"{d.name} 방어");
+                Object.DestroyImmediate(d);
+            }
+        }
+
         [Test]
         public void MonsterCurve_GrowsWithLevel_AndAtLevelScalesSpecies()
         {
