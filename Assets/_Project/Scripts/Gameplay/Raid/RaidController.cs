@@ -213,15 +213,17 @@ namespace ProjectJ.Gameplay
             BossAI.Special = Current.Special;
             BossAI.ArenaCenter = ArenaCenter;
             BossAI.ArenaRadius = ArenaRadius;
-            // 파멸 파동: 전투력 checked at the moment of the hit, so swapping gear mid-fight counts. Companions are exempt.
+            // 파멸 파동: worn gear is checked at the moment of the hit, so swapping mid-fight counts; the character level is
+            // the one the fight started at (level-ups from adds do not help). Companions are exempt.
             // The in-between band is judged once per fight: one roll, kept for every later pulse (no re-roll by swapping).
             int raidLevel = RecommendedLevel;
             var progression = player.GetComponent<PlayerProgression>();
+            int startLevel = progression != null ? progression.Level : 0;
             bool? doomed = null;
             BossAI.PulseExecutes = victim =>
             {
                 if (victim != player.Self) return false;
-                float chance = GearBalance.RaidPulseDeathChance(progression, raidLevel);
+                float chance = GearBalance.RaidPulseDeathChance(progression, raidLevel, startLevel);
                 if (chance <= 0f) return false;
                 if (chance >= 1f) return true;
                 if (doomed == null) doomed = Random.NextFloat() < chance;

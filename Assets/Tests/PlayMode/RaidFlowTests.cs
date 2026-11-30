@@ -298,6 +298,31 @@ namespace ProjectJ.Tests.PlayMode
             yield return null;
         }
 
+        /// <summary>The judgement uses the level the fight started at: levelling up mid-fight helps only the next fight.</summary>
+        [UnityTest]
+        public IEnumerator DoomPulse_LevelUpMidFight_IsIgnoredUntilNextFight()
+        {
+            yield return Boot();
+            int level = Raid.RequiredLevel;
+            Wear(level, 5);
+            Raid.Random = new CountingRandom { Value = 0f }; // the band roll kills
+            yield return BeginFight();
+            ReachLevel(level + 15);
+            var progression = Player.GetComponent<PlayerProgression>();
+            Assert.AreEqual(0f, GearBalance.RaidPulseDeathChance(progression, level), "at the new level the same gear is safe");
+            Assert.IsTrue(Raid.BossAI.PulseExecutes(Player.Self), "judged at the starting level");
+
+            Raid.Abandon();
+            Raid.Leave();
+            yield return null;
+            Player.Self.HealToFull();
+            yield return BeginFight();
+            Assert.IsFalse(Raid.BossAI.PulseExecutes(Player.Self), "the next fight starts at the new level");
+            Raid.Abandon();
+            Raid.Leave();
+            yield return null;
+        }
+
         /// <summary>작업장 방지: 파멸 파동 kills the player below 76% of the +8 recommended 전투력, through 보호막; companions are exempt.</summary>
         [UnityTest]
         public IEnumerator DoomPulse_KillsUnderPoweredPlayer_ThroughShield()

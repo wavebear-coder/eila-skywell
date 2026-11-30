@@ -237,10 +237,12 @@ namespace ProjectJ.Gameplay
             power < RaidPulseKillPower(cls, raidLevel) ? 1f
             : power < RaidPulseSafePower(cls, raidLevel) ? RaidPulseBandDeathChance : 0f;
 
-        /// <summary>The overload above for the gear the character wears now.</summary>
-        public static float RaidPulseDeathChance(PlayerProgression progression, int raidLevel) =>
+        /// <summary>The overload above for the gear the character wears now, at <paramref name="characterLevel"/>
+        /// (a fight passes the level it started at; omitted = the current level).</summary>
+        public static float RaidPulseDeathChance(PlayerProgression progression, int raidLevel, int? characterLevel = null) =>
             progression == null || progression.Class == null ? 0f
-                : RaidPulseDeathChance(progression.Class.Id, raidLevel, CombatPower(progression.Profile, progression.Level, progression.Equipment.Slots));
+                : RaidPulseDeathChance(progression.Class.Id, raidLevel,
+                    CombatPower(progression.Profile, characterLevel ?? progression.Level, progression.Equipment.Slots));
 
         /// <summary>
         /// 레이드 압도: pattern damage multiplier for a character of <paramref name="power"/> (CombatPower) in a raid of
