@@ -110,6 +110,10 @@ namespace ProjectJ.Tests.PlayMode
                         _reaction = mode.reaction;
                         _dangerSince = -1f;
                         GameSettings.AutoCombat = mode.attacks;
+                        // 승리 · 처치 EXP가 다음 판의 레벨(전투력)에 쌓이지 않게 판마다 되돌린다.
+                        progression.Progress.Level = def.Level;
+                        progression.Progress.Exp = 0;
+                        progression.Setup(progression.Class, progression.Progress, progression.Equipment);
                         _boot.Bag.AddConsumable(ConsumableCatalog.HpPotion, ConsumableStack.MaxStack - _boot.Bag.CountOf(ConsumableCatalog.HpPotion));
                         Player.Self.HealToFull();
                         store.Clears = 0;
