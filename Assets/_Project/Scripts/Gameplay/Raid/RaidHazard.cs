@@ -40,9 +40,17 @@ namespace ProjectJ.Gameplay
         private float _radius, _multiplier, _warn, _armAt, _endAt, _tickInterval, _nextTick;
         private bool _lingering, _fired, _unavoidable, _maxHealthDamage;
         private SpriteRenderer _ring, _fill;
+        private System.Func<Combatant, bool> _executes;
 
         public float Radius => _radius;
         public bool IsArmed => Time.time >= _armAt;
+
+        /// <summary>Victims matching <paramref name="doomed"/> die outright (<see cref="Combatant.Execute"/>); others take the normal hit.</summary>
+        public RaidHazard Executes(System.Func<Combatant, bool> doomed)
+        {
+            _executes = doomed;
+            return this;
+        }
 
         /// <summary>Raid-wide attacks cannot be dodged; AI ignores them instead of running in circles.</summary>
         public RaidHazard MarkUnavoidable()
@@ -207,6 +215,13 @@ namespace ProjectJ.Gameplay
                 var c = CombatantRegistry.Combatants[i];
                 if (c.IsDead || !_owner.IsEnemyOf(c)) continue;
                 if (CombatantRegistry.FlatSqrDistance(transform.position, c.transform.position) > rSq) continue;
+                if (_executes != null && _executes(c))
+                {
+                    int left = Mathf.CeilToInt(c.Health);
+                    c.Execute(_owner);
+                    Hit?.Invoke(c, left, Label);
+                    continue;
+                }
                 if (!_maxHealthDamage)
                 {
                     var r = CombatService.Hit(_owner, c, _multiplier);

@@ -151,6 +151,14 @@ namespace ProjectJ.Gameplay
             AnyDied?.Invoke(this, source);
         }
 
+        /// <summary>즉사: breaks any 보호막 and takes all remaining health (no 받는 피해 감소). Safe-zone rules still apply.</summary>
+        public void Execute(Combatant source)
+        {
+            if (IsDead || CombatBlocked(this, source)) return;
+            Shield.Clear();
+            ReceiveDamage(new DamageResult(Mathf.CeilToInt(Health), false), source);
+        }
+
         /// <summary>Restores health (capped at max). Returns the amount actually restored.</summary>
         public int Heal(float amount, Combatant source)
         {

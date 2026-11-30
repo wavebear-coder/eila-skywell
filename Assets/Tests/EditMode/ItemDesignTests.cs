@@ -620,5 +620,23 @@ namespace ProjectJ.Tests.EditMode
                 Assert.That(mid, Is.InRange(GearBalance.MasteredHazardScale + 0.01f, 0.99f), $"{cls} in between");
             }
         }
+
+        [Test]
+        public void RaidPulse_Plus0Dies_Plus5IsInTheBand_Plus8Passes([Values(30, 45, 60, 75, 90)] int level)
+        {
+            foreach (var cls in new[] { ClassId.Bulwark, ClassId.BladeDancer, ClassId.Astromancer, ClassId.Tracker, ClassId.Wellkeeper })
+            {
+                var profile = DefaultContent.CreateClass(cls).ToProfile();
+                float Chance(int enhance) => GearBalance.RaidPulseDeathChance(cls, level,
+                    GearBalance.CombatPower(profile, level, GearBalance.RaidEntryLoadout(cls, level, enhance).Slots));
+                Assert.AreEqual(1f, Chance(0), $"{cls} +0");
+                Assert.AreEqual(GearBalance.RaidPulseBandDeathChance, Chance(5), $"{cls} +5");
+                Assert.AreEqual(0f, Chance(8), $"{cls} +8");
+                // The lines themselves belong to the upper band.
+                Assert.AreEqual(GearBalance.RaidPulseBandDeathChance,
+                    GearBalance.RaidPulseDeathChance(cls, level, GearBalance.RaidPulseKillPower(cls, level)), $"{cls} kill line");
+                Assert.AreEqual(0f, GearBalance.RaidPulseDeathChance(cls, level, GearBalance.RaidPulseSafePower(cls, level)), $"{cls} safe line");
+            }
+        }
     }
 }

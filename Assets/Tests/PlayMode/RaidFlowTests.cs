@@ -260,6 +260,83 @@ namespace ProjectJ.Tests.PlayMode
             Assert.IsFalse(RaidHazard.IsDangerous(from + dir * 1.8f + escape * 2.5f), "the escape leads out");
         }
 
+        private sealed class CountingRandom : IRandomSource
+        {
+            public float Value;
+            public int Calls;
+            public float NextFloat() { Calls++; return Value; }
+        }
+
+        /// <summary>76~95% 전투력 (+5): one 70% judgement per fight, kept for every later pulse and gear swap.</summary>
+        [UnityTest]
+        public IEnumerator DoomPulse_BandIsJudgedOncePerFight()
+        {
+            yield return Boot();
+            Wear(Raid.RequiredLevel, 5);
+            var roll = new CountingRandom { Value = 0.9f }; // ≥ 0.7: survives
+            Raid.Random = roll;
+            yield return BeginFight();
+            for (int i = 0; i < 3; i++) Assert.IsFalse(Raid.BossAI.PulseExecutes(Player.Self));
+            roll.Value = 0f;
+            Wear(Raid.RequiredLevel, 0);
+            Assert.IsTrue(Raid.BossAI.PulseExecutes(Player.Self), "below the kill line: no luck involved");
+            Wear(Raid.RequiredLevel, 5);
+            Assert.IsFalse(Raid.BossAI.PulseExecutes(Player.Self), "swapping gear does not roll again");
+            Assert.AreEqual(1, roll.Calls);
+
+            Raid.Abandon();
+            Raid.Leave();
+            yield return null;
+            roll.Value = 0.5f; // < 0.7: dies
+            roll.Calls = 0;
+            yield return BeginFight();
+            Assert.IsTrue(Raid.BossAI.PulseExecutes(Player.Self), "a new fight is judged anew");
+            Assert.IsTrue(Raid.BossAI.PulseExecutes(Player.Self));
+            Assert.AreEqual(1, roll.Calls);
+            Raid.Abandon();
+            Raid.Leave();
+            yield return null;
+        }
+
+        /// <summary>작업장 방지: 파멸 파동 kills the player below 76% of the +8 recommended 전투력, through 보호막; companions are exempt.</summary>
+        [UnityTest]
+        public IEnumerator DoomPulse_KillsUnderPoweredPlayer_ThroughShield()
+        {
+            yield return Boot();
+            Wear(Raid.RequiredLevel, 0);
+            yield return BeginFight();
+            Assert.IsTrue(Raid.BossAI.PulseExecutes(Player.Self), "+0 is below the kill line");
+            Assert.IsFalse(Raid.BossAI.PulseExecutes(Raid.Companions[0]), "companions are exempt");
+
+            Wear(Raid.RequiredLevel, 8);
+            Assert.IsFalse(Raid.BossAI.PulseExecutes(Player.Self), "+8 passes; checked against the gear worn now");
+
+            Wear(Raid.RequiredLevel, 0);
+            Player.Self.HealToFull();
+            Player.Self.Shield.Add(1_000_000, Time.time, 10f);
+            RaidHazard.Burst(Raid.Boss, Player.transform.position, 2f, 0.1f, 0.45f).MarkUnavoidable().Executes(Raid.BossAI.PulseExecutes);
+            yield return new WaitForSeconds(0.4f);
+            Assert.IsTrue(Player.Self.IsDead);
+            Assert.AreEqual(RaidState.Defeat, Raid.State);
+            Raid.Leave();
+            yield return null;
+        }
+
+        private void Wear(int level, int enhance)
+        {
+            var progression = Player.GetComponent<PlayerProgression>();
+            var loadout = GearBalance.RaidEntryLoadout(progression.Class.Id, level, enhance);
+            _boot.Bag.Items.Clear();
+            for (int s = 0; s < loadout.Slots.Length; s++)
+            {
+                var item = loadout.Slots[s];
+                if (item == null) continue;
+                _boot.Bag.TryAdd(item);
+                progression.Equipment.Equip(_boot.Bag, item.Uid, level, (EquipSlot)s);
+            }
+            _boot.Bag.Items.Clear();
+        }
+
         [UnityTest]
         public IEnumerator BelowLv30_CannotStart()
         {

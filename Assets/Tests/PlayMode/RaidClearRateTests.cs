@@ -30,6 +30,8 @@ namespace ProjectJ.Tests.PlayMode
         {
             ("P0", 0, HumanReaction, true), ("P5", 5, HumanReaction, true), ("P8", 8, HumanReaction, true),
             ("Bot0", 0, 0f, true), ("Idle0", 0, 0f, false),
+            // 즉사 끔 (비교용): N = 사냥터 장비, S = 해당 레이드 전설 풀세트.
+            ("N0", 0, HumanReaction, true), ("N5", 5, HumanReaction, true), ("S0", 0, HumanReaction, true), ("S5", 5, HumanReaction, true),
         };
 
         private HashSet<GameObject> _preexisting;
@@ -101,7 +103,8 @@ namespace ProjectJ.Tests.PlayMode
                 foreach (var mode in Modes)
                 {
                     if (!Selected("modes", mode.name)) continue;
-                    Wear(progression, cls, def.Level, mode.enhance);
+                    Wear(progression, cls, def.Level, mode.enhance, mode.name[0] == 'S' ? i : -1);
+                    bool noExecute = "NS".IndexOf(mode.name[0]) >= 0;
                     for (int t = 0; t < trials; t++)
                     {
                         _reaction = mode.reaction;
@@ -112,6 +115,7 @@ namespace ProjectJ.Tests.PlayMode
                         store.Clears = 0;
                         raid.Select(i);
                         Assert.IsTrue(raid.Begin(), $"raid {i} begins");
+                        if (noExecute) raid.BossAI.PulseExecutes = null;
                         // 사망 원인: damage taken by label (pattern name, or the attacker for plain hits) and the last one.
                         var taken = new Dictionary<string, int>();
                         string pending = null, last = "-";
@@ -133,8 +137,7 @@ namespace ProjectJ.Tests.PlayMode
                         // Raised right after Damaged for hazard hits: replaces the attacker with the pattern name.
                         Action<Combatant, int, string> onHazard = (victim, amount, label) =>
                         {
-                            if (victim == Player.Self && pending != null) pending = label;
-                        };
+                            if (victim == Player.Self && pending != null) pending = label;                        };
                         Player.Self.Damaged += onDamaged;
                         RaidHazard.Hit += onHazard;
                         float until = Time.time + raid.TimeLimit + 10f, start = Time.time;
@@ -250,14 +253,40 @@ namespace ProjectJ.Tests.PlayMode
             return new Vector2(Vector3.Dot(escape, right), Vector3.Dot(escape, forward)).normalized;
         }
 
-        private void Wear(PlayerProgression progression, ClassId cls, int level, int enhance)
+        private sealed class MidRoll : ProjectJ.Core.Combat.IRandomSource
+        {
+            public float NextFloat() => 0.5f;
+        }
+
+        /// <summary>Entry loadout with the 6 armour + 3 accessory slots replaced by <paramref name="setRaid"/>'s 전설 set.</summary>
+        private static ItemInstance[] FullSet(ClassId cls, int level, int setRaid, int enhance)
+        {
+            var items = DefaultContent.CreateRaidSetItems();
+            var worn = (ItemInstance[])GearBalance.RaidEntryLoadout(cls, level, enhance).Slots.Clone();
+            string classSet = ItemSets.ClassSetsOf(setRaid)[(int)cls], accessorySet = ItemSets.AccessorySetOf(setRaid);
+            var replaced = new HashSet<ItemSlotType>();
+            for (int s = 0; s < worn.Length; s++)
+            {
+                if (worn[s] == null) continue;
+                var slot = worn[s].SlotType;
+                var data = Array.Find(items, d => d.SlotType == slot && (d.SetId == classSet || d.SetId == accessorySet));
+                if (data == null || !replaced.Add(slot)) continue;
+                var item = ItemGenerator.Generate(data.ToTemplate(), ItemGrade.Legendary, RaidCatalog.All[setRaid].Level, new MidRoll());
+                item.Enhance = enhance;
+                worn[s] = item;
+            }
+            Assert.AreEqual(9, replaced.Count);
+            return worn;
+        }
+
+        private void Wear(PlayerProgression progression, ClassId cls, int level, int enhance, int setRaid)
         {
             var bag = _boot.Bag;
             bag.Items.Clear();
-            var loadout = GearBalance.RaidEntryLoadout(cls, level, enhance);
-            for (int s = 0; s < loadout.Slots.Length; s++)
+            var slots = setRaid < 0 ? GearBalance.RaidEntryLoadout(cls, level, enhance).Slots : FullSet(cls, level, setRaid, enhance);
+            for (int s = 0; s < slots.Length; s++)
             {
-                var item = loadout.Slots[s];
+                var item = slots[s];
                 if (item == null) continue;
                 bag.TryAdd(item);
                 progression.Equipment.Equip(bag, item.Uid, level, (EquipSlot)s);

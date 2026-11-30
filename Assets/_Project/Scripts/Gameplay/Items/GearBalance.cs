@@ -218,6 +218,31 @@ namespace ProjectJ.Gameplay
         }
 
         /// <summary>
+        /// 파멸 파동 전투력 기준 (작업장 방지), as shares of the raid-entry (+8) gear's power: below the kill line the
+        /// 3페이즈 pulse kills outright, below the safe line it does so in <see cref="RaidPulseBandDeathChance"/> of the
+        /// fights. Recommended grades: +0 (62~73%) always dies, +5 (80~86%) is in between. Not an entry condition.
+        /// </summary>
+        public const float RaidPulseKillRatio = 0.76f;
+        public const float RaidPulseSafeRatio = 0.95f;
+        public const float RaidPulseBandDeathChance = 0.7f;
+
+        /// <summary>CombatPower below which the pulse of the <paramref name="raidLevel"/> raid always kills.</summary>
+        public static float RaidPulseKillPower(ClassId cls, int raidLevel) => RaidReferencePower(cls, raidLevel, false) * RaidPulseKillRatio;
+
+        /// <summary>CombatPower from which the pulse of the <paramref name="raidLevel"/> raid never kills outright.</summary>
+        public static float RaidPulseSafePower(ClassId cls, int raidLevel) => RaidReferencePower(cls, raidLevel, false) * RaidPulseSafeRatio;
+
+        /// <summary>Chance (0, <see cref="RaidPulseBandDeathChance"/> or 1) that a fight at <paramref name="power"/> ends in the pulse.</summary>
+        public static float RaidPulseDeathChance(ClassId cls, int raidLevel, float power) =>
+            power < RaidPulseKillPower(cls, raidLevel) ? 1f
+            : power < RaidPulseSafePower(cls, raidLevel) ? RaidPulseBandDeathChance : 0f;
+
+        /// <summary>The overload above for the gear the character wears now.</summary>
+        public static float RaidPulseDeathChance(PlayerProgression progression, int raidLevel) =>
+            progression == null || progression.Class == null ? 0f
+                : RaidPulseDeathChance(progression.Class.Id, raidLevel, CombatPower(progression.Profile, progression.Level, progression.Equipment.Slots));
+
+        /// <summary>
         /// 레이드 압도: pattern damage multiplier for a character of <paramref name="power"/> (CombatPower) in a raid of
         /// <paramref name="raidLevel"/>. 1 at or below the raid-entry gear's power, <see cref="MasteredHazardScale"/> at or
         /// above the mastery gear (신화 2 + 전설, +8), linear in between.

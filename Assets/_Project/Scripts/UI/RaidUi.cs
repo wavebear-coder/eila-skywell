@@ -118,7 +118,17 @@ namespace ProjectJ.UI
             sb.Append("<b>패턴</b>\n");
             sb.Append("1페이즈 — 위협 수치가 가장 높은 대상을 공격 (방벽수 위협 ×6 · 30% 넘게 앞서야 대상 교체 · 방벽수 도발) · <color=#FF7766>붉은 원</color> 균열 강타\n");
             sb.Append($"2페이즈 (HP 70%) — <color=#C78CFF>보라 장판</color>이 파티원 발밑에 · {def.AddText}\n");
-            sb.Append("3페이즈 (HP 35%) — 피할 수 없는 파멸 파동 · 60초 후 광폭화 (피해 ×1.5)\n\n");
+            string pulse = "";
+            if (me != null && me.Class != null)
+            {
+                int kill = GearBalance.PowerScore(GearBalance.RaidPulseKillPower(me.Class.Id, raid.RequiredLevel));
+                int safe = GearBalance.PowerScore(GearBalance.RaidPulseSafePower(me.Class.Id, raid.RequiredLevel));
+                int percent = Mathf.RoundToInt(GearBalance.RaidPulseBandDeathChance * 100f);
+                float chance = GearBalance.RaidPulseDeathChance(me, raid.RequiredLevel);
+                string mine = chance >= 1f ? " (내 전투력: 즉사)" : chance > 0f ? $" (내 전투력: {percent}% 즉사)" : "";
+                pulse = $" · <color=#FF7766><b>전투력 {kill:N0} 미만 즉사 · {safe:N0} 미만 {percent}% 확률 즉사</b>{mine}</color>";
+            }
+            sb.Append($"3페이즈 (HP 35%) — 피할 수 없는 파멸 파동{pulse} · 60초 후 광폭화 (피해 ×1.5)\n\n");
 
             int remaining = raid.Lockout.Remaining;
             if (def.Special != RaidSpecial.None)

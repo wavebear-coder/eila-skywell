@@ -37,12 +37,16 @@ namespace ProjectJ.Gameplay
         public Vector3 ArenaCenter;
         public float ArenaRadius = 16f;
         public int MaxAdds = 4;
+        /// <summary>Who the 3페이즈 파멸 파동 kills outright (<see cref="RaidController"/>: the under-powered player). Null = nobody.</summary>
+        public Func<Combatant, bool> PulseExecutes;
 
         /// <summary>
         /// 회피 패턴 피해 (share of the victim's 최대 HP, see <see cref="RaidHazard.DealsMaxHealth"/>): standing in them on
         /// 자동 전투 gets a geared player killed; stepping out costs nothing. Lingering pools are per 0.5 s tick.
         /// </summary>
-        public const float SlamHp = 0.4f, PoolTickHp = 0.08f, IceFallHp = 0.4f, ChargeHp = 0.5f, MistTickHp = 0.08f, CollapseHp = 0.45f;
+        public const float SlamHp = 0.4f, PoolTickHp = 0.08f, IceFallHp = 0.3f, ChargeHp = 0.5f, MistTickHp = 0.08f, CollapseHp = 0.45f;
+        /// <summary>심연 붕괴 warning: long enough for the slowest class to cross the arena into the safe circle.</summary>
+        public const float CollapseWarn = 3.5f;
 
         [Header("Pattern timings (s)")]
         public float SlamEvery = 9f;
@@ -249,7 +253,8 @@ namespace ProjectJ.Gameplay
             {
                 _nextPulse = now + PulseEvery;
                 // Unavoidable raid-wide pulse: healers must top everyone up (hazard sits outside AI dodge checks).
-                RaidHazard.Burst(_self, ArenaCenter, ArenaRadius + 6f, 2f, 0.45f * DamageMultiplier).MarkUnavoidable().Named("파멸 파동");
+                // PulseExecutes (전투력 미달) turns it into an instant death for those it matches.
+                RaidHazard.Burst(_self, ArenaCenter, ArenaRadius + 6f, 2f, 0.45f * DamageMultiplier).MarkUnavoidable().Executes(PulseExecutes).Named("파멸 파동");
                 Announce?.Invoke("파멸 파동!", new Color(1f, 0.6f, 0.4f));
             }
         }
@@ -329,13 +334,14 @@ namespace ProjectJ.Gameplay
                         {
                             var p = ArenaCenter + new Vector3(x, 0f, z);
                             if (CombatantRegistry.FlatDistance(p, ArenaCenter) > ArenaRadius + 1f) continue;
-                            if (CombatantRegistry.FlatDistance(p, safe) < safeRadius) continue;
-                            RaidHazard.Burst(_self, p, 2.7f, 2.8f, CollapseHp * DamageMultiplier).DealsMaxHealth().Named("심연 붕괴");
+                            // No blast reaches into the marked circle: what is drawn as safe is safe.
+                            if (CombatantRegistry.FlatDistance(p, safe) < safeRadius + 2.7f) continue;
+                            RaidHazard.Burst(_self, p, 2.7f, CollapseWarn, CollapseHp * DamageMultiplier).DealsMaxHealth().Named("심연 붕괴");
                         }
                     var marker = new GameObject("Safe Circle");
                     GroundDecal.Disc(marker.transform, safe, safeRadius * 2f, new Color(1f, 0.95f, 0.6f, 0.55f), PlaceholderSprites.Ring);
-                    Destroy(marker, 3f);
-                    _castingUntil = now + 2.8f;
+                    Destroy(marker, CollapseWarn + 0.2f);
+                    _castingUntil = now + CollapseWarn;
                     Announce?.Invoke("심연 붕괴! 빛나는 원 안으로!", new Color(0.8f, 0.6f, 1f));
                     break;
                 }
