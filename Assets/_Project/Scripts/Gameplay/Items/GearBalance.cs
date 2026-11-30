@@ -485,6 +485,7 @@ namespace ProjectJ.Gameplay
             sb.AppendLine($"## 세트 밸런스 (Lv{Level}, 레이드 구간 ×{DefaultContent.RaidTierMultiplier}, 중간값 옵션, 조건부 효과 가동률 {ConditionalUptime * 100f:0}%)");
             sb.AppendLine();
             sb.AppendLine("레이드는 전설·신화만 드랍 → 전설 기준. 목표: 전설 풀세트 = 단품 +10~15%(직업 세트 공격·방어 보너스 포함) · 2세트만 = 단품 +3~8% · 신화 단품 > 전설 풀세트(필수)");
+            sb.AppendLine($"이 표는 Lv.{Level} 레이드만. Lv.45~90은 `ProjectJ ▸ Balance Review Data`의 C표.");
             sb.AppendLine();
             sb.AppendLine("| 직업 | 등급 | 단품 파워 | 2세트 | 풀세트(6+3) | 풀세트/단품 | 한 등급 위 단품/풀세트 |");
             sb.AppendLine("|---|---|---|---|---|---|---|");

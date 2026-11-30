@@ -3,6 +3,7 @@ using System.Text;
 using ProjectJ.Core.Balance;
 using ProjectJ.Core.Growth;
 using ProjectJ.Core.Items;
+using ProjectJ.Core.Raid;
 using ProjectJ.Gameplay;
 using UnityEditor;
 using UnityEngine;
@@ -36,7 +37,7 @@ namespace ProjectJ.EditorTools
             var sb = new StringBuilder();
             sb.AppendLine("# Project J — 밸런스 리포트");
             sb.AppendLine();
-            sb.AppendLine("> 자동 생성 (`ProjectJ ▸ Balance Report`). 장비 없음 · 레벨 자동 성장 · 기본공격 기준 추정치. 스킬·장비·세트는 포함하지 않음.");
+            sb.AppendLine("> 자동 생성 (`ProjectJ ▸ Balance Report`). 계산 추정치이며 장비 가정은 절마다 다름(1절만 장비 없음). 처치 시간·피해는 기본공격 기준(스킬·물약 미포함).");
             sb.AppendLine();
 
             sb.AppendLine("## 1. 직업별 성장 곡선");
@@ -63,7 +64,7 @@ namespace ProjectJ.EditorTools
             sb.Append(GearBalance.HuntingReport());
             sb.Append(GearBalance.PackReport());
             sb.AppendLine();
-            sb.AppendLine("*같은 레벨 구역에서만 사냥한다고 가정. 레벨 차 3 초과 몬스터는 EXP가 레벨당 20%씩 감소.*");
+            sb.AppendLine("*같은 레벨 구역에서만 사냥한다고 가정. 3레벨 넘게 낮은 몬스터는 초과 1레벨당 EXP −20%(최저 10%), 높은 몬스터는 1레벨당 +5%(최대 +20%).*");
 
             sb.AppendLine();
             sb.AppendLine("## 3. 강화 기대 비용 (아이템 Lv.5)");
@@ -91,7 +92,9 @@ namespace ProjectJ.EditorTools
             sb.AppendLine(LootRow(moss.DisplayName, mossLoot));
             sb.AppendLine(LootRow(thorn.DisplayName, thornLoot));
             sb.AppendLine(LootRow(golem.DisplayName, golemLoot));
-            sb.AppendLine("| 레이드 클리어(주 3회, Lv.30부터) | 75,000~600,000 | 25~80 + 주문서 3장 | 세트 1개 (균열 핵 3~8) |");
+            RaidDef first = RaidCatalog.All[0], last = RaidCatalog.All[RaidCatalog.Count - 1];
+            sb.AppendLine($"| 레이드 클리어(주 {WeeklyLockout.DefaultClearsPerWeek}회, Lv.{first.Level}부터, 1인) | {first.Gold:N0}~{last.Gold:N0} | " +
+                          $"{first.Shards}~{last.Shards} + 주문서 {EnhanceScrolls.RaidScrollPool(1)}장 | 세트 장비 {RaidController.SetItemsPerClear}개 (균열 핵 {RaidCatalog.RaidCores}) |");
             sb.Append(EconomyReport.Report());
 
             Directory.CreateDirectory(Path.GetDirectoryName(OutputPath));
