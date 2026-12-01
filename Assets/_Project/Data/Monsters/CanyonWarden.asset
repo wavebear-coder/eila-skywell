@@ -15,7 +15,7 @@ MonoBehaviour:
   DisplayName: "\uD611\uACE1 \uD30C\uC218\uAFBC"
   Stats:
     MaxHealth: 3428
-    Attack: 76.8
+    Attack: 124.3
     Defense: 66.5
     CritChance: 0.05
     CritMultiplier: 1.5
