@@ -38,6 +38,7 @@ namespace ProjectJ.Gameplay
     /// - Joystick/WASD moves camera-relative; manual movement cancels auto-chase.
     /// - With no input and <see cref="GameSettings.AutoCombat"/> on, auto-targets the nearest enemy within
     ///   the 추적 범위 (<see cref="GameSettings.AutoChaseRange"/>), walks into range and basic-attacks. With it off, the player stands still.
+    ///   Inside a 사냥터 지점 with nothing in range, the rest of that spot's monsters count too (never left standing).
     /// - Holding the attack button (Space / gamepad South / on-screen button) does the same chase-and-attack
     ///   regardless of the auto setting.
     /// </summary>
@@ -598,6 +599,25 @@ namespace ProjectJ.Gameplay
         /// <summary>Skip filter for automatic searches (see <see cref="MayAutoTarget"/>).</summary>
         public Func<Combatant, bool> AutoTargetSkip => _autoSkip ??= c => !MayAutoTarget(c);
 
+        /// <summary>Matches the margin of <see cref="HuntingGrounds.TryFindSpot"/>.</summary>
+        private const float SpotReach = HuntingGrounds.SpotRadius + 1.5f;
+        private Vector3 _searchSpot;
+        private Func<Combatant, bool> _outsideSpot;
+
+        /// <summary>
+        /// Nearest enemy within 추적 범위. 자동 전투 only: with none there, the monsters of the spot we stand in (spots are
+        /// wider than the range). Not for 공격 버튼, nor while a raid / dungeon sets <see cref="AutoChaseRange"/>.
+        /// </summary>
+        private Combatant FindAutoTarget()
+        {
+            var found = CombatantRegistry.FindNearestEnemy(_self, EffectiveChaseRange, IsAttackHeld ? null : AutoTargetSkip);
+            if (found != null || IsAttackHeld || AutoChaseRange > 0f || !HuntingGrounds.TryFindSpot(transform.position, out var spot))
+                return found;
+            _searchSpot = spot.Position;
+            _outsideSpot ??= c => c.IsCharacter || CombatantRegistry.FlatDistance(c.transform.position, _searchSpot) > SpotReach;
+            return CombatantRegistry.FindNearestEnemy(_self, SpotReach * 2f, _outsideSpot);
+        }
+
         private void AutoCombat()
         {
             // 구역 등급 is checked again every frame: a target held from before crossing the border is dropped.
@@ -624,12 +644,11 @@ namespace ProjectJ.Gameplay
                      CombatantRegistry.FlatDistance(transform.position, aggressor.transform.position) <= EngageRange)
                 CurrentTarget = aggressor; // 반격: a player attacking us comes before monsters
             else if (!IsAttackHeld && CurrentTarget != null && !MayAutoTarget(CurrentTarget))
-                CurrentTarget = CombatantRegistry.FindNearestEnemy(_self, EffectiveChaseRange, AutoTargetSkip); // no PvP of our own
+                CurrentTarget = FindAutoTarget(); // no PvP of our own
             else if (CurrentTarget == null || CurrentTarget.IsDead ||
                 CombatantRegistry.FlatDistance(transform.position, CurrentTarget.transform.position) > EffectiveChaseRange)
             {
-                CurrentTarget = CombatantRegistry.FindNearestEnemy(_self, EffectiveChaseRange,
-                    IsAttackHeld ? null : AutoTargetSkip); // 공격 버튼 = 수동: anyone
+                CurrentTarget = FindAutoTarget(); // 공격 버튼 = 수동: anyone in 추적 범위
             }
 
             if (CurrentTarget == null)

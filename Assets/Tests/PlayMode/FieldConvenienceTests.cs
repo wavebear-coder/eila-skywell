@@ -212,6 +212,42 @@ namespace ProjectJ.Tests.PlayMode
             Player.AutoChaseRange = 0f;
         }
 
+        /// <summary>Stands the player at the far rim of the Lv.3 spot, beyond 추적 범위 of its only monster.</summary>
+        private Combatant StandAcrossTheSpot()
+        {
+            GameSettings.AutoCombatMode = AutoCombatMode.BasicOnly;
+            GameSettings.AutoChaseRange = 5;
+            var monster = _boot.SpotSpawners[2].Units[0].unit;
+            Vector3 centre = HuntingGrounds.PositionOf(3);
+            Vector3 away = centre - monster.transform.position;
+            away.y = 0f;
+            Player.Teleport(centre + (away.sqrMagnitude > 0.01f ? away.normalized : Vector3.right) * 9f);
+            Assert.Greater(CombatantRegistry.FlatDistance(Player.transform.position, monster.transform.position), Player.EffectiveChaseRange);
+            return monster;
+        }
+
+        [UnityTest]
+        public IEnumerator AutoCombat_InASpot_GoesToAMonsterBeyondChaseRange()
+        {
+            yield return Boot();
+            var monster = StandAcrossTheSpot();
+            float before = CombatantRegistry.FlatDistance(Player.transform.position, monster.transform.position);
+            yield return new WaitForSeconds(1f);
+            Assert.AreSame(monster, Player.CurrentTarget, "same spot: not left standing");
+            Assert.Less(CombatantRegistry.FlatDistance(Player.transform.position, monster.transform.position), before - 1f);
+        }
+
+        [UnityTest]
+        public IEnumerator AutoCombat_ChaseOverride_DoesNotWidenToTheSpot()
+        {
+            yield return Boot();
+            Player.AutoChaseRange = 5f; // raid / dungeon set their own range
+            StandAcrossTheSpot();
+            yield return new WaitForSeconds(0.5f);
+            Assert.IsNull(Player.CurrentTarget);
+            Player.AutoChaseRange = 0f;
+        }
+
         [UnityTest]
         public IEnumerator OutOfCombat_HpComesBack_AfterAFewSecondsWithoutHits()
         {
