@@ -226,25 +226,62 @@ namespace ProjectJ.Tests.PlayMode
             return monster;
         }
 
-        [UnityTest]
-        public IEnumerator AutoCombat_InASpot_GoesToAMonsterBeyondChaseRange()
+        private static void Place(Combatant c, Vector3 at)
         {
-            yield return Boot();
-            var monster = StandAcrossTheSpot();
-            float before = CombatantRegistry.FlatDistance(Player.transform.position, monster.transform.position);
-            yield return new WaitForSeconds(1f);
-            Assert.AreSame(monster, Player.CurrentTarget, "same spot: not left standing");
-            Assert.Less(CombatantRegistry.FlatDistance(Player.transform.position, monster.transform.position), before - 1f);
+            var body = c.GetComponent<CharacterController>();
+            if (body != null) body.enabled = false;
+            c.transform.position = at;
+            if (body != null) body.enabled = true;
         }
 
         [UnityTest]
-        public IEnumerator AutoCombat_ChaseOverride_DoesNotWidenToTheSpot()
+        public IEnumerator AutoCombat_TargetsOnlyMonstersNearTheAnchor()
+        {
+            yield return Boot();
+            var monster = StandAcrossTheSpot();
+            monster.GetComponent<MonsterController>().enabled = false; // it stays where we put it
+            Vector3 start = Player.transform.position;
+            yield return new WaitForSeconds(0.5f);
+            Assert.IsNull(Player.CurrentTarget, "beyond 추적 범위 of the 기준점");
+            Assert.Less(CombatantRegistry.FlatDistance(start, Player.transform.position), 0.5f);
+
+            Vector3 anchor = Player.AutoAnchor.Value;
+            Vector3 toward = CombatService.FlatDirection(anchor, monster.transform.position);
+            float range = Player.EffectiveChaseRange;
+            Place(monster, anchor + toward * (range - 0.5f));
+            yield return new WaitForSeconds(0.3f);
+            Assert.AreSame(monster, Player.CurrentTarget);
+
+            Place(monster, anchor + toward * (range + 2f)); // still near the player, outside the anchor's range
+            yield return null;
+            yield return null;
+            Assert.IsNull(Player.CurrentTarget);
+        }
+
+        [UnityTest]
+        public IEnumerator AutoCombat_MovingByHand_SetsANewAnchor()
+        {
+            yield return Boot();
+            StandAcrossTheSpot();
+            yield return new WaitForSeconds(0.2f);
+            Vector3 first = Player.AutoAnchor.Value;
+            Player.InputOverride = Vector2.right;
+            yield return new WaitForSeconds(0.5f);
+            Assert.IsNull(Player.AutoAnchor, "steering");
+            Player.InputOverride = Vector2.zero;
+            yield return null;
+            yield return null;
+            Assert.Greater(CombatantRegistry.FlatDistance(first, Player.AutoAnchor.Value), 1f);
+        }
+
+        [UnityTest]
+        public IEnumerator AutoCombat_ChaseOverride_UsesNoAnchor()
         {
             yield return Boot();
             Player.AutoChaseRange = 5f; // raid / dungeon set their own range
             StandAcrossTheSpot();
             yield return new WaitForSeconds(0.5f);
-            Assert.IsNull(Player.CurrentTarget);
+            Assert.IsNull(Player.AutoAnchor);
             Player.AutoChaseRange = 0f;
         }
 

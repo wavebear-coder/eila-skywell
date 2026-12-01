@@ -77,7 +77,7 @@ namespace ProjectJ.UI
                 () => GameSettings.AutoDismantleGrade + 1, v => GameSettings.AutoDismantleGrade = v - 1);
             var chase = new string[GameSettings.AutoChaseRanges.Length];
             for (int i = 0; i < chase.Length; i++) chase[i] = $"{GameSettings.AutoChaseRanges[i]}m";
-            Segmented("추적 범위", "자동 전투가 적을 찾아 쫓아가는 거리", chase,
+            Segmented("추적 범위", "자동 전투를 시작한 위치에서 이 거리 안의 몬스터만 공격", chase,
                 () => Array.IndexOf(GameSettings.AutoChaseRanges, GameSettings.AutoChaseRange),
                 v => GameSettings.AutoChaseRange = GameSettings.AutoChaseRanges[v]);
             Segmented("물약 소진 시 귀환", "필드에서 HP 물약이 다 떨어지면 마을로 돌아갑니다", OnOff,

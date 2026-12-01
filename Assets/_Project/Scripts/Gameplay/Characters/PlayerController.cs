@@ -38,7 +38,7 @@ namespace ProjectJ.Gameplay
     /// - Joystick/WASD moves camera-relative; manual movement cancels auto-chase.
     /// - With no input and <see cref="GameSettings.AutoCombat"/> on, auto-targets the nearest enemy within
     ///   the 추적 범위 (<see cref="GameSettings.AutoChaseRange"/>), walks into range and basic-attacks. With it off, the player stands still.
-    ///   Inside a 사냥터 지점 with nothing in range, the rest of that spot's monsters count too (never left standing).
+    ///   The range is measured from the 기준점 (<see cref="AutoAnchor"/>): monsters farther from it are neither sought nor chased.
     /// - Holding the attack button (Space / gamepad South / on-screen button) does the same chase-and-attack
     ///   regardless of the auto setting.
     /// </summary>
@@ -104,6 +104,7 @@ namespace ProjectJ.Gameplay
             if (IsTraveling) CancelTravel();
             _engage = target;
             CurrentTarget = target;
+            AutoAnchor = null;
             _huntHome = null;
             _resting = false;
             return true;
@@ -157,6 +158,7 @@ namespace ProjectJ.Gameplay
             if (IsRecalling) CancelRecall();
             Mount(); // 자동 이동 (맵 이동 · 퀘스트 · 보급) rides automatically
             _travelLabel = label;
+            AutoAnchor = null;
             _huntHome = null;
             _travel.Clear();
             _travel.AddRange(waypoints);
@@ -412,6 +414,7 @@ namespace ProjectJ.Gameplay
             LastDeath = BuildRecap();
             _recentHits.Clear();
             CancelRecall();
+            AutoAnchor = null;
             _respawnAt = Time.time + RespawnDelay;
             _self.IsMoving = false;
             CurrentTarget = null;
@@ -516,6 +519,7 @@ namespace ProjectJ.Gameplay
                 MoveTowards(dir, Mathf.Clamp01(input.magnitude));
                 CurrentTarget = null;
                 _engage = null;
+                AutoAnchor = null;
                 _huntHome = null;
                 if (IsTraveling) CancelTravel(); // the joystick takes over
                 return;
@@ -525,6 +529,7 @@ namespace ProjectJ.Gameplay
             if ((GameSettings.AutoCombat && (!AutoHuntPaused || Aggressor != null)) || IsAttackHeld || EngageTarget != null) AutoCombat();
             else
             {
+                if (!GameSettings.AutoCombat) AutoAnchor = null; // a 자동 사냥 hold keeps it
                 CurrentTarget = null;
                 Idle();
             }
@@ -569,7 +574,7 @@ namespace ProjectJ.Gameplay
             else if (!_resting && _self.HealthFraction < RestBelow)
             {
                 _resting = true;
-                if (RestAwayFromSpots) _huntHome = HuntingGrounds.NearestSpot(transform.position).Position;
+                if (RestAwayFromSpots) _huntHome = AutoAnchor ?? HuntingGrounds.NearestSpot(transform.position).Position;
             }
             if (!_resting) _restPoint = null;
             if (!_resting) return false;
@@ -599,23 +604,35 @@ namespace ProjectJ.Gameplay
         /// <summary>Skip filter for automatic searches (see <see cref="MayAutoTarget"/>).</summary>
         public Func<Combatant, bool> AutoTargetSkip => _autoSkip ??= c => !MayAutoTarget(c);
 
-        /// <summary>Matches the margin of <see cref="HuntingGrounds.TryFindSpot"/>.</summary>
-        private const float SpotReach = HuntingGrounds.SpotRadius + 1.5f;
-        private Vector3 _searchSpot;
-        private Func<Combatant, bool> _outsideSpot;
+        /// <summary>
+        /// 자동 사냥 기준점: where 자동 전투 started hunting. Cleared by anything the player does to move (조이스틱, 자동 이동,
+        /// 순간 이동 · 귀환 · 부활, 대상 지정, 공격 버튼) and by turning 자동 off; the next auto frame outside town sets it again.
+        /// Kept through chasing, 휴식 and 자동 사냥 hold. Null while a raid / dungeon sets <see cref="AutoChaseRange"/>.
+        /// </summary>
+        public Vector3? AutoAnchor { get; private set; }
+
+        /// <summary>How long a monster that hit us counts as still attacking (longer than its attack interval).</summary>
+        private const float AttackerMemory = 3f;
+        private Func<Combatant, bool> _huntSkip;
 
         /// <summary>
-        /// Nearest enemy within 추적 범위. 자동 전투 only: with none there, the monsters of the spot we stand in (spots are
-        /// wider than the range). Not for 공격 버튼, nor while a raid / dungeon sets <see cref="AutoChaseRange"/>.
+        /// Monsters: within 추적 범위 of the 기준점, or one attacking us that we can hit without walking (or that follows us
+        /// to 휴식). Players (반격) and hunting without a 기준점: within that range of ourselves.
         /// </summary>
+        private bool InHuntRange(Combatant c)
+        {
+            float fromSelf = CombatantRegistry.FlatDistance(transform.position, c.transform.position);
+            if (!AutoAnchor.HasValue || c.IsCharacter) return fromSelf <= EffectiveChaseRange;
+            if (CombatantRegistry.FlatDistance(AutoAnchor.Value, c.transform.position) <= EffectiveChaseRange) return true;
+            return c == _lastAttacker && Time.time - _lastHurtAt < AttackerMemory && (_resting || fromSelf <= _self.Stats.AttackRange);
+        }
+
         private Combatant FindAutoTarget()
         {
-            var found = CombatantRegistry.FindNearestEnemy(_self, EffectiveChaseRange, IsAttackHeld ? null : AutoTargetSkip);
-            if (found != null || IsAttackHeld || AutoChaseRange > 0f || !HuntingGrounds.TryFindSpot(transform.position, out var spot))
-                return found;
-            _searchSpot = spot.Position;
-            _outsideSpot ??= c => c.IsCharacter || CombatantRegistry.FlatDistance(c.transform.position, _searchSpot) > SpotReach;
-            return CombatantRegistry.FindNearestEnemy(_self, SpotReach * 2f, _outsideSpot);
+            if (!AutoAnchor.HasValue)
+                return CombatantRegistry.FindNearestEnemy(_self, EffectiveChaseRange, IsAttackHeld ? null : AutoTargetSkip);
+            _huntSkip ??= c => !MayAutoTarget(c) || !InHuntRange(c);
+            return CombatantRegistry.FindNearestEnemy(_self, float.PositiveInfinity, _huntSkip);
         }
 
         private void AutoCombat()
@@ -625,6 +642,8 @@ namespace ProjectJ.Gameplay
             if (Combatant.PvpBlocked(_self, CurrentTarget)) CurrentTarget = null;
             var focus = EngageTarget;
             if (focus != null && CombatantRegistry.FlatDistance(transform.position, focus.transform.position) > EngageRange) focus = _engage = null;
+            if (!GameSettings.AutoCombat || IsAttackHeld || focus != null || AutoChaseRange > 0f) AutoAnchor = null;
+            else if (!SafeZone.IsSafe(_self)) AutoAnchor ??= transform.position;
             // 자동 사냥 held: only 반격 — no new monsters, no walking to rest or back to the hunting spot.
             bool defendOnly = AutoHuntPaused && !IsAttackHeld && focus == null;
             if (focus == null && !defendOnly && TickRest())
@@ -645,8 +664,7 @@ namespace ProjectJ.Gameplay
                 CurrentTarget = aggressor; // 반격: a player attacking us comes before monsters
             else if (!IsAttackHeld && CurrentTarget != null && !MayAutoTarget(CurrentTarget))
                 CurrentTarget = FindAutoTarget(); // no PvP of our own
-            else if (CurrentTarget == null || CurrentTarget.IsDead ||
-                CombatantRegistry.FlatDistance(transform.position, CurrentTarget.transform.position) > EffectiveChaseRange)
+            else if (CurrentTarget == null || CurrentTarget.IsDead || !InHuntRange(CurrentTarget))
             {
                 CurrentTarget = FindAutoTarget(); // 공격 버튼 = 수동: anyone in 추적 범위
             }
@@ -760,6 +778,7 @@ namespace ProjectJ.Gameplay
             transform.position = position;
             _body.enabled = true;
             CurrentTarget = null;
+            AutoAnchor = null;
             _travel.Clear(); // recall / raid / respawn moves end any map travel silently
         }
 
