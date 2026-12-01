@@ -218,6 +218,7 @@ namespace ProjectJ.Tests.PlayMode
             GameSettings.AutoCombatMode = AutoCombatMode.BasicOnly;
             GameSettings.AutoChaseRange = 5;
             var monster = _boot.SpotSpawners[2].Units[0].unit;
+            _boot.SpotSpawners[2].SetAwake(true); // asleep until the spawner's next distance check
             Vector3 centre = HuntingGrounds.PositionOf(3);
             Vector3 away = centre - monster.transform.position;
             away.y = 0f;
@@ -256,6 +257,28 @@ namespace ProjectJ.Tests.PlayMode
             yield return null;
             yield return null;
             Assert.IsNull(Player.CurrentTarget);
+        }
+
+        [UnityTest]
+        public IEnumerator AutoCombat_FightsBack_AtAnAttackerJustOutOfReach()
+        {
+            GameSettings.AutoRecallWhenOutOfPotions = false; // a hit with no potions would start 귀환
+            yield return Boot();
+            var monster = StandAcrossTheSpot();
+            monster.GetComponent<MonsterController>().enabled = false;
+            yield return null;
+            yield return null;
+            Vector3 anchor = Player.AutoAnchor.Value;
+            Vector3 toward = CombatService.FlatDirection(anchor, monster.transform.position);
+            float range = Player.EffectiveChaseRange;
+            Place(Player.Self, anchor + toward * range);
+            Place(monster, anchor + toward * (range + Player.Self.Stats.AttackRange + 0.3f));
+            yield return null;
+            yield return null;
+            Assert.IsNull(Player.CurrentTarget, "outside the 기준점 range and not attacking");
+            Player.Self.ReceiveDamage(new DamageResult(1, false), monster);
+            yield return new WaitForSeconds(0.2f);
+            Assert.AreSame(monster, Player.CurrentTarget);
         }
 
         [UnityTest]

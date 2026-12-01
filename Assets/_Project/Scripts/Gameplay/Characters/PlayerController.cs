@@ -337,7 +337,12 @@ namespace ProjectJ.Gameplay
             Dismount();
             float now = Time.time;
             _lastHurtAt = now;
-            if (source != null && _self.IsEnemyOf(source)) _lastAttacker = source;
+            if (source != null && _self.IsEnemyOf(source))
+            {
+                _lastAttacker = source;
+                if (_hitBy.Count > 32) _hitBy.Clear(); // old attackers; live ones are re-added by their next hit
+                _hitBy[source] = now;
+            }
             _recentHits.RemoveAll(h => now - h.time > DeathRecap.Window);
             _recentHits.Add((now, NameOf(source), result.Amount, result.IsCritical));
         }
@@ -407,6 +412,7 @@ namespace ProjectJ.Gameplay
         {
             _pvpAggressor = null;
             _lastAttacker = null;
+            _hitBy.Clear();
         }
 
         private void OnDied()
@@ -613,18 +619,22 @@ namespace ProjectJ.Gameplay
 
         /// <summary>How long a monster that hit us counts as still attacking (longer than its attack interval).</summary>
         private const float AttackerMemory = 3f;
+        /// <summary>Slack on the longer of both attack ranges for 반격 outside the 기준점 range.</summary>
+        private const float RetaliateMargin = 0.5f;
+        private readonly System.Collections.Generic.Dictionary<Combatant, float> _hitBy = new System.Collections.Generic.Dictionary<Combatant, float>();
         private Func<Combatant, bool> _huntSkip;
 
         /// <summary>
-        /// Monsters: within 추적 범위 of the 기준점, or one attacking us that we can hit without walking (or that follows us
-        /// to 휴식). Players (반격) and hunting without a 기준점: within that range of ourselves.
+        /// Monsters: within 추적 범위 of the 기준점, or any that recently hit us from about its or our attack range (during
+        /// 휴식: from anywhere). Players (반격) and hunting without a 기준점: within 추적 범위 of ourselves.
         /// </summary>
         private bool InHuntRange(Combatant c)
         {
             float fromSelf = CombatantRegistry.FlatDistance(transform.position, c.transform.position);
             if (!AutoAnchor.HasValue || c.IsCharacter) return fromSelf <= EffectiveChaseRange;
             if (CombatantRegistry.FlatDistance(AutoAnchor.Value, c.transform.position) <= EffectiveChaseRange) return true;
-            return c == _lastAttacker && Time.time - _lastHurtAt < AttackerMemory && (_resting || fromSelf <= _self.Stats.AttackRange);
+            return _hitBy.TryGetValue(c, out float at) && Time.time - at < AttackerMemory &&
+                   (_resting || fromSelf <= Mathf.Max(_self.Stats.AttackRange, c.Stats.AttackRange) + RetaliateMargin);
         }
 
         private Combatant FindAutoTarget()
