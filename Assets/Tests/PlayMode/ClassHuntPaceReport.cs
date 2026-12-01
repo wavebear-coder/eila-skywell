@@ -21,9 +21,10 @@ namespace ProjectJ.Tests.PlayMode
 
         private sealed class Data
         {
-            public readonly Dictionary<(int, string), Dictionary<string, string>> Rows = new Dictionary<(int, string), Dictionary<string, string>>();
+            /// <summary>(레벨, 직업) 칸별 seed 행들. 수치는 seed 평균.</summary>
+            public readonly Dictionary<(int, string), List<Dictionary<string, string>>> Rows = new Dictionary<(int, string), List<Dictionary<string, string>>>();
             public List<int> Levels;
-            public double Num(int level, string cls, string key) => double.Parse(Rows[(level, cls)][key], CultureInfo.InvariantCulture);
+            public double Num(int level, string cls, string key) => Rows[(level, cls)].Average(r => double.Parse(r[key], CultureInfo.InvariantCulture));
             public double Percent(int level, string cls) =>
                 Num(level, cls, "expPerHour") / Classes.Max(c => Num(level, c, "expPerHour")) * 100.0;
             public double Sum(IEnumerable<int> levels, string cls, string key) => levels.Sum(l => Num(l, cls, key));
@@ -38,7 +39,9 @@ namespace ProjectJ.Tests.PlayMode
             {
                 var cells = line.Split(',');
                 var row = head.Select((h, i) => (h, v: cells[i])).ToDictionary(p => p.h, p => p.v);
-                data.Rows.Add((int.Parse(row["level"]), row["class"]), row);
+                var key = (int.Parse(row["level"]), row["class"]);
+                if (!data.Rows.TryGetValue(key, out var seeds)) data.Rows.Add(key, seeds = new List<Dictionary<string, string>>());
+                seeds.Add(row);
             }
             data.Levels = data.Rows.Keys.Select(k => k.Item1).Distinct().OrderBy(l => l).ToList();
             return data;

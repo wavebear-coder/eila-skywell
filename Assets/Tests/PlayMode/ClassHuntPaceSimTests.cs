@@ -20,7 +20,8 @@ namespace ProjectJ.Tests.PlayMode
     /// 직업 사냥 속도 측정 (시간당 EXP): 게임의 레벨 사냥터(전 지점, 지점당 4마리, 기본 리스폰)를 만들고 해당 레벨 지점에서
     /// 자동 전투 AUTO + 자동 물약으로 계속 사냥한다. 판정 없음(측정만).
     /// 가정: 고급 +3 12칸(아이템 레벨 = 현재 레벨), 레벨 고정, 코스튬·펫·동료·버프 없음, 물약 재고 충분, MP 사용 · 스킬 공통 대기 0.4초.
-    /// 환경 변수: CHP_LEVELS("1-90" 또는 "1,30,60"), CHP_SECONDS, CHP_WARMUP, CHP_SEEDS, CHP_OUT.
+    /// 명령줄: CHP_LEVELS("1-90" 또는 "1,30,60"), CHP_SECONDS(기본 240), CHP_WARMUP(기본 60), CHP_SEEDS(기본 1),
+    /// CHP_CHASE(추적 범위 m, 기본 게임 기본값), CHP_OUT.
     /// </summary>
     [Explicit("class hunting pace measurement (long)")]
     public class ClassHuntPaceSimTests
@@ -87,8 +88,8 @@ namespace ProjectJ.Tests.PlayMode
             Time.captureDeltaTime = Step;
 
             var levels = ParseLevels(Env("CHP_LEVELS", "1-90"));
-            float seconds = float.Parse(Env("CHP_SECONDS", "600"), CultureInfo.InvariantCulture);
-            float warmup = float.Parse(Env("CHP_WARMUP", "120"), CultureInfo.InvariantCulture);
+            float seconds = float.Parse(Env("CHP_SECONDS", "240"), CultureInfo.InvariantCulture); // 기본값 = 1단계 측정값
+            float warmup = float.Parse(Env("CHP_WARMUP", "60"), CultureInfo.InvariantCulture);
             int seeds = int.Parse(Env("CHP_SEEDS", "1"));
             string output = Env("CHP_OUT", "Logs/class-hunt-pace.csv");
 
