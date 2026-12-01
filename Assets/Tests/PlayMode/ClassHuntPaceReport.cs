@@ -10,7 +10,7 @@ namespace ProjectJ.Tests.PlayMode
 {
     /// <summary>
     /// <see cref="ClassHuntPaceSimTests"/> 원자료(CSV)를 표(markdown)로 요약한다.
-    /// 명령줄: CHP_IN=원자료 CHP_WIDE=추적 범위 비교 자료 CHP_OUT=표 파일.
+    /// 명령줄: CHP_IN=원자료 CHP_OUT=표 파일 [CHP_WIDE=추적 범위 비교 자료].
     /// </summary>
     [Explicit("class hunting pace report")]
     public class ClassHuntPaceReport
@@ -73,17 +73,19 @@ namespace ProjectJ.Tests.PlayMode
         public void WriteReport()
         {
             var d = Load(Arg("CHP_IN"));
-            var wide = Load(Arg("CHP_WIDE"));
+            var wideArg = Environment.GetCommandLineArgs().Any(a => a.StartsWith("CHP_WIDE=", StringComparison.Ordinal));
+            var wide = wideArg ? Load(Arg("CHP_WIDE")) : null;
             var sb = new StringBuilder();
             var bands = Enumerable.Range(0, 9).Select(i => Enumerable.Range(i * 10 + 1, 10).ToList()).ToList();
 
             sb.AppendLine($"## 요약 (칸 {d.Rows.Count}개)\n");
-            sb.AppendLine("| 직업 | 75% 미달 레벨 수 | 평균 % | 최저 % | 1위 레벨 수 | 사망 | 물약/h |");
-            sb.AppendLine("|---|---|---|---|---|---|---|");
+            sb.AppendLine("| 직업 | 75% 미달 레벨 수 | 평균 % | 최저 % | 1위 레벨 수 | 사망 | 물약/h | 대상 없어 정지 % |");
+            sb.AppendLine("|---|---|---|---|---|---|---|---|");
             foreach (var c in Classes)
                 sb.AppendLine($"| {c} | {d.Levels.Count(l => d.Percent(l, c) < Goal)} | {d.Levels.Average(l => d.Percent(l, c)):0.0} | " +
                               $"{d.Levels.Min(l => d.Percent(l, c)):0} | {d.Levels.Count(l => d.Percent(l, c) >= 99.999)} | " +
-                              $"{d.Sum(d.Levels, c, "deaths"):0} | {d.Sum(d.Levels, c, "potions") / d.Sum(d.Levels, c, "seconds") * 3600:0.0} |");
+                              $"{d.Sum(d.Levels, c, "deaths"):0} | {d.Sum(d.Levels, c, "potions") / d.Sum(d.Levels, c, "seconds") * 3600:0.0} | " +
+                              $"{d.Sum(d.Levels, c, "outOfRangeIdleS") / d.Sum(d.Levels, c, "seconds") * 100:0.0} |");
 
             sb.AppendLine("\n## 참고: 정지 시간(범위 밖 정지 + 리스폰 대기)을 뺀 경우의 75% 미달\n");
             sb.AppendLine("| 직업 | 미달 레벨 수 | 평균 % | 최저 % |\n|---|---|---|---|");
@@ -122,12 +124,30 @@ namespace ProjectJ.Tests.PlayMode
                               $"{d.Sum(band, c, "restS"):0} | {d.Sum(band, c, "minMpPct") / band.Count:0} |");
             }
 
-            sb.AppendLine("\n## 추적 범위 7m(기본) → 20m(최대) 비교\n");
-            sb.AppendLine("1위 대비 % (7m → 20m), 괄호 = 자기 EXP/h 배율\n");
-            sb.AppendLine("| Lv | " + string.Join(" | ", Classes) + " |\n|---|---|---|---|---|---|");
-            foreach (int l in wide.Levels)
-                sb.AppendLine($"| {l} | " + string.Join(" | ", Classes.Select(c =>
-                    $"{d.Percent(l, c):0} → {wide.Percent(l, c):0} (×{wide.Num(l, c, "expPerHour") / d.Num(l, c, "expPerHour"):0.00})")) + " |");
+            if (wide != null)
+            {
+                sb.AppendLine("\n## 추적 범위 7m(기본) → 20m(최대) 비교\n");
+                sb.AppendLine("1위 대비 % (7m → 20m), 괄호 = 자기 EXP/h 배율\n");
+                sb.AppendLine("| Lv | " + string.Join(" | ", Classes) + " |\n|---|---|---|---|---|---|");
+                foreach (int l in wide.Levels)
+                    sb.AppendLine($"| {l} | " + string.Join(" | ", Classes.Select(c =>
+                        $"{d.Percent(l, c):0} → {wide.Percent(l, c):0} (×{wide.Num(l, c, "expPerHour") / d.Num(l, c, "expPerHour"):0.00})")) + " |");
+            }
+
+            if (Environment.GetCommandLineArgs().Any(a => a.StartsWith("PACK_IN=", StringComparison.Ordinal)))
+            {
+                var pack = File.ReadAllLines(Arg("PACK_IN")).Where(l => l.Length > 0).Select(l => l.Split(',')).ToList();
+                int Col(string name) => Array.IndexOf(pack[0], name);
+                sb.AppendLine("\n## 4마리 생존\n");
+                sb.AppendLine("| 직업 | 판 | 사망 판 | 최저 HP% | 평균 받은 피해% | 물약 |\n|---|---|---|---|---|---|");
+                foreach (var c in Classes)
+                {
+                    var rows = pack.Skip(1).Where(r => r[Col("class")] == c).ToList();
+                    double[] Values(string key) => rows.Select(r => double.Parse(r[Col(key)], CultureInfo.InvariantCulture)).ToArray();
+                    sb.AppendLine($"| {c} | {rows.Count} | {Values("died").Count(v => v > 0)} | {Values("minHpPct").Min():0} | " +
+                                  $"{Values("takenPct").Average():0.0} | {Values("potions").Sum():0} |");
+                }
+            }
 
             sb.AppendLine("\n## 레벨별 시간당 EXP (1위 대비 %, ▼ = 75% 미달)\n");
             sb.AppendLine("| Lv | " + string.Join(" | ", Classes) + " |\n|---|---|---|---|---|---|");
