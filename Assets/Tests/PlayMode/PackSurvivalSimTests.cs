@@ -85,6 +85,8 @@ namespace ProjectJ.Tests.PlayMode
                     var boot = new GameObject("Boot").AddComponent<PrototypeBootstrap>();
                     boot.MonsterCount = 0;
                     boot.StartingClass = cls;
+                    boot.UseMana = true; // 게임 씬 값 (PrototypeSceneBuilder)
+                    boot.SkillGlobalCooldown = 0.4f;
                     yield return null;
 
                     var player = PrototypeBootstrap.Player;
