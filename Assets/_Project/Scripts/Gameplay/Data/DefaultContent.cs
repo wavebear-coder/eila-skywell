@@ -163,7 +163,7 @@ namespace ProjectJ.Gameplay
 
         /// <summary>수정 협곡 Lv.24~26: slow, tanky, hits hard.</summary>
         public static CharacterData CreateCrystalGolem(ItemData[] items = null) =>
-            Species("CrystalGolem", "뒤틀린 수정골렘", 24, 1.15f, 1.05f, 1.15f, move: 2.4f, range: 1.6f, interval: 1.8f,
+            Species("CrystalGolem", "뒤틀린 수정골렘", 24, 1.15f, 0.85f, 1.15f, move: 2.4f, range: 1.6f, interval: 1.8f,
                 new Color(0.45f, 0.75f, 0.95f), 1.25f, CreateGolemLoot(items ?? CreateItems()));
 
         /// <summary>
@@ -185,14 +185,14 @@ namespace ProjectJ.Gameplay
                 Species("MossTortoise", "이끼 거북", L(2), 0.86f, 0.64f, 1.15f, move: 2.2f, range: 1.4f, interval: 1.8f,
                     new Color(0.33f, 0.55f, 0.34f), 1.0f, loot[0]),
                 CreateThornshell(items),
-                Species("BrambleWolf", "덤불 늑대", L(4), 0.9f, 1.0f, 0.85f, move: 3.4f, range: 1.5f, interval: 1.2f,
+                Species("BrambleWolf", "덤불 늑대", L(4), 0.9f, 0.64f, 0.85f, move: 3.4f, range: 1.5f, interval: 1.2f,
                     new Color(0.55f, 0.45f, 0.4f), 0.95f, loot[1]),
-                Species("ThornSprite", "가시 정령", L(5), 0.8f, 1.05f, 0.9f, move: 3f, range: 1.6f, interval: 1.3f,
+                Species("ThornSprite", "가시 정령", L(5), 0.8f, 0.59f, 0.9f, move: 3f, range: 1.6f, interval: 1.3f,
                     new Color(0.85f, 0.42f, 0.56f), 0.85f, loot[1]),
                 Species("CrystalBeetle", "수정 갑충", L(6), 1f, 1f, 1.15f, move: 2.7f, range: 1.4f, interval: 1.5f,
                     new Color(0.5f, 0.8f, 0.9f), 0.9f, loot[2]),
                 CreateCrystalGolem(items),
-                Species("CanyonWarden", "협곡 파수꾼", L(8), 1.1f, 1.15f, 1.05f, move: 2.8f, range: 1.8f, interval: 1.6f,
+                Species("CanyonWarden", "협곡 파수꾼", L(8), 1.1f, 0.71f, 1.05f, move: 2.8f, range: 1.8f, interval: 1.6f,
                     new Color(0.6f, 0.5f, 0.85f), 1.15f, loot[2]),
                 // 2구역 안개 저지대
                 Species("MarshToad", "늪 두꺼비", L(9), 1.1f, 0.9f, 1f, move: 2.6f, range: 1.4f, interval: 1.5f,

@@ -36,9 +36,59 @@ namespace ProjectJ.EditorTools
             Sets(sb);
             RaidGear(sb);
             Economy(sb);
+            PackReach(sb);
             Directory.CreateDirectory(Path.GetDirectoryName(OutputPath));
             File.WriteAllText(OutputPath, sb.ToString());
             Debug.Log($"[ProjectJ] Balance review data written: {OutputPath}");
+        }
+
+        /// <summary>
+        /// Field monsters are passive, so a 4-pack needs one area skill reaching all four. Spawn points are seeded as in
+        /// <see cref="MonsterSpawner.SpawnAll"/>; reach = skill radius, monster bodies and wandering ignored.
+        /// </summary>
+        private static void PackReach(StringBuilder sb)
+        {
+            var classes = DefaultContent.AllClasses.ToArray();
+            sb.AppendLine("## F. 범위 스킬 1회가 닿는 최대 몬스터 수 (스폰 위치 기준, 4마리 중)");
+            sb.AppendLine($"열 순서: {Join(classes, c => c.ToString())}");
+            sb.AppendLine("lv | 몬스터 수(반경 m) x5");
+            for (int lv = 1; lv <= LevelCurve.MaxLevel; lv++)
+            {
+                var rng = new System.Random(100 + lv);
+                var homes = new Vector2[4];
+                for (int i = 0; i < homes.Length; i++)
+                {
+                    float angle = (float)(rng.NextDouble() * (Mathf.PI * 2f));
+                    float radius = Mathf.Lerp(1.5f, HuntingGrounds.SpotRadius - 1f, (float)rng.NextDouble());
+                    homes[i] = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * radius;
+                }
+                sb.AppendLine($"{lv} | " + string.Join("/", classes.Select(c =>
+                {
+                    float reach = DefaultContent.CreateClass(c).Skills
+                        .Where(s => s.UnlockLevel <= lv && (s.Shape == SkillShape.Circle || s.Shape == SkillShape.GroundCircle))
+                        .Select(s => s.Radius).DefaultIfEmpty(0f).Max();
+                    return $"{MaxCovered(homes, reach)}({reach:0.#})";
+                })));
+            }
+            sb.AppendLine();
+        }
+
+        /// <summary>Most points one circle of <paramref name="reach"/> can hold (centres: each point and each pair's circles).</summary>
+        private static int MaxCovered(Vector2[] points, float reach)
+        {
+            if (reach <= 0f) return 1;
+            var centres = new List<Vector2>(points);
+            for (int a = 0; a < points.Length; a++)
+                for (int b = a + 1; b < points.Length; b++)
+                {
+                    Vector2 mid = (points[a] + points[b]) * 0.5f, d = points[b] - points[a];
+                    float half = d.magnitude * 0.5f;
+                    if (half <= 0f || half > reach) continue;
+                    var normal = new Vector2(-d.y, d.x).normalized * (Mathf.Sqrt(reach * reach - half * half) * 0.999f);
+                    centres.Add(mid + normal);
+                    centres.Add(mid - normal);
+                }
+            return centres.Max(c => points.Count(p => Vector2.Distance(c, p) <= reach + 0.001f));
         }
 
         private static string Join<T>(IEnumerable<T> items, Func<T, string> f) => string.Join(" | ", items.Select(f));
