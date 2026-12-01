@@ -144,6 +144,11 @@ namespace ProjectJ.Tests.PlayMode
                 File.WriteAllText(OutputPath, csv.ToString());
                 Debug.Log($"[PackSim] {cls} done");
             }
+
+            // Criterion: nobody dies. Rows are level,class,seed,monster,died,...
+            var deaths = csv.ToString().Split('\n').Skip(1).Select(row => row.Split(','))
+                .Where(c => c.Length > 4 && c[4] == "1").Select(c => $"Lv.{c[0]} {c[1]} seed {c[2]}").ToList();
+            Assert.AreEqual(0, deaths.Count, "died: " + string.Join("; ", deaths));
         }
 
         private static void Wear(Inventory bag, PlayerProgression progression, ClassId cls, int level)
@@ -155,7 +160,8 @@ namespace ProjectJ.Tests.PlayMode
                 var item = loadout.Slots[s];
                 if (item == null) continue;
                 bag.TryAdd(item);
-                progression.Equipment.Equip(bag, item.Uid, level, (EquipSlot)s);
+                Assert.AreEqual(EquipResult.Success, progression.Equipment.Equip(bag, item.Uid, level, (EquipSlot)s),
+                    $"equip {cls} Lv.{level} slot {(EquipSlot)s}");
             }
             bag.Items.Clear();
         }
