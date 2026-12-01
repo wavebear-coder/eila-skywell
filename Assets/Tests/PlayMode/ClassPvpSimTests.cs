@@ -21,7 +21,8 @@ namespace ProjectJ.Tests.PlayMode
     /// PvP 1:1 측정: 서로 다른 직업 10쌍을 같은 레벨 · 고급 +3 으로 맞붙인다. 두 쪽 모두 게임의 PlayerController
     /// (맞서기 → AUTO 스킬 · 평타)와 자동 물약을 쓰고, 판정은 게임 코드(PvpRules 포함) 그대로다. 판정 없음(측정만).
     /// 시작 위치(서 · 동)와 생성 순서(갱신 순서 = 선공)는 판마다 4가지 조합을 돌아가며 쓴다.
-    /// 명령줄: PVP_LEVELS(기본 "30,60,90"), PVP_GAMES(쌍 · 레벨당, 기본 40), PVP_OUT(원자료 CSV; 같은 이름 .md 에 표).
+    /// 명령줄: PVP_LEVELS(기본 "30,60,90"), PVP_GAMES(쌍 · 레벨당, 기본 40), PVP_OUT(원자료 CSV; 같은 이름 .md 에 표),
+    /// PVP_POTIONS(한 판 · 한쪽의 물약 상한, 기본 -1 = 무제한, 0 = 물약 없음). PVP_GAMES 는 4의 배수.
     /// </summary>
     [Explicit("class pvp 1:1 measurement (long)")]
     public class ClassPvpSimTests
@@ -36,6 +37,7 @@ namespace ProjectJ.Tests.PlayMode
         private bool _potionBefore;
         private int _potionHpBefore, _vSyncBefore, _frameRateBefore;
         private IRandomSource _randomBefore;
+        private int _potionCap = -1;
 
         private sealed class Side
         {
@@ -100,6 +102,8 @@ namespace ProjectJ.Tests.PlayMode
 
             var levels = Env("PVP_LEVELS", "30,60,90").Split(',').Select(int.Parse).ToList();
             int games = int.Parse(Env("PVP_GAMES", "40"));
+            Assert.IsTrue(games > 0 && games % 4 == 0, "PVP_GAMES must be a multiple of 4 (선공 · 위치 조합)");
+            _potionCap = int.Parse(Env("PVP_POTIONS", "-1"));
             string output = Env("PVP_OUT", "Logs/class-pvp.csv");
             var classes = DefaultContent.AllClasses.ToArray();
 
@@ -129,7 +133,7 @@ namespace ProjectJ.Tests.PlayMode
                             g.PotionsA, g.PotionsB, g.CastsA, g.CastsB));
                     }
                     Debug.Log($"[Pvp] Lv.{level} {classes[i]} vs {classes[j]}: {wall.Elapsed.TotalSeconds:0.0}s wall");
-                    File.WriteAllText(Path.ChangeExtension(output, ".md"), Summary(all));
+                    File.WriteAllText(Path.ChangeExtension(output, ".md"), Summary(all, _potionCap));
                 }
             }
         }
@@ -201,7 +205,7 @@ namespace ProjectJ.Tests.PlayMode
                 {
                     int stock = s.Bag.CountOf(ConsumableCatalog.HpPotion);
                     if (stock < 100) s.Bag.AddConsumable(ConsumableCatalog.HpPotion, ConsumableStack.MaxStack - stock);
-                    if (Time.time < s.NextPotion) continue;
+                    if (Time.time < s.NextPotion || (_potionCap >= 0 && s.Potions >= _potionCap)) continue;
                     s.NextPotion = Time.time + 0.2f; // PrototypeBootstrap's auto potion tick
                     if (ConsumableService.TickAuto(s.Player, s.Bag) != null) s.Potions++;
                 }
@@ -220,18 +224,19 @@ namespace ProjectJ.Tests.PlayMode
             yield return null;
         }
 
-        private static string Summary(List<Game> games)
+        private static string Summary(List<Game> games, int potionCap)
         {
-            var sb = new StringBuilder("## 레벨별 직업 쌍 승률 (▲ = 한쪽 70% 이상, 승률은 무승부 포함 전체 판 대비)\n\n");
-            sb.AppendLine("| Lv | A | B | 판 | A 승 | B 승 | 무승부 | 평균 전투(초) | A 선생성 시 A 승 | B 선생성 시 A 승 | 쏠림 |");
-            sb.AppendLine("|---|---|---|---|---|---|---|---|---|---|---|");
+            var sb = new StringBuilder($"물약 조건: {(potionCap < 0 ? "무제한" : "한 판 " + potionCap + "개")}\n\n");
+            sb.Append("## 레벨별 직업 쌍 승률 (▲ = 한쪽 70% 이상, 승률은 무승부 포함 전체 판 대비)\n\n");
+            sb.AppendLine("| Lv | A | B | 판 | A 승 | B 승 | 무승부 | 평균 전투(초) | A 선생성 시 A 승 | B 선생성 시 A 승 | A 서쪽 시 A 승 | A 동쪽 시 A 승 | 쏠림 |");
+            sb.AppendLine("|---|---|---|---|---|---|---|---|---|---|---|---|---|");
             foreach (var m in games.GroupBy(g => (g.Level, g.A, g.B)))
             {
                 int n = m.Count(), aw = m.Count(g => g.Winner == "A"), bw = m.Count(g => g.Winner == "B");
                 string Rate(IEnumerable<Game> set) => set.Any() ? $"{set.Count(g => g.Winner == "A") * 100.0 / set.Count():0}%" : "-";
                 string skew = aw >= n * 0.7 ? $"▲ {m.Key.A}" : bw >= n * 0.7 ? $"▲ {m.Key.B}" : "";
                 sb.AppendLine($"| {m.Key.Level} | {m.Key.A} | {m.Key.B} | {n} | {aw * 100.0 / n:0}% | {bw * 100.0 / n:0}% | {n - aw - bw} | " +
-                              $"{m.Average(g => g.Seconds):0.0} | {Rate(m.Where(g => g.AFirst))} | {Rate(m.Where(g => !g.AFirst))} | {skew} |");
+                              $"{m.Average(g => g.Seconds):0.0} | {Rate(m.Where(g => g.AFirst))} | {Rate(m.Where(g => !g.AFirst))} | {Rate(m.Where(g => g.AWest))} | {Rate(m.Where(g => !g.AWest))} | {skew} |");
             }
 
             sb.AppendLine("\n## 직업별 합계 (상대 4직업 전체)\n");
