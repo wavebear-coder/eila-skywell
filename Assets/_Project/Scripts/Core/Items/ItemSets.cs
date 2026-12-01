@@ -221,6 +221,8 @@ namespace ProjectJ.Core.Items
                     for (int t = 0; t < tiers.Length; t++)
                     {
                         float flat = src.Tiers[t].Pieces > 2 && i < ClassSets.Length ? RaidFullFlatScale[raid][i] : RaidFlatScale[raid];
+                        // 샘지기 2세트: 45 · 60만 낮춤 (75 · 90은 풀세트 +10% 유지를 위해 상한 +8% 초과를 허용).
+                        if (src.Id == Wellkeeper && src.Tiers[t].Pieces == 2 && raid <= 2) flat *= 0.85f;
                         tiers[t] = T(src.Tiers[t].Pieces, src.Tiers[t].Effect,
                             ScaleBonuses(src.Tiers[t].Bonuses, flat, RaidPercentScale[raid]));
                     }
