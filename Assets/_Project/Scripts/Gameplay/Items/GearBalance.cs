@@ -321,12 +321,20 @@ namespace ProjectJ.Gameplay
             return (kill * pack, lost / Math.Max(1f, h.MaxHealth));
         }
 
-        /// <summary>Markdown: realistic 무리 사냥 at each region's levels (매직 field gear 2 levels behind, basic attacks only).</summary>
+        /// <summary>
+        /// Markdown: 4마리 판정 기준 (measured by the PlayMode test PackSurvivalSimTests) and a reference table of the
+        /// harsher hand calculation (매직 field gear 2 levels behind, basic attacks only).
+        /// </summary>
         public static string PackReport()
         {
             var sb = new StringBuilder();
             sb.AppendLine();
-            sb.AppendLine($"## 무리 사냥 (평타만 · 물약 없음 · 매직 필드 장비 Lv−2 · 전투 밖 회복 {PlayerController.OutOfCombatRegen * 100f:0}%/초, {PlayerController.OutOfCombatRegenDelay:0}초 뒤)");
+            sb.AppendLine("## 4마리 판정 기준");
+            sb.AppendLine();
+            sb.AppendLine("현재 레벨 고급 장비 +3 · 자동 스킬(AUTO) · 자동 물약(HP 물약, 설정 기본값)으로 같은 레벨 4마리와 싸워 HP 손실 100% 초과(쓰러짐)가 없어야 한다. " +
+                          "실전 측정: PlayMode `PackSurvivalSimTests` (Lv.1~90 전 직업, 결과 `Logs/pack-survival.csv`).");
+            sb.AppendLine();
+            sb.AppendLine($"## 무리 사냥 참고 계산 (판정 기준 아님: 평타만 · 물약 없음 · 매직 필드 장비 Lv−2 · 전투 밖 회복 {PlayerController.OutOfCombatRegen * 100f:0}%/초, {PlayerController.OutOfCombatRegenDelay:0}초 뒤)");
             sb.AppendLine();
             sb.AppendLine("HP 손실 = 한 무리를 다 잡을 때까지 잃는 최대 HP 비율. 회복 = 그만큼 전투 밖 회복에 걸리는 시간(대기 포함).");
             sb.AppendLine();

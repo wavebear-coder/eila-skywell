@@ -97,7 +97,7 @@ namespace ProjectJ.EditorTools
         {
             var classes = DefaultContent.AllClasses.ToArray();
             string names = Join(classes, c => c.ToString());
-            sb.AppendLine("## A. 사냥 Lv.1~90 (고급 장비 처치초 / 버티는 타수 / 매직 Lv-2 장비 4마리 HP 손실%)");
+            sb.AppendLine("## A. 사냥 Lv.1~90 (고급 장비 처치초 / 버티는 타수 / 참고: 매직 Lv-2 장비 · 평타만 4마리 HP 손실%, 판정 기준 아님)");
             sb.AppendLine($"열 순서: {names}");
             sb.AppendLine("lv | 몬스터 | 처치초 x5 | 타수 x5 | 4마리 손실% x5");
             for (int lv = 1; lv <= LevelCurve.MaxLevel; lv++)
