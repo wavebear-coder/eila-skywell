@@ -37,7 +37,7 @@ namespace ProjectJ.Gameplay
                 case ClassId.BladeDancer:
                     return Class(id, "칼날무희", "근접 딜러", ClassMechanic.None,
                         Body("BladeDancer", "칼날무희", hp: 320f, atk: 28f, def: 10f, crit: 0.15f, critMult: 1.6f,
-                            move: 4.75f, range: 1.6f, interval: 0.7f, new Color(0.86f, 0.32f, 0.38f), 1f),
+                            move: 4.75f, range: 1.6f, interval: 0.9f, new Color(0.86f, 0.32f, 0.38f), 1f),
                         atk: 7.5f, def: 4.2f, hp: 23f, mana: 67f, manaPer: 7f, acc: 2.8f, eva: 2.8f, heal: 1.06f, healPer: 0.005f,
                         ranged: false, CreateBladeDancerSkills());
                 case ClassId.Astromancer:
@@ -49,7 +49,7 @@ namespace ProjectJ.Gameplay
                 case ClassId.Tracker:
                     return Class(id, "추적자", "원거리 물리 딜러", ClassMechanic.Traps,
                         Body("Tracker", "추적자", hp: 270f, atk: 26f, def: 8f, crit: 0.2f, critMult: 1.7f,
-                            move: 4.75f, range: 7f, interval: 0.8f, new Color(0.4f, 0.7f, 0.45f), 1f),
+                            move: 4.75f, range: 7f, interval: 0.9f, new Color(0.4f, 0.7f, 0.45f), 1f),
                         atk: 7.7f, def: 3.8f, hp: 20f, mana: 71f, manaPer: 7f, acc: 2.8f, eva: 2.8f, heal: 1.06f, healPer: 0.005f,
                         ranged: true, CreateTrackerSkills());
                 case ClassId.Wellkeeper:

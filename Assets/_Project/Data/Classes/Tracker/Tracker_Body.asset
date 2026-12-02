@@ -21,7 +21,7 @@ MonoBehaviour:
     CritMultiplier: 1.7
     MoveSpeed: 4.75
     AttackRange: 7
-    AttackInterval: 0.8
+    AttackInterval: 0.9
     Accuracy: 0
     Evasion: 0
     SkillDamage: 0

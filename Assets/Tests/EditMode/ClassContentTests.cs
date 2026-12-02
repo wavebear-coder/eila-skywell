@@ -109,6 +109,24 @@ namespace ProjectJ.Tests.EditMode
         }
 
         [Test]
+        public void AttackInterval_MatchesReworkValues_InRange()
+        {
+            var expected = new Dictionary<ClassId, float>
+            {
+                { ClassId.Bulwark, 0.9f }, { ClassId.BladeDancer, 0.9f }, { ClassId.Astromancer, 1.0f },
+                { ClassId.Tracker, 0.9f }, { ClassId.Wellkeeper, 1.0f },
+            };
+            foreach (var id in AllClasses)
+            {
+                var c = DefaultContent.CreateClass(id);
+                float interval = c.ToProfile().BaseCombat.AttackInterval;
+                Assert.AreEqual(expected[id], interval, 1e-4, id.ToString());
+                Assert.That(interval, Is.InRange(0.9f, 1.2f), id.ToString());
+                Object.DestroyImmediate(c);
+            }
+        }
+
+        [Test]
         public void AccuracyAndEvasionGrowth_AreSimilarAcrossClasses()
         {
             var acc = DefaultContent.AllClasses.Select(c => DefaultContent.CreateClass(c).AccuracyPerLevel).ToArray();
