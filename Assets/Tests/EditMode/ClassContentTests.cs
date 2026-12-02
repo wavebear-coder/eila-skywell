@@ -89,6 +89,26 @@ namespace ProjectJ.Tests.EditMode
 
         /// <summary>명중 · 회피 growth stays close across classes (Lv.90 within 15%).</summary>
         [Test]
+        public void GrowthPerLevel_MatchesReworkValues_InRange()
+        {
+            // 2026-12 직업 개편: 공격 성장 6.5~8.0, 방어 성장 3.8~5.0
+            var expected = new Dictionary<ClassId, (float atk, float def)>
+            {
+                { ClassId.Bulwark, (6.8f, 5.0f) }, { ClassId.BladeDancer, (7.5f, 4.2f) }, { ClassId.Astromancer, (7.8f, 3.8f) },
+                { ClassId.Tracker, (7.7f, 3.8f) }, { ClassId.Wellkeeper, (7.3f, 4.2f) },
+            };
+            foreach (var id in AllClasses)
+            {
+                var c = DefaultContent.CreateClass(id);
+                Assert.AreEqual(expected[id].atk, c.AttackPerLevel, 1e-4, $"{id} attack growth");
+                Assert.AreEqual(expected[id].def, c.DefensePerLevel, 1e-4, $"{id} defense growth");
+                Assert.That(c.AttackPerLevel, Is.InRange(6.5f, 8.0f), id.ToString());
+                Assert.That(c.DefensePerLevel, Is.InRange(3.8f, 5.0f), id.ToString());
+                Object.DestroyImmediate(c);
+            }
+        }
+
+        [Test]
         public void AccuracyAndEvasionGrowth_AreSimilarAcrossClasses()
         {
             var acc = DefaultContent.AllClasses.Select(c => DefaultContent.CreateClass(c).AccuracyPerLevel).ToArray();

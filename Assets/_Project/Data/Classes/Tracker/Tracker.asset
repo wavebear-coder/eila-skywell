@@ -17,8 +17,8 @@ MonoBehaviour:
   Role: "\uC6D0\uAC70\uB9AC \uBB3C\uB9AC \uB51C\uB7EC"
   Mechanic: 4
   Body: {fileID: 11400000, guid: 6f6f87741cee145039b5e2c2488ff26d, type: 2}
-  AttackPerLevel: 8.5
-  DefensePerLevel: 2.3
+  AttackPerLevel: 7.7
+  DefensePerLevel: 3.8
   HealthPerLevel: 20
   BaseMana: 71
   ManaPerLevel: 7
