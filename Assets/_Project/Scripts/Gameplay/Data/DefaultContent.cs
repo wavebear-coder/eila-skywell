@@ -41,7 +41,7 @@ namespace ProjectJ.Gameplay
                         atk: 7.9f, def: 3.2f, hp: 23f, mana: 67f, manaPer: 7f, acc: 2.8f, eva: 2.8f, heal: 1.06f, healPer: 0.005f,
                         ranged: false, CreateBladeDancerSkills());
                 case ClassId.Astromancer:
-                    return Class(id, "별자리술사", "원거리 마법 딜러", ClassMechanic.Stars,
+                    return Class(id, "별자리술사", "원거리 마법 딜러", ClassMechanic.None,
                         Body("Astromancer", "별자리술사", hp: 240f, atk: 30f, def: 6f, crit: 0.1f, critMult: 1.5f,
                             move: 4.5f, range: 6f, interval: 1f, new Color(0.62f, 0.45f, 0.9f), 1f),
                         atk: 7.8f, def: 2.3f, hp: 18f, mana: 123f, manaPer: 20f, acc: 2.5f, eva: 2.5f, heal: 1.14f, healPer: 0.005f,
@@ -104,17 +104,17 @@ namespace ProjectJ.Gameplay
         public static SkillData[] CreateAstromancerSkills() => new[]
         {
             Skill("as_etch_star", "별 새기기", SkillShape.GroundCircle, unlock: 1, cooldown: 2.5f, mult: 0.8f, range: 7f, radius: 1.2f,
-                new Color(1f, 0.92f, 0.55f), duration: 12f, placesStar: true),
+                new Color(1f, 0.92f, 0.55f), starFlash: true),
             Skill("as_meteor", "유성 낙하", SkillShape.GroundCircle, unlock: 3, cooldown: 7f, mult: 1.6f, range: 7f, radius: 2.2f,
-                new Color(1f, 0.6f, 0.35f), duration: 12f, placesStar: true),
-            Skill("as_constellation", "성좌 잇기", SkillShape.Constellation, unlock: 5, cooldown: 6f, mult: 1.4f, range: 0f, radius: 0.8f,
-                new Color(0.75f, 0.6f, 1f), bonus: 1.2f),
+                new Color(1f, 0.6f, 0.35f)),
+            Skill("as_constellation", "성좌 잇기", SkillShape.Line, unlock: 5, cooldown: 6f, mult: 1.4f, range: 7f, radius: 1.0f,
+                new Color(0.75f, 0.6f, 1f), starFlash: true),
             Skill("as_comet_tail", "혜성 꼬리", SkillShape.Line, unlock: 8, cooldown: 7f, mult: 1.7f, range: 9f, radius: 0.8f,
                 new Color(0.55f, 0.85f, 1f)),
             Skill("as_supernova", "초신성", SkillShape.GroundCircle, unlock: 12, cooldown: 16f, mult: 2.6f, range: 7f, radius: 3f,
-                new Color(1f, 0.95f, 0.75f), duration: 12f, placesStar: true),
+                new Color(1f, 0.95f, 0.75f)),
             Skill("as_gravity_nebula", "중력 성운", SkillShape.GroundCircle, unlock: 50, cooldown: 15f, mult: 1.6f, range: 7f, radius: 2.8f,
-                new Color(0.6f, 0.5f, 1f), status: StatusKind.Slow, statusDuration: 3f, statusMagnitude: 0.5f, duration: 12f, placesStar: true),
+                new Color(0.6f, 0.5f, 1f), status: StatusKind.Slow, statusDuration: 3f, statusMagnitude: 0.5f),
         };
 
         public static SkillData[] CreateTrackerSkills() => new[]
@@ -846,7 +846,7 @@ namespace ProjectJ.Gameplay
         private static SkillData Skill(string id, string displayName, SkillShape shape, int unlock, float cooldown, float mult,
             float range, float radius, Color color, float bonus = 0f,
             StatusKind status = StatusKind.None, float statusDuration = 0f, float statusMagnitude = 0f,
-            float duration = 0f, float tick = 0.5f, bool placesStar = false, bool wellEmpowered = false)
+            float duration = 0f, float tick = 0.5f, bool starFlash = false, bool wellEmpowered = false)
         {
             var s = ScriptableObject.CreateInstance<SkillData>();
             s.name = id;
@@ -864,7 +864,7 @@ namespace ProjectJ.Gameplay
             s.StatusMagnitude = statusMagnitude;
             s.Duration = duration;
             s.TickInterval = tick;
-            s.PlacesStar = placesStar;
+            s.StarFlash = starFlash;
             s.WellEmpowered = wellEmpowered;
             s.EffectColor = color;
             return s;

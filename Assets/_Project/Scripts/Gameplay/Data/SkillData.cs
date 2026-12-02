@@ -19,7 +19,7 @@ namespace ProjectJ.Gameplay
         ShieldSelf,
         /// <summary>방벽수: Circle whose multiplier grows by BonusMultiplier × guard gauge (consumed).</summary>
         GuardRelease,
-        /// <summary>별자리술사: hit along lines between placed stars (DamageMultiplier) and inside their polygon (BonusMultiplier). Needs ≥ 2 stars.</summary>
+        /// <summary>Removed (별자리술사 별 설치, 2026-12; 성좌 잇기 is a plain <see cref="Line"/> now): kept so the saved enum numbers of later shapes stay the same. Casting it does nothing.</summary>
         Constellation,
         /// <summary>추적자: place a trap (Radius) at the aimed point; triggers once on the first enemy to enter.</summary>
         Trap,
@@ -41,7 +41,7 @@ namespace ProjectJ.Gameplay
         public int ManaCost = -1;
         [Tooltip("Damage multiplier (heal multiplier for heals, max-HP fraction for shields).")]
         [Min(0f)] public float DamageMultiplier = 1f;
-        [Tooltip("Shape-specific extra: guard-gauge bonus, constellation area multiplier.")]
+        [Tooltip("Shape-specific extra: guard-gauge bonus.")]
         [Min(0f)] public float BonusMultiplier;
         [Tooltip("Search/cast range or dash/line length.")]
         [Min(0f)] public float Range = 3f;
@@ -53,12 +53,12 @@ namespace ProjectJ.Gameplay
         [Min(0f)] public float StatusDuration;
         public float StatusMagnitude;
 
-        [Header("Placed objects (stars, traps, wells, shields)")]
+        [Header("Placed objects (traps, wells, shields)")]
         [Tooltip("Lifetime of what the skill leaves behind.")]
         [Min(0f)] public float Duration;
         [Min(0.1f)] public float TickInterval = 0.5f;
-        [Tooltip("별자리술사: also place a star where it lands.")]
-        public bool PlacesStar;
+        [Tooltip("별자리술사 연출: star-shaped flash where a ground circle lands, or stars lighting up in turn along a line. No gameplay effect.")]
+        public bool StarFlash;
         [Tooltip("샘지기: stronger when used in/on one of the caster's healing wells (×1.3 damage; ground circles also ×1.5 radius).")]
         public bool WellEmpowered;
 

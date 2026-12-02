@@ -227,23 +227,60 @@ namespace ProjectJ.Tests.PlayMode
         // ---------- 별자리술사 ----------
 
         [UnityTest]
-        public IEnumerator Astromancer_ConstellationNeedsTwoStars_ThenHitsAndClears()
+        public IEnumerator Astromancer_Constellation_IsAStraightLine_NeedsNoStars()
         {
             yield return Boot(ClassId.Astromancer);
             UnlockAllSkills();
-            var monster = StillMonster(new Vector3(4f, 0f, 0f));
+            Assert.AreEqual(ClassMechanic.None, Caster.Mechanic, "별 설치 삭제: 고유 자원 없음");
+            var constellation = Caster.SkillAt(2);
+            Assert.AreEqual(SkillShape.Line, constellation.Shape);
+            Assert.AreEqual(7f, constellation.Range, 1e-3f);
+            Assert.AreEqual(1f, constellation.Radius, 1e-3f);
+            Assert.AreEqual(1.4f, constellation.DamageMultiplier, 1e-3f);
+            Assert.AreEqual(0f, constellation.BonusMultiplier, 1e-3f, "면 보너스 삭제");
 
-            Assert.AreEqual(CastResult.NoTarget, Caster.TryCast(2));
-            Assert.AreEqual(CastResult.Success, Caster.TryCast(0));
-            Assert.AreEqual(1, Caster.Stars.Count);
-            Assert.AreEqual(CastResult.Success, Caster.TryCast(1));
-            Assert.AreEqual(2, Caster.Stars.Count);
-
-            // The star skills may have killed the first monster (crit); use a fresh one on the star spot.
-            var target = StillMonster(new Vector3(4f, 0f, 0f));
+            // No stars needed: the first cast hits everything on the line, in front of and beyond the aimed enemy.
+            var near = StillMonster(new Vector3(3f, 0f, 0f));
+            var far = StillMonster(new Vector3(6f, 0f, 0f));
+            var beside = StillMonster(new Vector3(3f, 0f, 3f));
             Assert.AreEqual(CastResult.Success, Caster.TryCast(2));
-            Assert.Less(target.Health, target.Stats.MaxHealth);
-            Assert.AreEqual(0, Caster.Stars.Count);
+            Assert.Less(near.Health, near.Stats.MaxHealth);
+            Assert.Less(far.Health, far.Stats.MaxHealth);
+            Assert.AreEqual(beside.Stats.MaxHealth, beside.Health, "선 밖(반폭 1m 밖)은 맞지 않는다");
+        }
+
+        [UnityTest]
+        public IEnumerator Astromancer_StarSkills_HitAtOnce()
+        {
+            yield return Boot(ClassId.Astromancer);
+            UnlockAllSkills();
+            foreach (int slot in new[] { 0, 1, 4 })
+            {
+                var target = TankyMonster(new Vector3(4f, 0f, 0f));
+                Assert.AreEqual(CastResult.Success, Caster.TryCast(slot), $"slot {slot}");
+                Assert.Less(target.Health, target.Stats.MaxHealth, $"slot {slot}: 즉시 피해");
+                Object.Destroy(target.gameObject);
+                yield return null;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator Astromancer_SetEffect_ThreeDifferentSkillsWithinSixSeconds()
+        {
+            yield return Boot(ClassId.Astromancer);
+            UnlockAllSkills();
+            var set = Player.gameObject.AddComponent<SetEffectController>();
+            set.Apply(new List<(ProjectJ.Core.Items.SetEffect, float)> { (ProjectJ.Core.Items.SetEffect.StarAlignment, 1f) });
+            yield return null; // Start hooks SkillCast
+            Assert.IsFalse(set.SequenceActive);
+
+            Assert.AreEqual(CastResult.Success, Caster.TryCast(0));
+            Assert.AreEqual(CastResult.Success, Caster.TryCast(1));
+            Assert.IsFalse(set.SequenceActive, "서로 다른 스킬 2종은 부족");
+            Assert.AreEqual(CastResult.Success, Caster.TryCast(2));
+            Assert.IsTrue(set.SequenceActive, "3종 → 활성");
+            Assert.AreEqual(SetEffectController.StarAlignmentBonus, set.OutgoingBonus(null, HitKind.Skill), 1e-4f);
+            Assert.AreEqual(0f, set.OutgoingBonus(null, HitKind.Basic), 1e-4f, "일반 공격에는 적용 안 됨");
         }
 
         // ---------- 추적자 ----------

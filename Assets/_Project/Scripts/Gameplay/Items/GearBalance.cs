@@ -97,7 +97,7 @@ namespace ProjectJ.Gameplay
                 {
                     case SetEffect.LowHealthGuard: reduction += SetEffectController.LowHealthGuard * scale * ConditionalUptime; break;
                     case SetEffect.ComboFury: dmgBonus += SetEffectController.ComboFuryBonus * scale * ConditionalUptime * 0.5f; break; // basic only
-                    case SetEffect.StarAlignment: dmgBonus += SetEffectController.StarAlignmentBonus * scale * ConditionalUptime * 0.5f; break; // skills only
+                    case SetEffect.StarAlignment: dmgBonus += SetEffectController.StarAlignmentBonus * scale * ConditionalUptime * 0.5f; break; // skills only; 6 s / 3 different skills (자동 전투 가동률 약 75% 손계산, 측정 후 조정 — 현재는 기존 가정 유지)
                     case SetEffect.TrapHunter: dmgBonus += SetEffectController.TrapHunterBonus * scale * ConditionalUptime; break;
                     case SetEffect.Judgement: dmgBonus += SetEffectController.JudgementBuff * scale * ConditionalUptime * 0.5f + 0.05f * scale; break; // + burst
                 }

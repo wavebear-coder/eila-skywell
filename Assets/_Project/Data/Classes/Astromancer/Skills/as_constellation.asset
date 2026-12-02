@@ -14,19 +14,19 @@ MonoBehaviour:
   m_EditorClassIdentifier: ProjectJ.Gameplay::ProjectJ.Gameplay.SkillData
   Id: as_constellation
   DisplayName: "\uC131\uC88C \uC787\uAE30"
-  Shape: 7
+  Shape: 4
   UnlockLevel: 5
   Cooldown: 6
   ManaCost: -1
   DamageMultiplier: 1.4
-  BonusMultiplier: 1.2
-  Range: 0
-  Radius: 0.8
+  BonusMultiplier: 0
+  Range: 7
+  Radius: 1
   Status: 0
   StatusDuration: 0
   StatusMagnitude: 0
   Duration: 0
   TickInterval: 0.5
-  PlacesStar: 0
+  StarFlash: 1
   WellEmpowered: 0
   EffectColor: {r: 0.75, g: 0.6, b: 1, a: 1}

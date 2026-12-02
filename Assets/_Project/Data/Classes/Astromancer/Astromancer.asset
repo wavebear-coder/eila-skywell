@@ -15,7 +15,7 @@ MonoBehaviour:
   Id: 2
   DisplayName: "\uBCC4\uC790\uB9AC\uC220\uC0AC"
   Role: "\uC6D0\uAC70\uB9AC \uB9C8\uBC95 \uB51C\uB7EC"
-  Mechanic: 3
+  Mechanic: 0
   Body: {fileID: 11400000, guid: 26f4dbf650565408fb061b814889ed7f, type: 2}
   AttackPerLevel: 7.8
   DefensePerLevel: 2.3

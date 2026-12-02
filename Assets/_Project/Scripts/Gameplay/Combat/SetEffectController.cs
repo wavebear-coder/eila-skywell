@@ -15,7 +15,9 @@ namespace ProjectJ.Gameplay
     {
         public const float LowHealthThreshold = 0.5f, LowHealthGuard = 0.08f;
         public const float ComboFuryBonus = 0.12f, ComboFuryDuration = 4f;
-        public const int StarsNeeded = 3;
+        /// <summary>별무리 예언 6세트: this many different skills within <see cref="SkillSequenceWindow"/> seconds → skill damage bonus.</summary>
+        public const int SkillSequenceDistinct = 3;
+        public const float SkillSequenceWindow = 6f;
         public const float StarAlignmentBonus = 0.12f;
         public const float TrapHunterBonus = 0.12f;
         public const float JudgementDamageRatio = 0.6f, JudgementBuff = 0.10f, JudgementDuration = 4f, JudgementRadius = 6f;
@@ -24,6 +26,7 @@ namespace ProjectJ.Gameplay
         public const float JudgementBurstCooldown = 1f;
 
         private readonly Dictionary<SetEffect, float> _active = new Dictionary<SetEffect, float>();
+        private readonly Dictionary<int, float> _lastCastAt = new Dictionary<int, float>();
         private readonly List<Combatant> _hits = new List<Combatant>();
         private Combatant _self;
         private SkillCaster _caster;
@@ -70,7 +73,7 @@ namespace ProjectJ.Gameplay
             float bonus = 0f;
             float now = Time.time;
             if (kind == HitKind.Basic && Has(SetEffect.ComboFury) && now < _furyUntil) bonus += ComboFuryBonus * ScaleOf(SetEffect.ComboFury);
-            if (kind == HitKind.Skill && Has(SetEffect.StarAlignment) && _caster != null && _caster.Stars != null && _caster.Stars.Count >= StarsNeeded)
+            if (kind == HitKind.Skill && Has(SetEffect.StarAlignment) && SequenceActive)
                 bonus += StarAlignmentBonus * ScaleOf(SetEffect.StarAlignment);
             if (Has(SetEffect.TrapHunter) && defender != null && ReferenceEquals(defender.Status.Source(StatusKind.Mark, now), _self))
                 bonus += TrapHunterBonus * ScaleOf(SetEffect.TrapHunter);
@@ -89,10 +92,24 @@ namespace ProjectJ.Gameplay
             if (_caster.IsInsideOwnWell(defender.transform.position)) _judgementUntil = Time.time + JudgementDuration;
         }
 
-        /// <summary>칼바람 춤사위 6세트: any skill cast opens 4 s of stronger basic attacks.</summary>
+        /// <summary>칼바람 춤사위 6세트: any skill cast opens 4 s of stronger basic attacks. 별무리 예언 6세트: remember each slot's last cast.</summary>
         private void OnSkillCast(int slot)
         {
             if (Has(SetEffect.ComboFury)) _furyUntil = Time.time + ComboFuryDuration;
+            if (Has(SetEffect.StarAlignment)) _lastCastAt[slot] = Time.time;
+        }
+
+        /// <summary>별무리 예언 6세트: ≥ <see cref="SkillSequenceDistinct"/> different skill slots were cast within the last <see cref="SkillSequenceWindow"/> s.</summary>
+        public bool SequenceActive
+        {
+            get
+            {
+                int distinct = 0;
+                float now = Time.time;
+                foreach (var at in _lastCastAt.Values)
+                    if (now - at <= SkillSequenceWindow) distinct++;
+                return distinct >= SkillSequenceDistinct;
+            }
         }
 
         private void OnAnyHealed(Combatant target, int restored, Combatant source)

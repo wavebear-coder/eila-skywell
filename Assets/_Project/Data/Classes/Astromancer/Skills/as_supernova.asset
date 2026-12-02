@@ -25,8 +25,7 @@ MonoBehaviour:
   Status: 0
   StatusDuration: 0
   StatusMagnitude: 0
-  Duration: 12
+  Duration: 0
   TickInterval: 0.5
-  PlacesStar: 1
   WellEmpowered: 0
   EffectColor: {r: 1, g: 0.95, b: 0.75, a: 1}

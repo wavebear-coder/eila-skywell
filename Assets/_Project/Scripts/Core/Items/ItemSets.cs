@@ -11,7 +11,7 @@ namespace ProjectJ.Core.Items
         LowHealthGuard,
         /// <summary>칼날무희 — 스킬 사용 후 4초간 일반 공격 피해 +12% (name kept from the removed combo system).</summary>
         ComboFury,
-        /// <summary>별자리술사 — 별 3개 이상이 놓여 있으면 스킬 피해 +12%.</summary>
+        /// <summary>별자리술사 — 6초 안에 서로 다른 스킬 3종을 쓰면 스킬 피해 +12% (name kept from the removed star system).</summary>
         StarAlignment,
         /// <summary>추적자 — 내 약점 표식이 붙은 적에게 주는 피해 +12%.</summary>
         TrapHunter,

@@ -21,6 +21,7 @@ namespace ProjectJ.Gameplay
         /// <summary>Removed (칼날무희 연계 콤보, 2026-11): kept so the saved enum numbers of later mechanics stay the same.</summary>
         Combo,
         Guard,
+        /// <summary>Removed (별자리술사 별 설치, 2026-12): kept so the saved enum numbers of later mechanics stay the same.</summary>
         Stars,
         Traps,
         Wells,

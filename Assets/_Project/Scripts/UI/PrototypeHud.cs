@@ -799,7 +799,6 @@ namespace ProjectJ.UI
             switch (_caster.Mechanic)
             {
                 case ClassMechanic.Guard: return 200 + Mathf.FloorToInt(_caster.Guard.Value * 5f + 1e-4f) + (_caster.Guard.IsFull ? 10 : 0);
-                case ClassMechanic.Stars: return 300 + _caster.Stars.Count;
                 case ClassMechanic.Traps: return 400 + _caster.ActiveTraps;
                 case ClassMechanic.Wells: return 500 + (_caster.ActiveWells > 0 ? 1 : 0);
                 default: return 0;
@@ -935,11 +934,6 @@ namespace ProjectJ.UI
                     int filled = Mathf.FloorToInt(v * 5f + 1e-4f);
                     string bar = new string('■', filled) + new string('□', 5 - filled);
                     return _caster.Guard.IsFull ? $"<color=#FFD25A>수호 {bar}</color>" : $"수호 {bar}";
-                }
-                case ClassMechanic.Stars:
-                {
-                    int n = _caster.Stars.Count;
-                    return $"별 {new string('★', n)}{new string('☆', StarField.MaxStars - n)}";
                 }
                 case ClassMechanic.Traps:
                     return $"덫 {_caster.ActiveTraps}/{SkillCaster.MaxTraps}";

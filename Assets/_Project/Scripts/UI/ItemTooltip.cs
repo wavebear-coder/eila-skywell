@@ -487,7 +487,7 @@ namespace ProjectJ.UI
             {
                 case SetEffect.LowHealthGuard: return $"HP 50% 이하일 때 받는 피해 감소 +{P(SetEffectController.LowHealthGuard)}";
                 case SetEffect.ComboFury: return $"스킬 사용 후 4초간 일반 공격 피해 +{P(SetEffectController.ComboFuryBonus)}";
-                case SetEffect.StarAlignment: return $"별 3개 이상이 놓여 있으면 스킬 피해 +{P(SetEffectController.StarAlignmentBonus)}";
+                case SetEffect.StarAlignment: return $"{SetEffectController.SkillSequenceWindow:0}초 안에 서로 다른 스킬 {SetEffectController.SkillSequenceDistinct}종을 쓰면 스킬 피해 +{P(SetEffectController.StarAlignmentBonus)}";
                 case SetEffect.TrapHunter: return $"내 약점 표식이 붙은 적에게 주는 피해 +{P(SetEffectController.TrapHunterBonus)}";
                 case SetEffect.Judgement:
                     return $"아군 회복 시 회복량의 {P(SetEffectController.JudgementDamageRatio)}만큼 주변 적 2명에게 피해, " +

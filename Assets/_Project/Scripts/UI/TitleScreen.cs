@@ -814,7 +814,7 @@ namespace ProjectJ.UI
             {
                 case ClassId.Bulwark: return "근접 탱커. 받은 피해로 보호막 게이지를 채우고, 보호막을 소모해 반격하거나 적을 도발합니다.\n\n주 스탯: 체력 · 방어";
                 case ClassId.BladeDancer: return "근접 딜러. 빠른 공격과 기동으로 적 사이를 누비며 강력한 단일 · 광역 피해를 줍니다.\n\n주 스탯: 힘 · 민첩";
-                case ClassId.Astromancer: return "원거리 마법 딜러. 지면에 별을 찍고 별을 잇는 선과 면 안에 광역 피해를 줍니다.\n\n주 스탯: 지능";
+                case ClassId.Astromancer: return "원거리 마법 딜러. 별빛 마법을 지정한 지점에 떨어뜨리고 직선으로 꿰뚫어 광역 피해를 줍니다.\n\n주 스탯: 지능";
                 case ClassId.Tracker: return "원거리 물리 딜러. 약점 표식으로 치명타를 높이고 함정으로 적의 움직임을 묶습니다.\n\n주 스탯: 민첩 · 행운";
                 case ClassId.Wellkeeper: return "힐러 · 버퍼. 치유 샘을 설치해 그 안의 아군을 회복하고 강화합니다.\n\n주 스탯: 지능 · 정신";
                 default: return "";

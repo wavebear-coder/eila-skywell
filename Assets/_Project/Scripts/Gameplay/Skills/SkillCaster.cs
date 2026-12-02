@@ -45,7 +45,6 @@ namespace ProjectJ.Gameplay
         public event Action<int> SkillCast;
 
         private readonly List<Combatant> _hits = new List<Combatant>();
-        private readonly List<Vector3> _points = new List<Vector3>();
         private readonly List<TrapZone> _traps = new List<TrapZone>();
         private readonly List<HealingWellZone> _wells = new List<HealingWellZone>();
         private SkillData[] _skills = Array.Empty<SkillData>();
@@ -54,7 +53,6 @@ namespace ProjectJ.Gameplay
         private ICasterHost _host;
         private PlayerProgression _progression;
         private CharacterController _body;
-        private StarField _stars;
 
         /// <summary>Only the player's caster reads the keyboard.</summary>
         public bool ReadKeyboard = true;
@@ -93,7 +91,6 @@ namespace ProjectJ.Gameplay
         public GuardGauge Guard { get; } = new GuardGauge();
         public ClassMechanic Mechanic { get; set; } = ClassMechanic.None;
         public IReadOnlyList<SkillData> Skills => _skills;
-        public StarField Stars => _stars;
         public int ActiveTraps
         {
             get
@@ -135,7 +132,6 @@ namespace ProjectJ.Gameplay
             _host = GetComponent<ICasterHost>();
             _progression = GetComponent<PlayerProgression>();
             _body = GetComponent<CharacterController>();
-            _stars = gameObject.AddComponent<StarField>();
         }
 
         private void OnEnable()
@@ -296,7 +292,7 @@ namespace ProjectJ.Gameplay
                     float radius = skill.Radius * (onWell ? WellRadiusBonus : 1f);
                     HitArea(point, radius, skill.DamageMultiplier * (onWell ? WellDamageBonus : 1f), skill);
                     GroundEffect.Spawn(point, radius * 2f, skill.EffectColor, 0.45f);
-                    if (skill.PlacesStar) _stars.Place(point, skill.Duration);
+                    if (skill.StarFlash) StarFlashAt(point);
                     return CastResult.Success;
                 }
                 case SkillShape.Line:
@@ -313,6 +309,7 @@ namespace ProjectJ.Gameplay
                         CombatService.ApplyStatus(skill, h, _self);
                     }
                     GroundEffect.SpawnLine(start, end, skill.Radius * 2f, skill.EffectColor, 0.35f);
+                    if (skill.StarFlash) StartCoroutine(StarLineRoutine(start, end));
                     return CastResult.Success;
                 }
                 case SkillShape.ShieldSelf:
@@ -334,8 +331,6 @@ namespace ProjectJ.Gameplay
                     if (gauge > 0.5f) GroundEffect.Spawn(transform.position, skill.Radius * 2.6f, Color.white, 0.4f);
                     return CastResult.Success;
                 }
-                case SkillShape.Constellation:
-                    return CastConstellation(skill);
                 case SkillShape.Trap:
                 {
                     var aimTarget = AimTarget(skill.Range);
@@ -369,44 +364,21 @@ namespace ProjectJ.Gameplay
             }
         }
 
-        private CastResult CastConstellation(SkillData skill)
+        private const int StarLineCount = 4;
+        private const float StarLineStagger = 0.07f;
+
+        /// <summary>별자리술사 연출 (피해 없음): star-shaped flash.</summary>
+        private static void StarFlashAt(Vector3 point) =>
+            GroundEffect.Spawn(point, 1.6f, Color.white, 0.4f, PlaceholderSprites.Spark);
+
+        /// <summary>별자리술사 성좌 잇기 연출 (피해 없음): stars light up one after another along the line.</summary>
+        private IEnumerator StarLineRoutine(Vector3 start, Vector3 end)
         {
-            _stars.GetPositions(_points);
-            int n = _points.Count;
-            if (n < 2) return CastResult.NoTarget;
-
-            int segments = n >= 3 ? n : 1;
-            var xs = new float[n];
-            var zs = new float[n];
-            for (int i = 0; i < n; i++)
+            for (int i = 1; i <= StarLineCount; i++)
             {
-                xs[i] = _points[i].x;
-                zs[i] = _points[i].z;
+                StarFlashAt(Vector3.Lerp(start, end, i / (float)StarLineCount));
+                yield return new WaitForSeconds(StarLineStagger);
             }
-
-            _self.NotifyAttacked();
-            _hits.Clear();
-            foreach (var c in CombatantRegistry.Combatants)
-            {
-                if (c.IsDead || !_self.IsEnemyOf(c) || Combatant.PvpBlocked(_self, c)) continue;
-                var p = c.transform.position;
-                bool onLine = false;
-                for (int i = 0; i < segments && !onLine; i++)
-                {
-                    var a = _points[i];
-                    var b = _points[(i + 1) % n];
-                    onLine = Geometry2D.DistancePointToSegment(p.x, p.z, a.x, a.z, b.x, b.z) <= skill.Radius;
-                }
-                bool inside = Geometry2D.PointInPolygon(p.x, p.z, xs, zs, n);
-                float mult = (onLine ? skill.DamageMultiplier : 0f) + (inside ? skill.BonusMultiplier : 0f);
-                if (mult > 0f) CombatService.Hit(_self, c, mult);
-            }
-
-            for (int i = 0; i < segments; i++)
-                GroundEffect.SpawnLine(_points[i], _points[(i + 1) % n], skill.Radius * 2f, skill.EffectColor, 0.5f);
-            foreach (var p in _points) GroundEffect.Spawn(p, 1.6f, Color.white, 0.4f);
-            _stars.Clear();
-            return CastResult.Success;
         }
 
         private IEnumerator DashRoutine(SkillData skill, float castTime)
@@ -479,8 +451,6 @@ namespace ProjectJ.Gameplay
                     return _self.HealthFraction < 0.8f || Guard.Value >= 0.8f;
                 case SkillShape.GuardRelease:
                     return Guard.Value >= 0.5f && d <= skill.Radius;
-                case SkillShape.Constellation:
-                    return Stars.Count >= 3 || (Stars.Count >= 2 && !AnyStarSkillReady());
                 case SkillShape.SingleTarget:
                     if (skill.Status == StatusKind.Mark && target != null &&
                         ReferenceEquals(target.Status.Source(StatusKind.Mark, Time.time), _self)) return false;
@@ -496,16 +466,6 @@ namespace ProjectJ.Gameplay
                 default:
                     return false;
             }
-        }
-
-        private bool AnyStarSkillReady()
-        {
-            for (int slot = 0; slot < _skills.Length; slot++)
-            {
-                var s = SkillAt(slot);
-                if (s != null && s.PlacesStar && IsReady(slot)) return true;
-            }
-            return false;
         }
 
         /// <summary>The aimed enemy's position if within range, otherwise <paramref name="fallbackDistance"/> ahead.</summary>
