@@ -127,6 +127,19 @@ namespace ProjectJ.Tests.EditMode
         }
 
         [Test]
+        public void Bulwark_AttackSkillMultipliers_ArePlus35Percent_UtilityUnchanged()
+        {
+            var skills = DefaultContent.CreateBulwarkSkills().ToDictionary(s => s.Id, s => s.DamageMultiplier);
+            Assert.AreEqual(1.55f, skills["bw_shield_bash"], 1e-4);
+            Assert.AreEqual(1.76f, skills["bw_retribution"], 1e-4);
+            Assert.AreEqual(1.82f, skills["bw_earthquake"], 1e-4);
+            Assert.AreEqual(2.43f, skills["bw_rampart_charge"], 1e-4);
+            Assert.AreEqual(2.16f, skills["bw_subjugate"], 1e-4);
+            Assert.AreEqual(0.15f, skills["bw_bastion"], 1e-4, "수호의 벽 unchanged");
+            Assert.AreEqual(0.3f, skills["bw_taunt"], 1e-4, "도발의 함성 unchanged");
+        }
+
+        [Test]
         public void AccuracyAndEvasionGrowth_AreSimilarAcrossClasses()
         {
             var acc = DefaultContent.AllClasses.Select(c => DefaultContent.CreateClass(c).AccuracyPerLevel).ToArray();

@@ -18,7 +18,7 @@ MonoBehaviour:
   UnlockLevel: 1
   Cooldown: 5
   ManaCost: -1
-  DamageMultiplier: 1.15
+  DamageMultiplier: 1.55
   BonusMultiplier: 0
   Range: 0
   Radius: 2.2

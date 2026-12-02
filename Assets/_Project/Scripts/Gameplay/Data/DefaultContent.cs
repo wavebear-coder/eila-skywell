@@ -69,19 +69,19 @@ namespace ProjectJ.Gameplay
 
         public static SkillData[] CreateBulwarkSkills() => new[]
         {
-            Skill("bw_shield_bash", "방패강타", SkillShape.Circle, unlock: 1, cooldown: 5f, mult: 1.15f, range: 0f, radius: 2.2f,
+            Skill("bw_shield_bash", "방패강타", SkillShape.Circle, unlock: 1, cooldown: 5f, mult: 1.55f, range: 0f, radius: 2.2f,
                 new Color(0.6f, 0.75f, 1f)),
             Skill("bw_bastion", "수호의 벽", SkillShape.ShieldSelf, unlock: 3, cooldown: 12f, mult: 0.15f, range: 0f, radius: 0f,
                 new Color(0.55f, 0.85f, 1f), bonus: 0.25f, duration: 6f),
-            Skill("bw_retribution", "응징", SkillShape.GuardRelease, unlock: 5, cooldown: 9f, mult: 1.3f, range: 0f, radius: 3f,
+            Skill("bw_retribution", "응징", SkillShape.GuardRelease, unlock: 5, cooldown: 9f, mult: 1.76f, range: 0f, radius: 3f,
                 new Color(1f, 0.85f, 0.45f), bonus: 2.0f),
-            Skill("bw_earthquake", "대지 울림", SkillShape.Circle, unlock: 8, cooldown: 10f, mult: 1.35f, range: 0f, radius: 3.5f,
+            Skill("bw_earthquake", "대지 울림", SkillShape.Circle, unlock: 8, cooldown: 10f, mult: 1.82f, range: 0f, radius: 3.5f,
                 new Color(0.8f, 0.65f, 0.4f)),
-            Skill("bw_rampart_charge", "성채 돌진", SkillShape.Dash, unlock: 12, cooldown: 12f, mult: 1.8f, range: 5f, radius: 1.5f,
+            Skill("bw_rampart_charge", "성채 돌진", SkillShape.Dash, unlock: 12, cooldown: 12f, mult: 2.43f, range: 5f, radius: 1.5f,
                 new Color(0.45f, 0.7f, 1f)),
             Skill("bw_taunt", "도발의 함성", SkillShape.Circle, unlock: 20, cooldown: 12f, mult: 0.3f, range: 0f, radius: 6f,
                 new Color(1f, 0.55f, 0.35f), status: StatusKind.Taunt, statusDuration: 4f),
-            Skill("bw_subjugate", "성채 진압", SkillShape.Circle, unlock: 50, cooldown: 15f, mult: 1.6f, range: 0f, radius: 3.2f,
+            Skill("bw_subjugate", "성채 진압", SkillShape.Circle, unlock: 50, cooldown: 15f, mult: 2.16f, range: 0f, radius: 3.2f,
                 new Color(0.5f, 0.7f, 1f), status: StatusKind.Stun, statusDuration: 1.5f),
         };
 
