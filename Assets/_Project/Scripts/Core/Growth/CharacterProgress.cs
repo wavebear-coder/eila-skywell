@@ -19,8 +19,13 @@ namespace ProjectJ.Core.Growth
         public List<string> Hotbar = new List<string>();
         /// <summary>Skills whose 자동 사용 is switched off in the 스킬 window (default: every skill is on).</summary>
         public List<string> AutoOff = new List<string>();
+        /// <summary>Skill ids usable below their unlock level: kept from before the unlock levels moved.</summary>
+        public List<string> LevelExempt = new List<string>();
 
         public bool Knows(string skillId) => LearnedSkills != null && LearnedSkills.Contains(skillId);
+
+        public bool MeetsLevel(string skillId, int unlockLevel) =>
+            Level >= unlockLevel || (LevelExempt != null && LevelExempt.Contains(skillId));
 
         /// <summary>False if already known.</summary>
         public bool Learn(string skillId)

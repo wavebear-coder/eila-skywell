@@ -64,40 +64,40 @@ namespace ProjectJ.Gameplay
         }
 
 
-        // ---------- skills (slot order; unlock Lv 1 / 3 / 5 / 8 / 12 / 50) ----------
-        // 상태이상(기절·둔화·속박)은 Lv.50 스킬에만 붙는다. 예외: 추적자 약점 표식(Lv.1).
+        // ---------- skills (slot order = unlock order; Lv 1 / 5 / 10 / 15 / 20 / 40, 방벽수 도발 60) ----------
+        // 상태이상(기절·둔화·속박)은 Lv.40 스킬에만 붙는다. 예외: 추적자 약점 표식(Lv.1).
 
         public static SkillData[] CreateBulwarkSkills() => new[]
         {
             Skill("bw_shield_bash", "방패강타", SkillShape.Circle, unlock: 1, cooldown: 5f, mult: 1.55f, range: 0f, radius: 2.2f,
                 new Color(0.6f, 0.75f, 1f)),
-            Skill("bw_bastion", "수호의 벽", SkillShape.ShieldSelf, unlock: 3, cooldown: 12f, mult: 0.15f, range: 0f, radius: 0f,
+            Skill("bw_bastion", "수호의 벽", SkillShape.ShieldSelf, unlock: 5, cooldown: 12f, mult: 0.15f, range: 0f, radius: 0f,
                 new Color(0.55f, 0.85f, 1f), bonus: 0.25f, duration: 6f),
-            Skill("bw_retribution", "응징", SkillShape.GuardRelease, unlock: 5, cooldown: 9f, mult: 1.76f, range: 0f, radius: 3f,
+            Skill("bw_retribution", "응징", SkillShape.GuardRelease, unlock: 10, cooldown: 9f, mult: 1.76f, range: 0f, radius: 3f,
                 new Color(1f, 0.85f, 0.45f), bonus: 2.0f),
-            Skill("bw_earthquake", "대지 울림", SkillShape.Circle, unlock: 8, cooldown: 10f, mult: 1.82f, range: 0f, radius: 3.5f,
+            Skill("bw_earthquake", "대지 울림", SkillShape.Circle, unlock: 15, cooldown: 10f, mult: 1.82f, range: 0f, radius: 3.5f,
                 new Color(0.8f, 0.65f, 0.4f)),
-            Skill("bw_rampart_charge", "성채 돌진", SkillShape.Dash, unlock: 12, cooldown: 12f, mult: 2.43f, range: 5f, radius: 1.5f,
+            Skill("bw_rampart_charge", "성채 돌진", SkillShape.Dash, unlock: 20, cooldown: 12f, mult: 2.43f, range: 5f, radius: 1.5f,
                 new Color(0.45f, 0.7f, 1f)),
-            Skill("bw_taunt", "도발의 함성", SkillShape.Circle, unlock: 20, cooldown: 12f, mult: 0.3f, range: 0f, radius: 6f,
-                new Color(1f, 0.55f, 0.35f), status: StatusKind.Taunt, statusDuration: 4f),
-            Skill("bw_subjugate", "성채 진압", SkillShape.Circle, unlock: 50, cooldown: 15f, mult: 2.16f, range: 0f, radius: 3.2f,
+            Skill("bw_subjugate", "성채 진압", SkillShape.Circle, unlock: 40, cooldown: 15f, mult: 2.16f, range: 0f, radius: 3.2f,
                 new Color(0.5f, 0.7f, 1f), status: StatusKind.Stun, statusDuration: 1.5f),
+            Skill("bw_taunt", "도발의 함성", SkillShape.Circle, unlock: 60, cooldown: 12f, mult: 1.2f, range: 0f, radius: 6f,
+                new Color(1f, 0.55f, 0.35f), status: StatusKind.Taunt, statusDuration: 4f),
         };
 
         public static SkillData[] CreateBladeDancerSkills() => new[]
         {
             Skill("bd_gale_slash", "질풍베기", SkillShape.Dash, unlock: 1, cooldown: 4f, mult: 1.4f, range: 4f, radius: 1.2f,
                 new Color(0.55f, 0.85f, 1f)),
-            Skill("bd_whirl_dance", "회오리춤", SkillShape.Circle, unlock: 3, cooldown: 6f, mult: 1.1f, range: 0f, radius: 2.5f,
+            Skill("bd_whirl_dance", "회오리춤", SkillShape.Circle, unlock: 5, cooldown: 6f, mult: 1.1f, range: 0f, radius: 2.5f,
                 new Color(1f, 0.8f, 0.35f)),
-            Skill("bd_falling_petal", "낙화일섬", SkillShape.SingleTarget, unlock: 5, cooldown: 8f, mult: 2.2f, range: 3f, radius: 0f,
+            Skill("bd_falling_petal", "낙화일섬", SkillShape.SingleTarget, unlock: 10, cooldown: 8f, mult: 2.2f, range: 3f, radius: 0f,
                 new Color(1f, 0.45f, 0.6f)),
-            Skill("bd_wind_cleave", "바람가르기", SkillShape.Line, unlock: 8, cooldown: 5f, mult: 1.5f, range: 6f, radius: 0.8f,
+            Skill("bd_wind_cleave", "바람가르기", SkillShape.Line, unlock: 15, cooldown: 5f, mult: 1.5f, range: 6f, radius: 0.8f,
                 new Color(0.6f, 1f, 0.9f)),
-            Skill("bd_heaven_storm", "천풍난무", SkillShape.Circle, unlock: 12, cooldown: 14f, mult: 3.0f, range: 0f, radius: 3f,
+            Skill("bd_heaven_storm", "천풍난무", SkillShape.Circle, unlock: 20, cooldown: 14f, mult: 3.0f, range: 0f, radius: 3f,
                 new Color(1f, 0.55f, 0.85f)),
-            Skill("bd_blade_prison", "칼날 감옥", SkillShape.Circle, unlock: 50, cooldown: 14f, mult: 1.8f, range: 0f, radius: 2.8f,
+            Skill("bd_blade_prison", "칼날 감옥", SkillShape.Circle, unlock: 40, cooldown: 14f, mult: 1.8f, range: 0f, radius: 2.8f,
                 new Color(1f, 0.6f, 0.7f), status: StatusKind.Root, statusDuration: 1.5f),
         };
 
@@ -105,15 +105,15 @@ namespace ProjectJ.Gameplay
         {
             Skill("as_etch_star", "별 새기기", SkillShape.GroundCircle, unlock: 1, cooldown: 2.5f, mult: 0.8f, range: 7f, radius: 1.2f,
                 new Color(1f, 0.92f, 0.55f), starFlash: true),
-            Skill("as_meteor", "유성 낙하", SkillShape.GroundCircle, unlock: 3, cooldown: 7f, mult: 1.6f, range: 7f, radius: 2.2f,
+            Skill("as_meteor", "유성 낙하", SkillShape.GroundCircle, unlock: 5, cooldown: 7f, mult: 1.6f, range: 7f, radius: 2.2f,
                 new Color(1f, 0.6f, 0.35f)),
-            Skill("as_constellation", "성좌 잇기", SkillShape.Line, unlock: 5, cooldown: 6f, mult: 1.4f, range: 7f, radius: 1.0f,
+            Skill("as_constellation", "성좌 잇기", SkillShape.Line, unlock: 10, cooldown: 6f, mult: 1.4f, range: 7f, radius: 1.0f,
                 new Color(0.75f, 0.6f, 1f), starFlash: true),
-            Skill("as_comet_tail", "혜성 꼬리", SkillShape.Line, unlock: 8, cooldown: 7f, mult: 1.7f, range: 9f, radius: 0.8f,
+            Skill("as_comet_tail", "혜성 꼬리", SkillShape.Line, unlock: 15, cooldown: 7f, mult: 1.7f, range: 9f, radius: 0.8f,
                 new Color(0.55f, 0.85f, 1f)),
-            Skill("as_supernova", "초신성", SkillShape.GroundCircle, unlock: 12, cooldown: 16f, mult: 2.6f, range: 7f, radius: 3f,
+            Skill("as_supernova", "초신성", SkillShape.GroundCircle, unlock: 20, cooldown: 16f, mult: 2.6f, range: 7f, radius: 3f,
                 new Color(1f, 0.95f, 0.75f)),
-            Skill("as_gravity_nebula", "중력 성운", SkillShape.GroundCircle, unlock: 50, cooldown: 15f, mult: 1.6f, range: 7f, radius: 2.8f,
+            Skill("as_gravity_nebula", "중력 성운", SkillShape.GroundCircle, unlock: 40, cooldown: 15f, mult: 1.6f, range: 7f, radius: 2.8f,
                 new Color(0.6f, 0.5f, 1f), status: StatusKind.Slow, statusDuration: 3f, statusMagnitude: 0.5f),
         };
 
@@ -121,15 +121,15 @@ namespace ProjectJ.Gameplay
         {
             Skill("tr_weak_mark", "약점 표식", SkillShape.SingleTarget, unlock: 1, cooldown: 6f, mult: 0.7f, range: 8f, radius: 0f,
                 new Color(1f, 0.4f, 0.3f), status: StatusKind.Mark, statusDuration: 8f, statusMagnitude: 0.3f),
-            Skill("tr_snare", "가시 덫", SkillShape.Trap, unlock: 3, cooldown: 8f, mult: 1.4f, range: 6f, radius: 1.8f,
+            Skill("tr_snare", "가시 덫", SkillShape.Trap, unlock: 5, cooldown: 8f, mult: 1.4f, range: 6f, radius: 1.8f,
                 new Color(0.85f, 0.7f, 0.35f), duration: 15f),
-            Skill("tr_pierce", "관통 사격", SkillShape.Line, unlock: 5, cooldown: 7f, mult: 1.9f, range: 9f, radius: 0.7f,
+            Skill("tr_pierce", "관통 사격", SkillShape.Line, unlock: 10, cooldown: 7f, mult: 1.9f, range: 9f, radius: 0.7f,
                 new Color(0.6f, 1f, 0.6f)),
-            Skill("tr_rapid_fire", "연발 사격", SkillShape.SingleTarget, unlock: 8, cooldown: 6f, mult: 2.35f, range: 9f, radius: 0f,
+            Skill("tr_rapid_fire", "연발 사격", SkillShape.SingleTarget, unlock: 15, cooldown: 6f, mult: 2.35f, range: 9f, radius: 0f,
                 new Color(1f, 0.8f, 0.4f)),
-            Skill("tr_arrow_rain", "화살비", SkillShape.GroundCircle, unlock: 12, cooldown: 14f, mult: 2.0f, range: 8f, radius: 3f,
+            Skill("tr_arrow_rain", "화살비", SkillShape.GroundCircle, unlock: 20, cooldown: 14f, mult: 2.0f, range: 8f, radius: 3f,
                 new Color(0.7f, 0.9f, 0.5f)),
-            Skill("tr_binding_snare", "속박 올가미", SkillShape.Trap, unlock: 50, cooldown: 12f, mult: 1.4f, range: 6f, radius: 2f,
+            Skill("tr_binding_snare", "속박 올가미", SkillShape.Trap, unlock: 40, cooldown: 12f, mult: 1.4f, range: 6f, radius: 2f,
                 new Color(0.95f, 0.75f, 0.3f), status: StatusKind.Root, statusDuration: 2.5f, duration: 15f),
         };
 
@@ -137,15 +137,15 @@ namespace ProjectJ.Gameplay
         {
             Skill("wk_purify", "정화의 빛", SkillShape.SingleTarget, unlock: 1, cooldown: 3f, mult: 1.5f, range: 7f, radius: 0f,
                 new Color(1f, 1f, 0.7f)),
-            Skill("wk_well", "치유의 샘", SkillShape.HealingWell, unlock: 3, cooldown: 14f, mult: 0.25f, range: 0f, radius: 3f,
+            Skill("wk_well", "치유의 샘", SkillShape.HealingWell, unlock: 5, cooldown: 14f, mult: 0.25f, range: 0f, radius: 3f,
                 new Color(0.4f, 1f, 0.7f), duration: 6f, tick: 0.5f),
-            Skill("wk_tide_spear", "물살 창", SkillShape.Line, unlock: 5, cooldown: 6f, mult: 1.6f, range: 7f, radius: 0.7f,
+            Skill("wk_tide_spear", "물살 창", SkillShape.Line, unlock: 10, cooldown: 6f, mult: 1.6f, range: 7f, radius: 0.7f,
                 new Color(0.35f, 0.75f, 1f), wellEmpowered: true),
-            Skill("wk_blessing", "샘의 축복", SkillShape.Blessing, unlock: 8, cooldown: 16f, mult: 1.5f, range: 0f, radius: 6f,
+            Skill("wk_blessing", "샘의 축복", SkillShape.Blessing, unlock: 15, cooldown: 16f, mult: 1.5f, range: 0f, radius: 6f,
                 new Color(0.6f, 0.95f, 1f), status: StatusKind.AttackUp, statusDuration: 8f, statusMagnitude: 0.25f),
-            Skill("wk_abyss_whirl", "심연의 소용돌이", SkillShape.GroundCircle, unlock: 12, cooldown: 14f, mult: 2.4f, range: 7f, radius: 2.5f,
+            Skill("wk_abyss_whirl", "심연의 소용돌이", SkillShape.GroundCircle, unlock: 20, cooldown: 14f, mult: 2.4f, range: 7f, radius: 2.5f,
                 new Color(0.25f, 0.5f, 0.9f), wellEmpowered: true),
-            Skill("wk_judgement_chain", "심판의 사슬", SkillShape.SingleTarget, unlock: 50, cooldown: 14f, mult: 1.8f, range: 7f, radius: 0f,
+            Skill("wk_judgement_chain", "심판의 사슬", SkillShape.SingleTarget, unlock: 40, cooldown: 14f, mult: 1.8f, range: 7f, radius: 0f,
                 new Color(0.8f, 0.95f, 1f), status: StatusKind.Stun, statusDuration: 1.2f, wellEmpowered: true),
         };
 

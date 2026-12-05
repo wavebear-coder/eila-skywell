@@ -15,7 +15,7 @@ MonoBehaviour:
   Id: as_gravity_nebula
   DisplayName: "\uC911\uB825 \uC131\uC6B4"
   Shape: 3
-  UnlockLevel: 50
+  UnlockLevel: 40
   Cooldown: 15
   ManaCost: -1
   DamageMultiplier: 1.6

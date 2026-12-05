@@ -315,6 +315,29 @@ namespace ProjectJ.Tests.PlayMode
             Assert.IsTrue(Caster.IsUnlocked(1));
             Assert.IsTrue(Caster.IsUnlocked(2));
             Assert.IsTrue(_boot.SaveState.SkillsGrandfathered);
+            Assert.IsTrue(_boot.SaveState.SkillUnlocksMoved);
+            CollectionAssert.AreEqual(new[] { "bd_falling_petal" }, Progression.Progress.LevelExempt, "Lv.5: 낙화일섬 now needs Lv.10");
+        }
+
+        [UnityTest]
+        public IEnumerator UnlockMove_KeepsLearnedSkills_OnceAndAcrossRestarts()
+        {
+            // v5 save from before the move: Lv.4 with 회오리춤 (old 3) usable and 낙화일섬 (old 5) bought early.
+            File.WriteAllText(_path, "{\"Version\":5,\"SkillsGrandfathered\":true,\"LastClass\":" + (int)ClassId.BladeDancer +
+                                     ",\"Classes\":[{\"ClassId\":" + (int)ClassId.BladeDancer +
+                                     ",\"Progress\":{\"Level\":4,\"LearnedSkills\":[\"bd_whirl_dance\",\"bd_falling_petal\"]}}]}");
+            yield return Boot(books: true, save: true);
+            Assert.IsTrue(Caster.IsUnlocked(1), "kept below the new Lv.5");
+            Assert.IsFalse(Caster.IsUnlocked(2), "never usable before: new level applies");
+            Assert.IsTrue(_boot.SaveNow());
+
+            Object.Destroy(_boot.gameObject);
+            Object.Destroy(Player.gameObject);
+            yield return null;
+            yield return Boot(books: true, save: true);
+            Assert.IsTrue(Caster.IsUnlocked(1), "exemption is stored");
+            Assert.IsFalse(Caster.IsUnlocked(2));
+            CollectionAssert.AreEqual(new[] { "bd_whirl_dance" }, Progression.Progress.LevelExempt);
         }
 
         [UnityTest]

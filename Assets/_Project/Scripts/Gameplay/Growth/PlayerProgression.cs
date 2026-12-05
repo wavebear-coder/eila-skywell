@@ -230,7 +230,10 @@ namespace ProjectJ.Gameplay
         /// </summary>
         public bool ShouldAutoCast(int skillIndex, bool autoMode) => AutoUse(skillIndex) && (autoMode || !IsOnHotbar(skillIndex));
 
-        public bool IsUnlocked(SkillData skill) => skill != null && Progress.Level >= skill.UnlockLevel && IsLearned(skill);
+        public bool IsUnlocked(SkillData skill) => MeetsLevel(skill) && IsLearned(skill);
+
+        /// <summary>Level requirement met, or waived (<see cref="CharacterProgress.LevelExempt"/>).</summary>
+        public bool MeetsLevel(SkillData skill) => skill != null && Progress.MeetsLevel(skill.Id, skill.UnlockLevel);
 
         /// <summary>Level-1 skills are innate; others need their book when <see cref="RequireSkillBooks"/> is on.</summary>
         public bool IsLearned(SkillData skill) =>

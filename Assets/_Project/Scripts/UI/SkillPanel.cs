@@ -149,7 +149,7 @@ namespace ProjectJ.UI
                 rowButton.targetGraphic = row.GetComponent<Image>();
                 rowButton.onClick.AddListener(() => Select(index));
 
-                string state = _progression.Level < skill.UnlockLevel ? $"<color=#FF8C78>Lv.{skill.UnlockLevel} 필요</color>"
+                string state = !_progression.MeetsLevel(skill) ? $"<color=#FF8C78>Lv.{skill.UnlockLevel} 필요</color>"
                     : !_progression.IsLearned(skill) ? "<color=#FFB27A>스킬서 필요</color>"
                     : "<color=#8CFFA0>사용 가능</color>";
                 string color = ColorUtility.ToHtmlStringRGB(Color.Lerp(skill.EffectColor, Color.white, 0.4f));

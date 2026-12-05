@@ -24,11 +24,11 @@ namespace ProjectJ.Tests.EditMode
         }
 
         [TestCaseSource(nameof(AllClasses))]
-        public void EachClass_HasSixSkills_UnlockingAt1_3_5_8_12_50_WithUniqueIds(ClassId id)
+        public void EachClass_HasSixSkills_UnlockingAt1_5_10_15_20_40_WithUniqueIds(ClassId id)
         {
             var c = DefaultContent.CreateClass(id);
-            // 방벽수 also has 도발의 함성 at Lv.20 (7 skills).
-            var expected = id == ClassId.Bulwark ? new[] { 1, 3, 5, 8, 12, 20, 50 } : new[] { 1, 3, 5, 8, 12, 50 };
+            // 방벽수 also has 도발의 함성 at Lv.60 (7 skills). Array order = unlock order.
+            var expected = id == ClassId.Bulwark ? new[] { 1, 5, 10, 15, 20, 40, 60 } : new[] { 1, 5, 10, 15, 20, 40 };
             CollectionAssert.AreEqual(expected, System.Array.ConvertAll(c.Skills, s => s.UnlockLevel));
             var all = new HashSet<string>();
             foreach (var other in DefaultContent.AllClasses)
@@ -36,23 +36,69 @@ namespace ProjectJ.Tests.EditMode
                     Assert.IsTrue(all.Add(s.Id), $"duplicate skill id {s.Id}");
         }
 
-        /// <summary>상태이상(기절·둔화·속박)은 Lv.50 스킬에만 — 추적자 약점 표식만 예외. 클래스마다 Lv.50 상태이상 스킬 1개.</summary>
+        /// <summary>상태이상(기절·둔화·속박)은 Lv.40 스킬에만 — 추적자 약점 표식만 예외. 클래스마다 Lv.40 상태이상 스킬 1개.</summary>
         [TestCaseSource(nameof(AllClasses))]
-        public void CrowdControl_OnlyOnLv50Skills_ExceptWeakMark(ClassId id)
+        public void CrowdControl_OnlyOnLv40Skills_ExceptWeakMark(ClassId id)
         {
-            int lv50Control = 0;
+            int lv40Control = 0;
             foreach (var s in DefaultContent.CreateClass(id).Skills)
             {
                 bool control = s.Status == StatusKind.Stun || s.Status == StatusKind.Slow || s.Status == StatusKind.Root;
-                if (s.UnlockLevel < 50)
+                if (s.UnlockLevel != 40)
                 {
                     Assert.IsFalse(control, $"{s.DisplayName} (Lv.{s.UnlockLevel}) has {s.Status}");
                     Assert.IsTrue(s.Status == StatusKind.None || s.Status == StatusKind.Mark || s.Status == StatusKind.AttackUp ||
                                   (s.Status == StatusKind.Taunt && id == ClassId.Bulwark), s.DisplayName);
                 }
-                else if (control) lv50Control++;
+                else if (control) lv40Control++;
             }
-            Assert.AreEqual(1, lv50Control);
+            Assert.AreEqual(1, lv40Control);
+        }
+
+        [TestCase(1, 0)]
+        [TestCase(5, 150)]
+        [TestCase(10, 500)]
+        [TestCase(15, 1600)]
+        [TestCase(20, 2400)]
+        [TestCase(40, 8000)]
+        [TestCase(60, 12000)]
+        [TestCase(70, 14000)]
+        public void SkillBookPrice_ByUnlockLevel(int unlock, int price)
+        {
+            var skill = ScriptableObject.CreateInstance<SkillData>();
+            skill.UnlockLevel = unlock;
+            Assert.AreEqual(price, TownServices.SkillBookPrice(skill));
+            Object.DestroyImmediate(skill);
+        }
+
+        [TestCase(2, false)] // book bought before the old level: new level applies
+        [TestCase(3, true)]
+        [TestCase(4, true)]
+        [TestCase(5, false)] // already at the new level: nothing to waive
+        public void UnlockMove_ExemptsOnlySkillsAlreadyUsable(int level, bool exempt)
+        {
+            var progress = new CharacterProgress { Level = level };
+            progress.Learn("bw_bastion"); // old Lv.3 → new Lv.5
+            SkillUnlockMigration.KeepUsableSkills(progress, DefaultContent.CreateBulwarkSkills());
+            SkillUnlockMigration.KeepUsableSkills(progress, DefaultContent.CreateBulwarkSkills());
+            Assert.AreEqual(exempt ? 1 : 0, progress.LevelExempt.Count);
+            Assert.AreEqual(exempt || level >= 5, progress.MeetsLevel("bw_bastion", 5));
+        }
+
+        [Test]
+        public void UnlockMove_NeedsTheBook_AndKnowsEveryOldSkill()
+        {
+            var progress = new CharacterProgress { Level = 30 };
+            SkillUnlockMigration.KeepUsableSkills(progress, DefaultContent.CreateBulwarkSkills());
+            Assert.IsEmpty(progress.LevelExempt, "unlearned skills are not waived");
+            progress.Learn("bw_taunt");
+            progress.Learn("bw_subjugate");
+            SkillUnlockMigration.KeepUsableSkills(progress, DefaultContent.CreateBulwarkSkills());
+            CollectionAssert.AreEqual(new[] { "bw_taunt" }, progress.LevelExempt, "성채 진압 (old Lv.50) was never usable at 30");
+
+            foreach (var id in AllClasses)
+                foreach (var s in DefaultContent.CreateClass(id).Skills)
+                    Assert.AreEqual(s.UnlockLevel > 1, SkillUnlockMigration.OldUnlockLevel(s.Id) > 0, s.Id);
         }
 
         [TestCaseSource(nameof(AllClasses))]
@@ -74,7 +120,7 @@ namespace ProjectJ.Tests.EditMode
             Assert.AreEqual(1, skills.Count(s => s.Shape == SkillShape.HealingWell), "아군 회복 1개");
             Assert.AreEqual(1, skills.Count(s => s.Shape == SkillShape.Blessing), "파티 전체 회복 1개");
             var attacks = skills.Where(s => s.Shape != SkillShape.HealingWell && s.Shape != SkillShape.Blessing).ToArray();
-            Assert.AreEqual(4, attacks.Length, "Lv.50 심판의 사슬 included");
+            Assert.AreEqual(4, attacks.Length, "Lv.40 심판의 사슬 included");
             Assert.IsTrue(attacks.All(s => s.DamageMultiplier > 0f));
             Assert.AreEqual(3, attacks.Count(s => s.WellEmpowered), "물살 창 · 심연의 소용돌이 · 심판의 사슬 use the wells");
             var wk = DefaultContent.CreateClass(ClassId.Wellkeeper);
@@ -136,7 +182,7 @@ namespace ProjectJ.Tests.EditMode
             Assert.AreEqual(2.43f, skills["bw_rampart_charge"], 1e-4);
             Assert.AreEqual(2.16f, skills["bw_subjugate"], 1e-4);
             Assert.AreEqual(0.15f, skills["bw_bastion"], 1e-4, "수호의 벽 unchanged");
-            Assert.AreEqual(0.3f, skills["bw_taunt"], 1e-4, "도발의 함성 unchanged");
+            Assert.AreEqual(1.2f, skills["bw_taunt"], 1e-4, "도발의 함성 0.3 → 1.2");
         }
 
         [Test]

@@ -15,7 +15,7 @@ MonoBehaviour:
   Id: as_comet_tail
   DisplayName: "\uD61C\uC131 \uAF2C\uB9AC"
   Shape: 4
-  UnlockLevel: 8
+  UnlockLevel: 15
   Cooldown: 7
   ManaCost: -1
   DamageMultiplier: 1.7

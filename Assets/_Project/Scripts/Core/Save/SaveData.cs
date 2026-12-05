@@ -35,6 +35,11 @@ namespace ProjectJ.Core.Save
         /// (granted once by the game layer, which knows the skill list), then this flag is set.
         /// </summary>
         public bool SkillsGrandfathered;
+        /// <summary>
+        /// Skill unlock levels moved (3/5/8/12/20 → 5/10/15/20/60). The game layer fills
+        /// <see cref="CharacterProgress.LevelExempt"/> once, then sets this. Absent in older saves, so no format change.
+        /// </summary>
+        public bool SkillUnlocksMoved;
         /// <summary>Level of the hunting spot the player was last in (0 = none) — 사냥터 복귀 / 마지막 사냥터로 이동.</summary>
         public int LastHuntingSpot;
         /// <summary>Index of the town last entered (world layout): start / respawn point. −1 = the starting town.</summary>

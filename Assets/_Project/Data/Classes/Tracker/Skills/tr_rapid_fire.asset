@@ -15,7 +15,7 @@ MonoBehaviour:
   Id: tr_rapid_fire
   DisplayName: "\uC5F0\uBC1C \uC0AC\uACA9"
   Shape: 2
-  UnlockLevel: 8
+  UnlockLevel: 15
   Cooldown: 6
   ManaCost: -1
   DamageMultiplier: 2.35

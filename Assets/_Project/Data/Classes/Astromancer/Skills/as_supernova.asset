@@ -15,7 +15,7 @@ MonoBehaviour:
   Id: as_supernova
   DisplayName: "\uCD08\uC2E0\uC131"
   Shape: 3
-  UnlockLevel: 12
+  UnlockLevel: 20
   Cooldown: 16
   ManaCost: -1
   DamageMultiplier: 2.6

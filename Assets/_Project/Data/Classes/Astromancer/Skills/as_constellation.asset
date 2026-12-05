@@ -15,7 +15,7 @@ MonoBehaviour:
   Id: as_constellation
   DisplayName: "\uC131\uC88C \uC787\uAE30"
   Shape: 4
-  UnlockLevel: 5
+  UnlockLevel: 10
   Cooldown: 6
   ManaCost: -1
   DamageMultiplier: 1.4

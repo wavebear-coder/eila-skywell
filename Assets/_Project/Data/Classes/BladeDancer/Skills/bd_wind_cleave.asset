@@ -15,7 +15,7 @@ MonoBehaviour:
   Id: bd_wind_cleave
   DisplayName: "\uBC14\uB78C\uAC00\uB974\uAE30"
   Shape: 4
-  UnlockLevel: 8
+  UnlockLevel: 15
   Cooldown: 5
   ManaCost: -1
   DamageMultiplier: 1.5

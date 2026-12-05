@@ -585,6 +585,7 @@ namespace ProjectJ.Gameplay
             ApplySave(SaveState);
             if (status == SaveLoadStatus.New) ImportLegacyLockout(SaveState);
             GrandfatherSkills();
+            KeepSkillsAcrossUnlockMove(); // after GrandfatherSkills: it needs the learned list
             RefreshItemsFromTemplates();
         }
 
@@ -623,8 +624,22 @@ namespace ProjectJ.Gameplay
                 var cls = FindClass(pair.Key);
                 if (cls == null || cls.Skills == null) continue;
                 foreach (var skill in cls.Skills)
-                    if (skill != null && skill.UnlockLevel > 1 && pair.Value.Level >= skill.UnlockLevel) pair.Value.Learn(skill.Id);
+                {
+                    // Pre-v2 saves unlocked by the levels of that time; skills added since are not granted.
+                    int old = skill != null ? SkillUnlockMigration.OldUnlockLevel(skill.Id) : 0;
+                    if (old > 0 && pair.Value.Level >= old) pair.Value.Learn(skill.Id);
+                }
             }
+            MarkDirty();
+        }
+
+        /// <summary>One-time: skills usable before the unlock levels moved stay usable (flag stored).</summary>
+        private void KeepSkillsAcrossUnlockMove()
+        {
+            if (SaveState.SkillUnlocksMoved) return;
+            SaveState.SkillUnlocksMoved = true;
+            foreach (var pair in _progress)
+                SkillUnlockMigration.KeepUsableSkills(pair.Value, FindClass(pair.Key)?.Skills);
             MarkDirty();
         }
 

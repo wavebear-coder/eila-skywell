@@ -15,7 +15,7 @@ MonoBehaviour:
   Id: as_meteor
   DisplayName: "\uC720\uC131 \uB099\uD558"
   Shape: 3
-  UnlockLevel: 3
+  UnlockLevel: 5
   Cooldown: 7
   ManaCost: -1
   DamageMultiplier: 1.6

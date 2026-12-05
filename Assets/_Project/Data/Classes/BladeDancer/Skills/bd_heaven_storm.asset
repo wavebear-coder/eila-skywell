@@ -15,7 +15,7 @@ MonoBehaviour:
   Id: bd_heaven_storm
   DisplayName: "\uCC9C\uD48D\uB09C\uBB34"
   Shape: 1
-  UnlockLevel: 12
+  UnlockLevel: 20
   Cooldown: 14
   ManaCost: -1
   DamageMultiplier: 3

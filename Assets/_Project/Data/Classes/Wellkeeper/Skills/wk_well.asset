@@ -15,7 +15,7 @@ MonoBehaviour:
   Id: wk_well
   DisplayName: "\uCE58\uC720\uC758 \uC0D8"
   Shape: 9
-  UnlockLevel: 3
+  UnlockLevel: 5
   Cooldown: 14
   ManaCost: -1
   DamageMultiplier: 0.25

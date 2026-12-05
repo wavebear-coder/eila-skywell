@@ -66,6 +66,7 @@ namespace ProjectJ.Core.Account
                     PetDungeonDayKey = legacy.PetDungeonDayKey,
                     PetDungeonClears = legacy.PetDungeonClears,
                     SkillsGrandfathered = legacy.SkillsGrandfathered,
+                    SkillUnlocksMoved = legacy.SkillUnlocksMoved,
                     LastHuntingSpot = legacy.LastHuntingSpot,
                     LastTown = legacy.LastTown,
                 };

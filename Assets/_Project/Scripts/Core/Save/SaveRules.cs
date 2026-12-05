@@ -150,6 +150,10 @@ namespace ProjectJ.Core.Save
                 foreach (var id in p.LearnedSkills ?? new List<string>())
                     if (!string.IsNullOrEmpty(id) && !learned.Contains(id)) learned.Add(id);
                 p.LearnedSkills = learned;
+                var exempt = new List<string>();
+                foreach (var id in p.LevelExempt ?? new List<string>())
+                    if (learned.Contains(id) && !exempt.Contains(id)) exempt.Add(id);
+                p.LevelExempt = exempt;
 
                 var slots = new HashSet<int>();
                 var kept = new List<EquippedItem>();

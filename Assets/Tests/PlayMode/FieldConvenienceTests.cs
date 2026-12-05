@@ -369,7 +369,7 @@ namespace ProjectJ.Tests.PlayMode
             Player.Teleport(monster.transform.position + new Vector3(monster.Data.AggroRange + 2f, 0f, 0f));
             yield return new WaitForSeconds(0.8f); // the spot wakes up once the player is near
             Assert.AreEqual(ProjectJ.Core.AI.MonsterState.Idle, brain.State);
-            var taunt = DefaultContent.CreateClass(ClassId.Bulwark).Skills[5];
+            var taunt = System.Array.Find(DefaultContent.CreateClass(ClassId.Bulwark).Skills, s => s.Id == "bw_taunt");
             CombatService.ApplyStatus(taunt, monster, Player.Self);
             yield return new WaitForSeconds(0.2f);
             Assert.AreEqual(ProjectJ.Core.AI.MonsterState.Chase, brain.State, "도발: comes for the taunter");

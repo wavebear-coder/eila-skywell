@@ -41,8 +41,12 @@ namespace ProjectJ.Tests.PlayMode
 
         private Vector3 PlayerPos => PrototypeBootstrap.Player.transform.position;
 
-        /// <summary>Levels the player to 5 so every skill slot is unlocked.</summary>
-        private static void UnlockAllSkills() => PrototypeBootstrap.Player.GetComponent<PlayerProgression>().GainExp(ProjectJ.Core.Growth.LevelCurve.ExpToNext(1) + ProjectJ.Core.Growth.LevelCurve.ExpToNext(2) + ProjectJ.Core.Growth.LevelCurve.ExpToNext(3) + ProjectJ.Core.Growth.LevelCurve.ExpToNext(4));
+        /// <summary>Levels the player to 10 so the first three skill slots are unlocked.</summary>
+        private static void UnlockAllSkills()
+        {
+            var progression = PrototypeBootstrap.Player.GetComponent<PlayerProgression>();
+            while (progression.Level < 10) progression.GainExp(ProjectJ.Core.Growth.LevelCurve.ExpToNext(progression.Level));
+        }
 
         [UnityTest]
         public IEnumerator Bootstrap_SpawnsPlayerMonstersAndCamera()

@@ -472,7 +472,7 @@ namespace ProjectJ.Tests.PlayMode
             yield return Boot();
             yield return BeginFight();
             var dancer = CompanionOf(ClassId.Astromancer); // a damage dealer, not the tank
-            var taunt = DefaultContent.CreateClass(ClassId.Bulwark).Skills[5];
+            var taunt = System.Array.Find(DefaultContent.CreateClass(ClassId.Bulwark).Skills, s => s.Id == "bw_taunt");
             Assert.AreEqual(StatusKind.Taunt, taunt.Status);
             CombatService.ApplyStatus(taunt, Raid.Boss, dancer); // anyone can be the taunter for this check
             yield return null;

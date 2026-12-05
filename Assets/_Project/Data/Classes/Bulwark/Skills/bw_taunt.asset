@@ -15,10 +15,10 @@ MonoBehaviour:
   Id: bw_taunt
   DisplayName: "\uB3C4\uBC1C\uC758 \uD568\uC131"
   Shape: 1
-  UnlockLevel: 20
+  UnlockLevel: 60
   Cooldown: 12
   ManaCost: -1
-  DamageMultiplier: 0.3
+  DamageMultiplier: 1.2
   BonusMultiplier: 0
   Range: 0
   Radius: 6

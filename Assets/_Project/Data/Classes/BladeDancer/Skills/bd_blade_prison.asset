@@ -15,7 +15,7 @@ MonoBehaviour:
   Id: bd_blade_prison
   DisplayName: "\uCE7C\uB0A0 \uAC10\uC625"
   Shape: 1
-  UnlockLevel: 50
+  UnlockLevel: 40
   Cooldown: 14
   ManaCost: -1
   DamageMultiplier: 1.8

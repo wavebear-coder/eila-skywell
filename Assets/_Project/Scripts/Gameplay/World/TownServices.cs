@@ -47,9 +47,10 @@ namespace ProjectJ.Gameplay
             return town != null ? ShopBestGradeOfZone(HuntingGrounds.ZoneAt(town.Center)) : ConsumableCatalog.ShopBestGrade;
         }
 
-        /// <summary>Skill book price by the skill's unlock level (Lv.3 → 150, Lv.5 → 500).</summary>
+        /// <summary>Skill book price by unlock level (Lv.5 150 · 10 500 · 15 1,600 · 20 2,400, above that 200 × level).</summary>
         public static int SkillBookPrice(SkillData skill) =>
-            skill == null || skill.UnlockLevel <= 1 ? 0 : skill.UnlockLevel <= 3 ? 150 : skill.UnlockLevel <= 5 ? 500 : 200 * skill.UnlockLevel;
+            skill == null || skill.UnlockLevel <= 1 ? 0 : skill.UnlockLevel <= 5 ? 150 : skill.UnlockLevel <= 10 ? 500
+            : skill.UnlockLevel <= 15 ? 1600 : skill.UnlockLevel <= 20 ? 2400 : 200 * skill.UnlockLevel;
 
         public static bool BuyConsumable(PrototypeBootstrap boot, string id, int count, out string message)
         {
