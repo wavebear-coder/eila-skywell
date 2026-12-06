@@ -183,7 +183,7 @@ namespace ProjectJ.Gameplay
 
             var progression = unit.gameObject.AddComponent<PlayerProgression>();
             progression.EarnsExp = false;
-            progression.Setup(data, new CharacterProgress { Level = s.Level },
+            progression.Setup(data, new CharacterProgress { Level = s.Level, Awakening = CharacterProgress.AwakeningForLevel(s.Level) },
                 GearBalance.FieldLoadout(data.Id, s.Level, _ => GearGrade, s.Level, GearEnhance));
 
             var ai = unit.gameObject.AddComponent<CompanionController>();

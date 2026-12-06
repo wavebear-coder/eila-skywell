@@ -152,7 +152,7 @@ namespace ProjectJ.Gameplay
         private bool TryUseSkill()
         {
             if (Role == CompanionRole.Healer && TryHeal()) return true;
-            for (int slot = 0; slot < _caster.Skills.Count; slot++)
+            foreach (int slot in _caster.AutoOrder) // 각성 스킬 first
             {
                 if (!_caster.IsReady(slot) || !_caster.IsUsefulAgainst(slot, CurrentTarget)) continue;
                 if (_caster.TryCast(slot) == CastResult.Success) return true;

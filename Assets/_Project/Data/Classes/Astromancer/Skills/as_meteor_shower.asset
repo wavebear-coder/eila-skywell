@@ -1,0 +1,43 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4f56d0dcfbcd540f3b251f51816848e1, type: 3}
+  m_Name: as_meteor_shower
+  m_EditorClassIdentifier: ProjectJ.Gameplay::ProjectJ.Gameplay.SkillData
+  Id: as_meteor_shower
+  DisplayName: "\uC720\uC131\uC6B0"
+  Shape: 12
+  UnlockLevel: 50
+  Cooldown: 30
+  ManaCost: -1
+  DamageMultiplier: 1.5
+  BonusMultiplier: 0
+  Range: 7
+  Radius: 4
+  Status: 0
+  StatusDuration: 0
+  StatusMagnitude: 0
+  Duration: 2
+  TickInterval: 0.5
+  StarFlash: 0
+  WellEmpowered: 0
+  Count: 4
+  MoveDistance: 0
+  EchoDelay: 0
+  EchoMultiplier: 0
+  AllyHealFraction: 0
+  FollowOwner: 0
+  AwakeningStage: 2
+  SelfStatus: 0
+  SelfStatusDuration: 0
+  SelfStatusMagnitude: 0
+  WellHeal: 0
+  EffectColor: {r: 1, g: 0.65, b: 0.4, a: 1}

@@ -83,7 +83,7 @@ namespace ProjectJ.UI
             var caster = progression.GetComponent<SkillCaster>();
             if (caster != null)
                 foreach (var skill in caster.Skills)
-                    if (skill != null && skill.UnlockLevel == level && !progression.IsLearned(skill)) needBooks.Add(skill.DisplayName);
+                    if (skill != null && !skill.IsAwakening && skill.UnlockLevel == level && !progression.IsLearned(skill)) needBooks.Add(skill.DisplayName);
             _bookButton.SetActive(needBooks.Count > 0 && boot.HasTown);
 
             string text = $"<size=32><color=#FFD25A>Lv.{level} 달성!</color></size>";

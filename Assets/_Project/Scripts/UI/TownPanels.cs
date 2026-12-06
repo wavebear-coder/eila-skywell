@@ -365,7 +365,7 @@ namespace ProjectJ.UI
             _list.HoldHint();
             foreach (var skill in data.Skills)
             {
-                if (skill == null) continue;
+                if (skill == null || skill.IsAwakening) continue; // 각성 스킬: no book
                 var row = _list.AddRow(100f);
                 bool innate = skill.UnlockLevel <= 1;
                 bool known = innate || progress.Knows(skill.Id);

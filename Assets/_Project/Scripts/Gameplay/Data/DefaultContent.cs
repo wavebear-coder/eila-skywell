@@ -64,7 +64,7 @@ namespace ProjectJ.Gameplay
         }
 
 
-        // ---------- skills (slot order = unlock order; Lv 1 / 5 / 10 / 15 / 20 / 40, 방벽수 도발 60) ----------
+        // ---------- skills (slot order = unlock order; Lv 1 / 5 / 10 / 15 / 20 / 30 / 40 / 50 / 60 / 70; 30 · 50 = 각성 스킬, 방벽수 60 = 도발의 함성) ----------
         // 상태이상(기절·둔화·속박)은 Lv.40 스킬에만 붙는다. 예외: 추적자 약점 표식(Lv.1).
 
         public static SkillData[] CreateBulwarkSkills() => new[]
@@ -79,10 +79,17 @@ namespace ProjectJ.Gameplay
                 new Color(0.8f, 0.65f, 0.4f)),
             Skill("bw_rampart_charge", "성채 돌진", SkillShape.Dash, unlock: 20, cooldown: 12f, mult: 2.43f, range: 5f, radius: 1.5f,
                 new Color(0.45f, 0.7f, 1f)),
+            Skill("bw_castle_descent", "성채 강림", SkillShape.Circle, unlock: 30, cooldown: 25f, mult: 4.0f, range: 0f, radius: 4f,
+                new Color(0.5f, 0.8f, 1f), status: StatusKind.Taunt, statusDuration: 4f, awakening: 1,
+                selfStatus: StatusKind.DamageDown, selfDuration: 8f, selfMagnitude: 0.2f),
             Skill("bw_subjugate", "성채 진압", SkillShape.Circle, unlock: 40, cooldown: 15f, mult: 2.16f, range: 0f, radius: 3.2f,
                 new Color(0.5f, 0.7f, 1f), status: StatusKind.Stun, statusDuration: 1.5f),
+            Skill("bw_guardian_judgement", "수호신의 심판", SkillShape.Circle, unlock: 50, cooldown: 30f, mult: 5.5f, range: 0f, radius: 5f,
+                new Color(1f, 0.85f, 0.5f), awakening: 2, selfStatus: StatusKind.Reflect, selfDuration: 6f, selfMagnitude: 0.2f),
             Skill("bw_taunt", "도발의 함성", SkillShape.Circle, unlock: 60, cooldown: 12f, mult: 1.2f, range: 0f, radius: 6f,
                 new Color(1f, 0.55f, 0.35f), status: StatusKind.Taunt, statusDuration: 4f),
+            Skill("bw_earth_rift", "대지 균열", SkillShape.Line, unlock: 70, cooldown: 12f, mult: 3.0f, range: 7f, radius: 1.0f,
+                new Color(0.75f, 0.6f, 0.35f)),
         };
 
         public static SkillData[] CreateBladeDancerSkills() => new[]
@@ -97,8 +104,16 @@ namespace ProjectJ.Gameplay
                 new Color(0.6f, 1f, 0.9f)),
             Skill("bd_heaven_storm", "천풍난무", SkillShape.Circle, unlock: 20, cooldown: 14f, mult: 3.0f, range: 0f, radius: 3f,
                 new Color(1f, 0.55f, 0.85f)),
+            Skill("bd_bloom", "만개", SkillShape.Circle, unlock: 30, cooldown: 25f, mult: 4.0f, range: 0f, radius: 3f,
+                new Color(1f, 0.7f, 0.85f), awakening: 1, selfStatus: StatusKind.AttackSpeedUp, selfDuration: 10f, selfMagnitude: 0.2f),
             Skill("bd_blade_prison", "칼날 감옥", SkillShape.Circle, unlock: 40, cooldown: 14f, mult: 1.8f, range: 0f, radius: 2.8f,
                 new Color(1f, 0.6f, 0.7f), status: StatusKind.Root, statusDuration: 1.5f),
+            Skill("bd_petal_dance", "천화난무", SkillShape.ChainDash, unlock: 50, cooldown: 30f, mult: 2.0f, range: 4f, radius: 1.2f,
+                new Color(1f, 0.55f, 0.75f), awakening: 2, count: 3),
+            Skill("bd_afterimage", "잔영 베기", SkillShape.Line, unlock: 60, cooldown: 9f, mult: 2.6f, range: 8f, radius: 0.8f,
+                new Color(0.7f, 0.85f, 1f), echoDelay: 0.5f, echoMult: 0.3f),
+            Skill("bd_storm_dance", "폭풍 검무", SkillShape.Circle, unlock: 70, cooldown: 16f, mult: 3.8f, range: 0f, radius: 3.5f,
+                new Color(0.6f, 1f, 0.9f)),
         };
 
         public static SkillData[] CreateAstromancerSkills() => new[]
@@ -113,8 +128,16 @@ namespace ProjectJ.Gameplay
                 new Color(0.55f, 0.85f, 1f)),
             Skill("as_supernova", "초신성", SkillShape.GroundCircle, unlock: 20, cooldown: 16f, mult: 2.6f, range: 7f, radius: 3f,
                 new Color(1f, 0.95f, 0.75f)),
+            Skill("as_star_eye", "별의 눈", SkillShape.GroundCircle, unlock: 30, cooldown: 25f, mult: 3.5f, range: 7f, radius: 3f,
+                new Color(0.85f, 0.8f, 1f), awakening: 1, selfStatus: StatusKind.CooldownDown, selfDuration: 10f, selfMagnitude: 0.3f),
             Skill("as_gravity_nebula", "중력 성운", SkillShape.GroundCircle, unlock: 40, cooldown: 15f, mult: 1.6f, range: 7f, radius: 2.8f,
                 new Color(0.6f, 0.5f, 1f), status: StatusKind.Slow, statusDuration: 3f, statusMagnitude: 0.5f),
+            Skill("as_meteor_shower", "유성우", SkillShape.MultiFall, unlock: 50, cooldown: 30f, mult: 1.5f, range: 7f, radius: 4f,
+                new Color(1f, 0.65f, 0.4f), duration: 2f, awakening: 2, count: 4),
+            Skill("as_starlight_veil", "별빛 장막", SkillShape.Blink, unlock: 60, cooldown: 18f, mult: 0.15f, range: 4f, radius: 0f,
+                new Color(0.7f, 0.85f, 1f), duration: 4f, move: 6f),
+            Skill("as_galaxy_burst", "은하 폭발", SkillShape.Circle, unlock: 70, cooldown: 15f, mult: 3.5f, range: 0f, radius: 3.5f,
+                new Color(0.7f, 0.55f, 1f), status: StatusKind.Knockback, statusDuration: 0.2f, statusMagnitude: 3f),
         };
 
         public static SkillData[] CreateTrackerSkills() => new[]
@@ -129,8 +152,16 @@ namespace ProjectJ.Gameplay
                 new Color(1f, 0.8f, 0.4f)),
             Skill("tr_arrow_rain", "화살비", SkillShape.GroundCircle, unlock: 20, cooldown: 14f, mult: 2.0f, range: 8f, radius: 3f,
                 new Color(0.7f, 0.9f, 0.5f)),
+            Skill("tr_hunter_instinct", "사냥꾼의 직감", SkillShape.SingleTarget, unlock: 30, cooldown: 25f, mult: 3.2f, range: 9f, radius: 0f,
+                new Color(1f, 0.85f, 0.4f), awakening: 1, selfStatus: StatusKind.CritUp, selfDuration: 10f, selfMagnitude: 0.15f),
             Skill("tr_binding_snare", "속박 올가미", SkillShape.Trap, unlock: 40, cooldown: 12f, mult: 1.4f, range: 6f, radius: 2f,
                 new Color(0.95f, 0.75f, 0.3f), status: StatusKind.Root, statusDuration: 2.5f, duration: 15f),
+            Skill("tr_sky_barrage", "천공 폭격", SkillShape.GroundCircle, unlock: 50, cooldown: 30f, mult: 5.0f, range: 8f, radius: 4f,
+                new Color(1f, 0.6f, 0.3f), status: StatusKind.Slow, statusDuration: 3f, statusMagnitude: 0.3f, awakening: 2),
+            Skill("tr_retreat_shot", "후퇴 사격", SkillShape.BackDash, unlock: 60, cooldown: 12f, mult: 1.6f, range: 9f, radius: 4f,
+                new Color(0.7f, 0.95f, 0.6f), move: 5f),
+            Skill("tr_blast_arrow", "폭발 화살", SkillShape.SingleBlast, unlock: 70, cooldown: 10f, mult: 2.8f, range: 9f, radius: 2f,
+                new Color(1f, 0.5f, 0.3f)),
         };
 
         public static SkillData[] CreateWellkeeperSkills() => new[]
@@ -145,8 +176,16 @@ namespace ProjectJ.Gameplay
                 new Color(0.6f, 0.95f, 1f), status: StatusKind.AttackUp, statusDuration: 8f, statusMagnitude: 0.25f),
             Skill("wk_abyss_whirl", "심연의 소용돌이", SkillShape.GroundCircle, unlock: 20, cooldown: 14f, mult: 2.4f, range: 7f, radius: 2.5f,
                 new Color(0.25f, 0.5f, 0.9f), wellEmpowered: true),
+            Skill("wk_well_avatar", "샘의 화신", SkillShape.Circle, unlock: 30, cooldown: 25f, mult: 3.0f, range: 0f, radius: 3.5f,
+                new Color(0.4f, 1f, 0.8f), duration: 12f, tick: 0.5f, awakening: 1, wellHeal: 0.25f, follow: true),
             Skill("wk_judgement_chain", "심판의 사슬", SkillShape.SingleTarget, unlock: 40, cooldown: 14f, mult: 1.8f, range: 7f, radius: 0f,
                 new Color(0.8f, 0.95f, 1f), status: StatusKind.Stun, statusDuration: 1.2f, wellEmpowered: true),
+            Skill("wk_tidal_wave", "대해일", SkillShape.Line, unlock: 50, cooldown: 30f, mult: 5.5f, range: 9f, radius: 2f,
+                new Color(0.3f, 0.7f, 1f), awakening: 2, healFraction: 0.15f),
+            Skill("wk_droplet_chain", "물방울 연쇄", SkillShape.Chain, unlock: 60, cooldown: 10f, mult: 1.6f, range: 7f, radius: 5f,
+                new Color(0.5f, 0.9f, 1f), count: 2),
+            Skill("wk_life_wave", "생명의 물결", SkillShape.Circle, unlock: 70, cooldown: 18f, mult: 2.8f, range: 0f, radius: 4f,
+                new Color(0.5f, 1f, 0.7f), healFraction: 0.2f),
         };
 
         // ---------- monsters ----------
@@ -846,7 +885,10 @@ namespace ProjectJ.Gameplay
         private static SkillData Skill(string id, string displayName, SkillShape shape, int unlock, float cooldown, float mult,
             float range, float radius, Color color, float bonus = 0f,
             StatusKind status = StatusKind.None, float statusDuration = 0f, float statusMagnitude = 0f,
-            float duration = 0f, float tick = 0.5f, bool starFlash = false, bool wellEmpowered = false)
+            float duration = 0f, float tick = 0.5f, bool starFlash = false, bool wellEmpowered = false,
+            int awakening = 0, StatusKind selfStatus = StatusKind.None, float selfDuration = 0f, float selfMagnitude = 0f,
+            float wellHeal = 0f, int count = 1, float move = 0f, float echoDelay = 0f, float echoMult = 0f,
+            float healFraction = 0f, bool follow = false)
         {
             var s = ScriptableObject.CreateInstance<SkillData>();
             s.name = id;
@@ -866,6 +908,17 @@ namespace ProjectJ.Gameplay
             s.TickInterval = tick;
             s.StarFlash = starFlash;
             s.WellEmpowered = wellEmpowered;
+            s.AwakeningStage = awakening;
+            s.SelfStatus = selfStatus;
+            s.SelfStatusDuration = selfDuration;
+            s.SelfStatusMagnitude = selfMagnitude;
+            s.WellHeal = wellHeal;
+            s.Count = count;
+            s.MoveDistance = move;
+            s.EchoDelay = echoDelay;
+            s.EchoMultiplier = echoMult;
+            s.AllyHealFraction = healFraction;
+            s.FollowOwner = follow;
             s.EffectColor = color;
             return s;
         }

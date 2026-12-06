@@ -731,7 +731,7 @@ namespace ProjectJ.Gameplay
             if (_caster == null) _caster = GetComponent<SkillCaster>();
             if (_caster == null) return false;
             if (_progression == null) _progression = GetComponent<PlayerProgression>();
-            for (int slot = 0; slot < _caster.Skills.Count; slot++)
+            foreach (int slot in _caster.AutoOrder) // 각성 스킬 first
             {
                 bool allowed = _progression != null ? _progression.ShouldAutoCast(slot, autoMode) : autoMode;
                 if (!allowed || !_caster.CanCastNow(slot)) continue;

@@ -90,7 +90,19 @@ namespace ProjectJ.Gameplay
         [Tooltip("HealingWell: the well follows the caster instead of staying where it was cast.")]
         public bool FollowOwner;
 
+        [Header("각성 스킬 · 복합 효과 (각성 · 스킬 확장 ③)")]
+        [Tooltip("0 = 일반 스킬(스킬서). 1 / 2 = 각성 1차 / 2차 스킬: 스킬서 없음, 저장된 각성 단계가 이 값 이상일 때만 사용.")]
+        [Range(0, 2)] public int AwakeningStage;
+        [Tooltip("Applied to the caster after a successful cast (on top of Status, which hits the targets). StatusKind.None = nothing.")]
+        public StatusKind SelfStatus = StatusKind.None;
+        [Min(0f)] public float SelfStatusDuration;
+        public float SelfStatusMagnitude;
+        [Tooltip("Circle with FollowOwner + Duration: also leaves a 따라다니는 샘 that heals this multiplier of the caster's attack every TickInterval.")]
+        [Min(0f)] public float WellHeal;
+
         public Color EffectColor = Color.white;
+
+        public bool IsAwakening => AwakeningStage > 0;
 
         public int EffectiveManaCost => ManaCost >= 0 ? ManaCost : Mathf.RoundToInt(4f + 1.6f * Cooldown);
     }

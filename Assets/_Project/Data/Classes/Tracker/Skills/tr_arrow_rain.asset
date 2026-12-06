@@ -27,6 +27,17 @@ MonoBehaviour:
   StatusMagnitude: 0
   Duration: 0
   TickInterval: 0.5
-  PlacesStar: 0
+  StarFlash: 0
   WellEmpowered: 0
+  Count: 1
+  MoveDistance: 0
+  EchoDelay: 0
+  EchoMultiplier: 0
+  AllyHealFraction: 0
+  FollowOwner: 0
+  AwakeningStage: 0
+  SelfStatus: 0
+  SelfStatusDuration: 0
+  SelfStatusMagnitude: 0
+  WellHeal: 0
   EffectColor: {r: 0.7, g: 0.9, b: 0.5, a: 1}

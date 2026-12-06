@@ -444,7 +444,7 @@ namespace ProjectJ.Gameplay
                 var progression = member.gameObject.AddComponent<PlayerProgression>();
                 progression.EarnsExp = false;
                 // 영웅 field gear of their level's region: the AI party keeps up with the curve at every raid level.
-                progression.Setup(data, new CharacterProgress { Level = level }, GearBalance.FieldLoadout(data.Id, level, _ => CompanionGearGrade, level, CompanionGearEnhance));
+                progression.Setup(data, new CharacterProgress { Level = level, Awakening = CharacterProgress.AwakeningForLevel(level) }, GearBalance.FieldLoadout(data.Id, level, _ => CompanionGearGrade, level, CompanionGearEnhance));
 
                 var ai = member.gameObject.AddComponent<CompanionController>();
                 ai.Role = CompanionController.RoleFor(data.Id);

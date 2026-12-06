@@ -154,6 +154,7 @@ namespace ProjectJ.Core.Save
                 foreach (var id in p.LevelExempt ?? new List<string>())
                     if (learned.Contains(id) && !exempt.Contains(id)) exempt.Add(id);
                 p.LevelExempt = exempt;
+                p.Awakening = Math.Max(0, Math.Min(CharacterProgress.MaxAwakening, p.Awakening));
 
                 var slots = new HashSet<int>();
                 var kept = new List<EquippedItem>();

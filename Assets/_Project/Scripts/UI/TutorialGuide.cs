@@ -247,7 +247,7 @@ namespace ProjectJ.UI
                 case TutorialHint.SkillBook:
                     if (_caster == null || _progression == null) return false;
                     for (int i = 0; i < _caster.Skills.Count; i++)
-                        if (_progression.Level >= _caster.Skills[i].UnlockLevel && !_caster.IsUnlocked(i)) return true;
+                        if (!_caster.Skills[i].IsAwakening && _progression.Level >= _caster.Skills[i].UnlockLevel && !_caster.IsUnlocked(i)) return true;
                     return false;
                 case TutorialHint.Raid:
                     return _boot.Raid != null && _boot.PlayerLevel >= RaidCatalog.All[0].Level;

@@ -1,0 +1,43 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4f56d0dcfbcd540f3b251f51816848e1, type: 3}
+  m_Name: wk_well_avatar
+  m_EditorClassIdentifier: ProjectJ.Gameplay::ProjectJ.Gameplay.SkillData
+  Id: wk_well_avatar
+  DisplayName: "\uC0D8\uC758 \uD654\uC2E0"
+  Shape: 1
+  UnlockLevel: 30
+  Cooldown: 25
+  ManaCost: -1
+  DamageMultiplier: 3
+  BonusMultiplier: 0
+  Range: 0
+  Radius: 3.5
+  Status: 0
+  StatusDuration: 0
+  StatusMagnitude: 0
+  Duration: 12
+  TickInterval: 0.5
+  StarFlash: 0
+  WellEmpowered: 0
+  Count: 1
+  MoveDistance: 0
+  EchoDelay: 0
+  EchoMultiplier: 0
+  AllyHealFraction: 0
+  FollowOwner: 1
+  AwakeningStage: 1
+  SelfStatus: 0
+  SelfStatusDuration: 0
+  SelfStatusMagnitude: 0
+  WellHeal: 0.25
+  EffectColor: {r: 0.4, g: 1, b: 0.8, a: 1}

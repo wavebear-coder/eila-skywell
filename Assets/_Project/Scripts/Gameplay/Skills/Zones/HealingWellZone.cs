@@ -51,7 +51,7 @@ namespace ProjectJ.Gameplay
             {
                 if (c.IsDead || !_owner.IsAllyOf(c)) continue;
                 if (CombatantRegistry.FlatSqrDistance(transform.position, c.transform.position) <= rSq)
-                    CombatService.Heal(_owner, c, _skill.DamageMultiplier);
+                    CombatService.Heal(_owner, c, _skill.Shape == SkillShape.HealingWell ? _skill.DamageMultiplier : _skill.WellHeal);
             }
         }
     }

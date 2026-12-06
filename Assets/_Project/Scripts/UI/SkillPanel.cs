@@ -150,11 +150,12 @@ namespace ProjectJ.UI
                 rowButton.onClick.AddListener(() => Select(index));
 
                 string state = !_progression.MeetsLevel(skill) ? $"<color=#FF8C78>Lv.{skill.UnlockLevel} 필요</color>"
-                    : !_progression.IsLearned(skill) ? "<color=#FFB27A>스킬서 필요</color>"
+                    : !_progression.IsLearned(skill) ? (skill.IsAwakening ? $"<color=#FFB27A>{skill.AwakeningStage}차 각성 필요</color>" : "<color=#FFB27A>스킬서 필요</color>")
                     : "<color=#8CFFA0>사용 가능</color>";
+                string tag = skill.IsAwakening ? $" · <color=#FFD25A>{skill.AwakeningStage}차 각성</color>" : "";
                 string color = ColorUtility.ToHtmlStringRGB(Color.Lerp(skill.EffectColor, Color.white, 0.4f));
                 ScrollList.Label(row, $"<color=#{color}>{skill.DisplayName}</color>  <size=20>{state}</size>\n" +
-                                      $"<size=18><color=#AAAAAA>Lv.{skill.UnlockLevel} · 쿨 {skill.Cooldown:0.#}초 · MP {skill.EffectiveManaCost}</color></size>",
+                                      $"<size=18><color=#AAAAAA>Lv.{skill.UnlockLevel} · 쿨 {skill.Cooldown:0.#}초 · MP {skill.EffectiveManaCost}</color>{tag}</size>",
                     20f, 600f, 28);
                 int hud = _progression.HotbarSlotOf(index);
                 ScrollList.Label(row, hud >= 0 ? $"<color=#8FD3FF>HUD {hud + 1}번</color>" : "<color=#888888>HUD 밖</color>", 680f, 200f, 24);

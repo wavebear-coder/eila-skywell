@@ -180,16 +180,18 @@ namespace ProjectJ.Tests.PlayMode
             Assert.IsFalse(monster.Status.Has(StatusKind.Stun, Time.time), "Lv.1 방패강타 has no stun any more");
             Assert.Less(monster.Health, monster.Stats.MaxHealth);
 
-            Assert.AreEqual(CastResult.Locked, Caster.TryCast(5), "성채 진압 needs Lv.40");
-            Assert.AreEqual(CastResult.Locked, Caster.TryCast(6), "도발의 함성 needs Lv.60");
+            // slots: 5 = 성채 강림 (Lv.30 각성), 6 = 성채 진압 (Lv.40), 7 = 수호신의 심판 (Lv.50 각성), 8 = 도발의 함성 (Lv.60)
+            Assert.AreEqual(CastResult.Locked, Caster.TryCast(6), "성채 진압 needs Lv.40");
+            Assert.AreEqual(CastResult.Locked, Caster.TryCast(8), "도발의 함성 needs Lv.60");
             ReachLevel(40);
             yield return new WaitForSeconds(0.5f); // global cooldown
-            Assert.AreEqual(CastResult.Success, Caster.TryCast(5));
+            Assert.AreEqual(CastResult.Locked, Caster.TryCast(5), "성채 강림 needs the 1차 각성 as well");
+            Assert.AreEqual(CastResult.Success, Caster.TryCast(6));
             Assert.IsTrue(monster.Status.Has(StatusKind.Stun, Time.time));
             Assert.IsFalse(monster.Status.Has(StatusKind.Taunt, Time.time));
             ReachLevel(60);
             yield return new WaitForSeconds(0.5f);
-            Assert.AreEqual(CastResult.Success, Caster.TryCast(6));
+            Assert.AreEqual(CastResult.Success, Caster.TryCast(8));
             Assert.AreSame(Player.Self, monster.Status.Source(StatusKind.Taunt, Time.time), "도발의 함성 taunts");
         }
 
@@ -310,7 +312,7 @@ namespace ProjectJ.Tests.PlayMode
             Assert.AreEqual(0, Caster.ActiveTraps);
 
             ReachLevel(40);
-            Assert.AreEqual(CastResult.Success, Caster.TryCast(5));
+            Assert.AreEqual(CastResult.Success, Caster.TryCast(6)); // slot 5 = 사냥꾼의 직감 (각성)
             yield return new WaitForSeconds(0.5f);
             Assert.IsTrue(monster.Status.Has(StatusKind.Root, Time.time), "속박 올가미 roots");
         }
@@ -402,16 +404,16 @@ namespace ProjectJ.Tests.PlayMode
         {
             yield return Boot(ClassId.Bulwark);
             var p = Progression;
-            Assert.IsTrue(p.ShouldAutoCast(6, autoMode: false), "HUD 밖 + 자동 ON: any mode");
+            Assert.IsTrue(p.ShouldAutoCast(8, autoMode: false), "HUD 밖 + 자동 ON: any mode (8 = 도발의 함성)");
             Assert.IsFalse(p.ShouldAutoCast(0, autoMode: false), "HUD skill: not in 평타 mode");
             Assert.IsTrue(p.ShouldAutoCast(0, autoMode: true), "HUD skill: AUTO mode");
-            p.SetAutoUse(6, false);
+            p.SetAutoUse(8, false);
             p.SetAutoUse(0, false);
-            Assert.IsFalse(p.ShouldAutoCast(6, false));
+            Assert.IsFalse(p.ShouldAutoCast(8, false));
             Assert.IsFalse(p.ShouldAutoCast(0, true), "자동 OFF wins even in AUTO");
             CollectionAssert.AreEquivalent(new[] { "bw_taunt", "bw_shield_bash" }, p.Progress.AutoOff);
-            p.SetAutoUse(6, true);
-            Assert.IsTrue(p.ShouldAutoCast(6, false));
+            p.SetAutoUse(8, true);
+            Assert.IsTrue(p.ShouldAutoCast(8, false));
         }
 
         [UnityTest]
@@ -425,7 +427,7 @@ namespace ProjectJ.Tests.PlayMode
                 GameSettings.AutoCombatMode = AutoCombatMode.BasicOnly;
                 var monster = TankyMonster(new Vector3(1.5f, 0f, 0f));
                 yield return new WaitForSeconds(1.5f);
-                Assert.Greater(Caster.CooldownFraction(6), 0f, "도발의 함성 (HUD 밖, 자동 ON) was cast");
+                Assert.Greater(Caster.CooldownFraction(8), 0f, "도발의 함성 (HUD 밖, 자동 ON) was cast");
                 for (int s = 0; s < 5; s++) Assert.AreEqual(0f, Caster.CooldownFraction(s), 1e-4, $"HUD skill {s} stays manual in 평타 mode");
                 Assert.IsTrue(monster.Status.Has(StatusKind.Taunt, Time.time));
             }

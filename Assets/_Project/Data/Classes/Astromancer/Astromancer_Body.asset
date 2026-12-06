@@ -66,6 +66,9 @@ MonoBehaviour:
     SkillDefenseBonus: 0
     BasicAttackIgnore: 0
     SkillAttackIgnore: 0
+    AttackIgnore: 0
+    PvpAttack: 0
+    PvpDefense: 0
     PotionHealFlat: 0
     HpRegenFlat: 0
     MpRegenFlat: 0

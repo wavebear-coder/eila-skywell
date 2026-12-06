@@ -115,7 +115,16 @@ namespace ProjectJ.Gameplay
             _skills = skills ?? Array.Empty<SkillData>();
             _cooldowns = new CooldownTimer[_skills.Length];
             for (int i = 0; i < _skills.Length; i++) _cooldowns[i] = new CooldownTimer(_skills[i] != null ? _skills[i].Cooldown : 0f);
+            var order = new List<int>(_skills.Length);
+            for (int i = 0; i < _skills.Length; i++) if (_skills[i] != null && _skills[i].IsAwakening) order.Add(i);
+            for (int i = 0; i < _skills.Length; i++) if (_skills[i] == null || !_skills[i].IsAwakening) order.Add(i);
+            _autoOrder = order.ToArray();
         }
+
+        private int[] _autoOrder = Array.Empty<int>();
+
+        /// <summary>자동 사용 order: 각성 스킬 first, then the rest in slot order.</summary>
+        public IReadOnlyList<int> AutoOrder => _autoOrder;
 
         public float CooldownFraction(int slot) => Valid(slot) ? _cooldowns[slot].RemainingFraction(Time.time) : 0f;
         public float CooldownRemaining(int slot) => Valid(slot) ? _cooldowns[slot].Remaining(Time.time) : 0f;
@@ -253,6 +262,7 @@ namespace ProjectJ.Gameplay
             if (result == CastResult.Success)
             {
                 if (cost > 0) Mana = Mathf.Max(0f, Mana - cost);
+                ApplySelfStatus(skill, now);
                 _cooldowns[slot].Duration = skill.Cooldown * (1f - Mathf.Min(ItemStats.MaxCooldownReduction, _self.Stats.CooldownReduction)) *
                                             (1f - cooldownDown); // 각성 스킬 buff stacks on top
                 _cooldowns[slot].TryTrigger(now);
@@ -283,6 +293,8 @@ namespace ProjectJ.Gameplay
                     _self.NotifyAttacked();
                     HitArea(transform.position, skill.Radius, skill.DamageMultiplier, skill);
                     HealAlliesAround(transform.position, skill);
+                    if (skill.FollowOwner && skill.Duration > 0f && skill.WellHeal > 0f) // 샘의 화신
+                        _wells.Add(HealingWellZone.Place(_self, skill, transform.position));
                     GroundEffect.Spawn(transform.position, skill.Radius * 2f, skill.EffectColor);
                     return CastResult.Success;
                 }
@@ -315,6 +327,7 @@ namespace ProjectJ.Gameplay
                         CombatService.Hit(_self, h, lineMult);
                         CombatService.ApplyStatus(skill, h, _self);
                     }
+                    HealAlliesAlong(start, end, skill);
                     GroundEffect.SpawnLine(start, end, skill.Radius * 2f, skill.EffectColor, 0.35f);
                     if (skill.StarFlash) StartCoroutine(StarLineRoutine(start, end));
                     if (skill.EchoDelay > 0f && skill.EchoMultiplier > 0f) StartCoroutine(EchoRoutine(skill, start, end, lineMult * skill.EchoMultiplier));
@@ -520,6 +533,42 @@ namespace ProjectJ.Gameplay
             }
         }
 
+        /// <summary>대해일: allies standing in the wave (within Radius of the line) regain <see cref="SkillData.AllyHealFraction"/> of max HP.</summary>
+        private void HealAlliesAlong(Vector3 start, Vector3 end, SkillData skill)
+        {
+            if (skill.AllyHealFraction <= 0f) return;
+            Vector3 seg = end - start;
+            seg.y = 0f;
+            float lenSq = Mathf.Max(1e-4f, seg.sqrMagnitude);
+            foreach (var c in CombatantRegistry.Combatants)
+            {
+                if (c.IsDead || !_self.IsAllyOf(c)) continue;
+                Vector3 rel = c.transform.position - start;
+                rel.y = 0f;
+                float t = Mathf.Clamp01(Vector3.Dot(rel, seg) / lenSq);
+                if ((rel - seg * t).sqrMagnitude > skill.Radius * skill.Radius) continue;
+                c.Heal(c.Stats.MaxHealth * skill.AllyHealFraction, _self);
+            }
+        }
+
+        private bool AllyNeedsHeal()
+        {
+            foreach (var c in CombatantRegistry.Combatants)
+            {
+                if (c.IsDead || !_self.IsAllyOf(c)) continue;
+                if (CombatantRegistry.FlatDistance(transform.position, c.transform.position) > AutoBuffRange) continue;
+                if (c.HealthFraction < 0.7f) return true;
+            }
+            return false;
+        }
+
+        /// <summary>복합 효과: <see cref="SkillData.SelfStatus"/> on the caster after the cast (e.g. 성채 강림 피해 감소).</summary>
+        private void ApplySelfStatus(SkillData skill, float now)
+        {
+            if (skill.SelfStatus == StatusKind.None) return;
+            _self.Status.Apply(skill.SelfStatus, now, skill.SelfStatusDuration, skill.SelfStatusMagnitude, _self);
+        }
+
         private const int StarLineCount = 4;
         private const float StarLineStagger = 0.07f;
 
@@ -612,9 +661,11 @@ namespace ProjectJ.Gameplay
             _host?.LockFor(DashDuration + 0.05f);
             float speed = distance / DashDuration;
             _self.IsMoving = true;
-            for (float t = 0f; t < DashDuration; t += Time.deltaTime)
+            for (float t = 0f; t < DashDuration;)
             {
-                if (_body != null) _body.Move(dir * (speed * Time.deltaTime) + Vector3.down * 0.5f * Time.deltaTime);
+                float step = Mathf.Min(Time.deltaTime, DashDuration - t); // a long frame must not overshoot the planned distance
+                if (_body != null) _body.Move(dir * (speed * step) + Vector3.down * 0.5f * step);
+                t += step;
                 yield return null;
             }
             _self.IsMoving = false;
@@ -669,6 +720,9 @@ namespace ProjectJ.Gameplay
                         ReferenceEquals(target.Status.Source(StatusKind.Mark, Time.time), _self)) return false;
                     return d <= skill.Range;
                 case SkillShape.Circle:
+                    // 회복형 원(샘의 화신 · 생명의 물결): 평타 사거리(5.5m)가 반경보다 길어 d <= Radius만 보면 거의 못 씀.
+                    if (skill.WellHeal > 0f || skill.AllyHealFraction > 0f)
+                        return (target != null && d <= AutoBuffRange) || AllyNeedsHeal();
                     return d <= skill.Radius;
                 case SkillShape.Dash:
                     return d <= skill.Range && d > 1f;

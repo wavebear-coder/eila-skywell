@@ -21,6 +21,13 @@ namespace ProjectJ.Core.Growth
         public List<string> AutoOff = new List<string>();
         /// <summary>Skill ids usable below their unlock level: kept from before the unlock levels moved.</summary>
         public List<string> LevelExempt = new List<string>();
+        /// <summary>각성 단계 (0 = 없음, 1 = 1차 Lv.30, 2 = 2차 Lv.50). 각성 스킬은 이 단계 이상에서만 쓴다. 획득 경로는 각성 퀘스트(④).</summary>
+        public int Awakening;
+
+        public const int MaxAwakening = 2;
+
+        /// <summary>AI characters (레이드 동료 · 필드 플레이어) have no quests: they count as awakened once their level allows it.</summary>
+        public static int AwakeningForLevel(int level) => level >= 50 ? 2 : level >= 30 ? 1 : 0;
 
         public bool Knows(string skillId) => LearnedSkills != null && LearnedSkills.Contains(skillId);
 

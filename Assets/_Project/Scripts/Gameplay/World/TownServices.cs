@@ -123,7 +123,7 @@ namespace ProjectJ.Gameplay
         /// <summary>Teaches <paramref name="skill"/> to <paramref name="classId"/> (any class, learned per class).</summary>
         public static bool BuySkillBook(PrototypeBootstrap boot, ClassId classId, SkillData skill, out string message)
         {
-            if (boot == null || skill == null || skill.UnlockLevel <= 1)
+            if (boot == null || skill == null || skill.UnlockLevel <= 1 || skill.IsAwakening)
             {
                 message = "구매할 수 없습니다";
                 return false;

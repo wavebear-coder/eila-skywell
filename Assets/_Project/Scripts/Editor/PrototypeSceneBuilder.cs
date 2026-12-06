@@ -204,6 +204,15 @@ namespace ProjectJ.EditorTools
             EditorBuildSettings.scenes = list.ToArray();
         }
 
+        /// <summary>Syncs only the class + skill assets with <see cref="DefaultContent"/> (no scene rebuild).</summary>
+        [MenuItem("ProjectJ/Sync Class Skill Assets", priority = 5)]
+        public static void SyncClassAssets()
+        {
+            foreach (var id in DefaultContent.AllClasses) LoadOrCreateClass(id);
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+        }
+
         /// <summary>
         /// Classes/{Id}/{Id}.asset (ClassData) + {Id}_Body.asset (CharacterData) + Skills/{skillId}.asset.
         /// Each piece is reused if it already exists.

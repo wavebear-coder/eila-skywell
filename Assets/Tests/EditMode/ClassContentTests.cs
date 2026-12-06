@@ -24,12 +24,12 @@ namespace ProjectJ.Tests.EditMode
         }
 
         [TestCaseSource(nameof(AllClasses))]
-        public void EachClass_HasSixSkills_UnlockingAt1_5_10_15_20_40_WithUniqueIds(ClassId id)
+        public void EachClass_HasTenSkills_UnlockingAt1_5_10_15_20_30_40_50_60_70_WithUniqueIds(ClassId id)
         {
             var c = DefaultContent.CreateClass(id);
-            // 방벽수 also has 도발의 함성 at Lv.60 (7 skills). Array order = unlock order.
-            var expected = id == ClassId.Bulwark ? new[] { 1, 5, 10, 15, 20, 40, 60 } : new[] { 1, 5, 10, 15, 20, 40 };
-            CollectionAssert.AreEqual(expected, System.Array.ConvertAll(c.Skills, s => s.UnlockLevel));
+            // 직업당 10개 (방벽수 60 = 도발의 함성). Array order = unlock order. 30 · 50 = 각성 스킬.
+            CollectionAssert.AreEqual(new[] { 1, 5, 10, 15, 20, 30, 40, 50, 60, 70 }, System.Array.ConvertAll(c.Skills, s => s.UnlockLevel));
+            CollectionAssert.AreEqual(new[] { 0, 0, 0, 0, 0, 1, 0, 2, 0, 0 }, System.Array.ConvertAll(c.Skills, s => s.AwakeningStage));
             var all = new HashSet<string>();
             foreach (var other in DefaultContent.AllClasses)
                 foreach (var s in DefaultContent.CreateClass(other).Skills)
@@ -44,13 +44,14 @@ namespace ProjectJ.Tests.EditMode
             foreach (var s in DefaultContent.CreateClass(id).Skills)
             {
                 bool control = s.Status == StatusKind.Stun || s.Status == StatusKind.Slow || s.Status == StatusKind.Root;
-                if (s.UnlockLevel != 40)
+                if (s.UnlockLevel != 40 && !s.IsAwakening) // 각성 스킬 may carry 둔화 · 도발
                 {
                     Assert.IsFalse(control, $"{s.DisplayName} (Lv.{s.UnlockLevel}) has {s.Status}");
                     Assert.IsTrue(s.Status == StatusKind.None || s.Status == StatusKind.Mark || s.Status == StatusKind.AttackUp ||
-                                  (s.Status == StatusKind.Taunt && id == ClassId.Bulwark), s.DisplayName);
+                                  (s.Status == StatusKind.Taunt && id == ClassId.Bulwark) ||
+                                  (s.Status == StatusKind.Knockback && s.Id == "as_galaxy_burst"), s.DisplayName); // 별자리술사 Lv.70 밀쳐내기
                 }
-                else if (control) lv40Control++;
+                else if (control && s.UnlockLevel == 40) lv40Control++;
             }
             Assert.AreEqual(1, lv40Control);
         }
@@ -98,7 +99,12 @@ namespace ProjectJ.Tests.EditMode
 
             foreach (var id in AllClasses)
                 foreach (var s in DefaultContent.CreateClass(id).Skills)
-                    Assert.AreEqual(s.UnlockLevel > 1, SkillUnlockMigration.OldUnlockLevel(s.Id) > 0, s.Id);
+                {
+                    bool added = s.IsAwakening || s.UnlockLevel == 70 || s.Id == "bd_afterimage" || s.Id == "as_starlight_veil" ||
+                                 s.Id == "tr_retreat_shot" || s.Id == "wk_droplet_chain" || s.Id == "bd_petal_dance" ||
+                                 s.Id == "as_meteor_shower" || s.Id == "tr_sky_barrage" || s.Id == "wk_tidal_wave"; // ③ new skills
+                    Assert.AreEqual(!added && s.UnlockLevel > 1, SkillUnlockMigration.OldUnlockLevel(s.Id) > 0, s.Id);
+                }
         }
 
         [TestCaseSource(nameof(AllClasses))]
@@ -120,7 +126,7 @@ namespace ProjectJ.Tests.EditMode
             Assert.AreEqual(1, skills.Count(s => s.Shape == SkillShape.HealingWell), "아군 회복 1개");
             Assert.AreEqual(1, skills.Count(s => s.Shape == SkillShape.Blessing), "파티 전체 회복 1개");
             var attacks = skills.Where(s => s.Shape != SkillShape.HealingWell && s.Shape != SkillShape.Blessing).ToArray();
-            Assert.AreEqual(4, attacks.Length, "Lv.40 심판의 사슬 included");
+            Assert.AreEqual(8, attacks.Length, "기본 4 (정화의 빛 · 물살 창 · 심연의 소용돌이 · 심판의 사슬) + ③ 4 (샘의 화신 · 대해일 · 물방울 연쇄 · 생명의 물결)");
             Assert.IsTrue(attacks.All(s => s.DamageMultiplier > 0f));
             Assert.AreEqual(3, attacks.Count(s => s.WellEmpowered), "물살 창 · 심연의 소용돌이 · 심판의 사슬 use the wells");
             var wk = DefaultContent.CreateClass(ClassId.Wellkeeper);

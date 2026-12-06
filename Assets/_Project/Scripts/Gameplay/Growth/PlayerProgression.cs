@@ -236,8 +236,15 @@ namespace ProjectJ.Gameplay
         public bool MeetsLevel(SkillData skill) => skill != null && Progress.MeetsLevel(skill.Id, skill.UnlockLevel);
 
         /// <summary>Level-1 skills are innate; others need their book when <see cref="RequireSkillBooks"/> is on.</summary>
-        public bool IsLearned(SkillData skill) =>
-            skill != null && (!RequireSkillBooks || skill.UnlockLevel <= 1 || Progress.Knows(skill.Id));
+        public bool IsLearned(SkillData skill)
+        {
+            if (skill == null) return false;
+            if (skill.IsAwakening) return Awakened(skill); // 각성 스킬: no book, the saved 각성 단계 decides
+            return !RequireSkillBooks || skill.UnlockLevel <= 1 || Progress.Knows(skill.Id);
+        }
+
+        /// <summary>The saved 각성 단계 reaches the skill's <see cref="SkillData.AwakeningStage"/> (always true for normal skills).</summary>
+        public bool Awakened(SkillData skill) => skill != null && Progress.Awakening >= skill.AwakeningStage;
 
         /// <summary>Learns a skill book for this character. False if already known.</summary>
         public bool Learn(SkillData skill)

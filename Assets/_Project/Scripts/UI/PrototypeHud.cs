@@ -569,7 +569,8 @@ namespace ProjectJ.UI
                      _progression.Level >= _caster.Skills[slot].UnlockLevel)
             {
                 _lastWarnAt = Time.unscaledTime;
-                Toast("스킬서가 필요합니다 — 마을의 스킬서 상인 에델", new Color(1f, 0.8f, 0.5f));
+                if (_caster.Skills[slot].IsAwakening) Toast($"{_caster.Skills[slot].AwakeningStage}차 각성이 필요합니다", new Color(1f, 0.8f, 0.5f));
+                else Toast("스킬서가 필요합니다 — 마을의 스킬서 상인 에델", new Color(1f, 0.8f, 0.5f));
             }
         }
 
@@ -702,7 +703,7 @@ namespace ProjectJ.UI
                     b.Lock.enabled = b.LockText.enabled = lockState != 0;
                     b.Label.enabled = lockState == 0; // locked: show only why
                     if (lockState == 1) b.LockText.text = $"Lv.{_caster.Skills[i].UnlockLevel}";
-                    else if (lockState == 2) b.LockText.text = "스킬서\n필요";
+                    else if (lockState == 2) b.LockText.text = _caster.Skills[i].IsAwakening ? "각성\n필요" : "스킬서\n필요";
                 }
                 float remaining = unlocked ? _caster.CooldownRemaining(i) : 0f;
                 b.Cooldown.fillAmount = unlocked ? _caster.CooldownFraction(i) : 0f;
