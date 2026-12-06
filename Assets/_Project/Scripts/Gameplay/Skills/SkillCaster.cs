@@ -38,6 +38,8 @@ namespace ProjectJ.Gameplay
         public const float WellDamageBonus = 1.3f, WellRadiusBonus = 1.5f;
 
         private const float DashDuration = 0.15f;
+        /// <summary>자동 사용: self buffs (자기 강화) are cast once an enemy is this close.</summary>
+        public const float AutoBuffRange = 10f;
         public const int MaxTraps = 2;
 
         public event Action<int, CastResult> CastAttempted;
@@ -245,11 +247,14 @@ namespace ProjectJ.Gameplay
                 if (dir != Vector3.zero) _self.Facing = dir;
             }
 
+            // Read before Execute so a 쿨타임 감소 buff cast by this skill doesn't shorten its own cooldown.
+            float cooldownDown = Mathf.Min(0.9f, _self.Status.Magnitude(StatusKind.CooldownDown, now));
             var result = Execute(skill, now);
             if (result == CastResult.Success)
             {
                 if (cost > 0) Mana = Mathf.Max(0f, Mana - cost);
-                _cooldowns[slot].Duration = skill.Cooldown * (1f - Mathf.Min(ItemStats.MaxCooldownReduction, _self.Stats.CooldownReduction));
+                _cooldowns[slot].Duration = skill.Cooldown * (1f - Mathf.Min(ItemStats.MaxCooldownReduction, _self.Stats.CooldownReduction)) *
+                                            (1f - cooldownDown); // 각성 스킬 buff stacks on top
                 _cooldowns[slot].TryTrigger(now);
                 _globalReadyAt = now + EffectiveGlobalCooldown;
                 SkillCast?.Invoke(slot);
@@ -277,6 +282,7 @@ namespace ProjectJ.Gameplay
                 {
                     _self.NotifyAttacked();
                     HitArea(transform.position, skill.Radius, skill.DamageMultiplier, skill);
+                    HealAlliesAround(transform.position, skill);
                     GroundEffect.Spawn(transform.position, skill.Radius * 2f, skill.EffectColor);
                     return CastResult.Success;
                 }
@@ -291,6 +297,7 @@ namespace ProjectJ.Gameplay
                     bool onWell = skill.WellEmpowered && IsInsideOwnWell(point);
                     float radius = skill.Radius * (onWell ? WellRadiusBonus : 1f);
                     HitArea(point, radius, skill.DamageMultiplier * (onWell ? WellDamageBonus : 1f), skill);
+                    HealAlliesAround(point, skill, radius);
                     GroundEffect.Spawn(point, radius * 2f, skill.EffectColor, 0.45f);
                     if (skill.StarFlash) StarFlashAt(point);
                     return CastResult.Success;
@@ -310,6 +317,7 @@ namespace ProjectJ.Gameplay
                     }
                     GroundEffect.SpawnLine(start, end, skill.Radius * 2f, skill.EffectColor, 0.35f);
                     if (skill.StarFlash) StartCoroutine(StarLineRoutine(start, end));
+                    if (skill.EchoDelay > 0f && skill.EchoMultiplier > 0f) StartCoroutine(EchoRoutine(skill, start, end, lineMult * skill.EchoMultiplier));
                     return CastResult.Success;
                 }
                 case SkillShape.ShieldSelf:
@@ -327,6 +335,7 @@ namespace ProjectJ.Gameplay
                     float mult = skill.DamageMultiplier * (1f + skill.BonusMultiplier * gauge);
                     _self.NotifyAttacked();
                     HitArea(transform.position, skill.Radius, mult, skill);
+                    HealAlliesAround(transform.position, skill);
                     GroundEffect.Spawn(transform.position, skill.Radius * 2f, skill.EffectColor, 0.5f);
                     if (gauge > 0.5f) GroundEffect.Spawn(transform.position, skill.Radius * 2.6f, Color.white, 0.4f);
                     return CastResult.Success;
@@ -359,8 +368,155 @@ namespace ProjectJ.Gameplay
                     GroundEffect.Spawn(transform.position, skill.Radius * 2f, skill.EffectColor, 0.7f);
                     return CastResult.Success;
                 }
+                case SkillShape.ChainDash:
+                    _self.NotifyAttacked();
+                    StartCoroutine(ChainDashRoutine(skill));
+                    return CastResult.Success;
+                case SkillShape.MultiFall:
+                {
+                    Vector3 point = AimPoint(skill.Range, skill.Range); // fixed here: enemies that walk off are missed
+                    _self.NotifyAttacked();
+                    StartCoroutine(MultiFallRoutine(skill, point));
+                    return CastResult.Success;
+                }
+                case SkillShape.Blink:
+                {
+                    Vector3 dir = RetreatDirection(skill.Range);
+                    float distance = PlanMove(dir, skill.MoveDistance);
+                    if (distance < SkillMovement.MinMove) return CastResult.Unavailable; // boxed in: nothing happens, no cooldown
+                    Vector3 from = transform.position;
+                    SkillMovement.Place(_body, from + dir * distance);
+                    if (skill.DamageMultiplier > 0f)
+                    {
+                        float amount = _self.Stats.MaxHealth * skill.DamageMultiplier;
+                        _self.Shield.Add(amount, now, Mathf.Max(0.5f, skill.Duration));
+                        DamageNumberSpawner.ShowText(transform.position, $"보호막 {Mathf.RoundToInt(amount)}", skill.EffectColor, 0.9f, 0.9f);
+                    }
+                    GroundEffect.Spawn(from, 2f, skill.EffectColor, 0.4f);
+                    GroundEffect.Spawn(transform.position, 2.4f, skill.EffectColor, 0.6f);
+                    return CastResult.Success;
+                }
+                case SkillShape.Chain:
+                {
+                    var first = AimTarget(skill.Range);
+                    if (first == null) return CastResult.NoTarget;
+                    _self.Facing = CombatService.FlatDirection(transform.position, first.transform.position);
+                    _self.NotifyAttacked();
+                    var chain = new List<Combatant> { first };
+                    for (int i = 0; i < skill.Count; i++)
+                    {
+                        var next = NearestOtherEnemy(chain[chain.Count - 1].transform.position, skill.Radius, chain);
+                        if (next == null) break;
+                        chain.Add(next);
+                    }
+                    Vector3 prev = transform.position;
+                    foreach (var c in chain)
+                    {
+                        Vector3 at = c.transform.position;
+                        CombatService.ApplyStatus(skill, c, _self);
+                        CombatService.Hit(_self, c, skill.DamageMultiplier);
+                        GroundEffect.SpawnLine(prev, at, 0.3f, skill.EffectColor, 0.3f);
+                        GroundEffect.Spawn(at, 1.4f, skill.EffectColor, 0.4f);
+                        prev = at;
+                    }
+                    return CastResult.Success;
+                }
+                case SkillShape.BackDash:
+                {
+                    var target = AimTarget(skill.Range);
+                    if (target == null) return CastResult.NoTarget;
+                    Vector3 toTarget = CombatService.FlatDirection(transform.position, target.transform.position);
+                    Vector3 away = toTarget != Vector3.zero ? -toTarget : -FacingOrForward();
+                    float distance = PlanMove(away, skill.MoveDistance);
+                    if (toTarget != Vector3.zero) _self.Facing = toTarget;
+                    _self.NotifyAttacked();
+                    CombatService.ApplyStatus(skill, target, _self);
+                    CombatService.Hit(_self, target, skill.DamageMultiplier);
+                    GroundEffect.SpawnLine(transform.position, target.transform.position, 0.2f, skill.EffectColor, 0.2f);
+                    if (distance >= SkillMovement.MinMove) StartCoroutine(MoveRoutine(away, distance)); // boxed in: shoots without retreating
+                    return CastResult.Success;
+                }
+                case SkillShape.SingleBlast:
+                {
+                    var target = AimTarget(skill.Range);
+                    if (target == null) return CastResult.NoTarget;
+                    Vector3 point = target.transform.position;
+                    _self.Facing = CombatService.FlatDirection(transform.position, point);
+                    _self.NotifyAttacked();
+                    CombatService.ApplyStatus(skill, target, _self);
+                    CombatService.Hit(_self, target, skill.DamageMultiplier);
+                    float blast = skill.BonusMultiplier > 0f ? skill.BonusMultiplier : skill.DamageMultiplier;
+                    CombatantRegistry.FindEnemiesInRadius(_self, point, skill.Radius, _hits);
+                    foreach (var h in _hits)
+                    {
+                        if (h == target) continue;
+                        CombatService.Hit(_self, h, blast);
+                        CombatService.ApplyStatus(skill, h, _self);
+                    }
+                    GroundEffect.Spawn(point, skill.Radius * 2f, skill.EffectColor, 0.45f);
+                    return CastResult.Success;
+                }
+                case SkillShape.SelfBuff:
+                    CombatService.ApplyStatus(skill, _self, _self);
+                    GroundEffect.Spawn(transform.position, 2.2f, skill.EffectColor, 0.6f);
+                    DamageNumberSpawner.ShowText(transform.position, skill.DisplayName, skill.EffectColor, 0.9f, 0.9f);
+                    return CastResult.Success;
                 default:
                     return CastResult.Unavailable;
+            }
+        }
+
+        // ---------- 각성 · 스킬 확장 helpers ----------
+
+        /// <summary>
+        /// Away from the aimed enemy within <paramref name="range"/> (so 순간이동 / 후방 돌진 breaks contact), else where the
+        /// character faces.
+        /// </summary>
+        private Vector3 RetreatDirection(float range)
+        {
+            var near = AimTarget(range);
+            if (near != null)
+            {
+                var toward = CombatService.FlatDirection(transform.position, near.transform.position);
+                if (toward != Vector3.zero) return -toward;
+            }
+            return FacingOrForward();
+        }
+
+        /// <summary>How far a skill move may go along <paramref name="direction"/> (walls · arena edge · 사냥 기준점 range).</summary>
+        private float PlanMove(Vector3 direction, float wanted) =>
+            SkillMovement.ClearDistance(_body, direction, wanted, p => _host == null || _host.AllowsSkillMoveTo(p));
+
+        /// <summary>Nearest living enemy of the caster within <paramref name="radius"/> of <paramref name="center"/> that isn't in <paramref name="exclude"/>.</summary>
+        private Combatant NearestOtherEnemy(Vector3 center, float radius, List<Combatant> exclude)
+        {
+            var found = new List<Combatant>();
+            CombatantRegistry.FindEnemiesInRadius(_self, center, radius, found);
+            Combatant best = null;
+            float bestSq = float.MaxValue;
+            foreach (var c in found)
+            {
+                if (exclude.Contains(c)) continue;
+                float sq = CombatantRegistry.FlatSqrDistance(center, c.transform.position);
+                if (sq < bestSq)
+                {
+                    bestSq = sq;
+                    best = c;
+                }
+            }
+            return best;
+        }
+
+        /// <summary>AllyHealFraction: allies (caster included) within the skill's area regain that share of their max HP.</summary>
+        private void HealAlliesAround(Vector3 center, SkillData skill, float radius = -1f)
+        {
+            if (skill.AllyHealFraction <= 0f) return;
+            float rSq = (radius >= 0f ? radius : skill.Radius) * (radius >= 0f ? radius : skill.Radius);
+            foreach (var c in CombatantRegistry.Combatants)
+            {
+                if (c.IsDead || !_self.IsAllyOf(c)) continue;
+                if (CombatantRegistry.FlatSqrDistance(center, c.transform.position) > rSq) continue;
+                c.Heal(c.Stats.MaxHealth * skill.AllyHealFraction, _self);
             }
         }
 
@@ -383,9 +539,14 @@ namespace ProjectJ.Gameplay
 
         private IEnumerator DashRoutine(SkillData skill, float castTime)
         {
+            yield return DashSegment(skill, FacingOrForward());
+        }
+
+        /// <summary>One dash of <see cref="SkillData.Range"/> along <paramref name="dir"/>, then the hit along the path.</summary>
+        private IEnumerator DashSegment(SkillData skill, Vector3 dir)
+        {
             _host?.LockFor(DashDuration + 0.05f);
             Vector3 start = transform.position;
-            Vector3 dir = FacingOrForward();
             float speed = skill.Range / DashDuration;
             _self.IsMoving = true;
 
@@ -405,6 +566,58 @@ namespace ProjectJ.Gameplay
                 CombatService.ApplyStatus(skill, h, _self);
             }
             GroundEffect.SpawnLine(start, end, skill.Radius * 2f, skill.EffectColor);
+        }
+
+        /// <summary>연속 돌진: <see cref="SkillData.Count"/> dashes, each turning to the nearest enemy first.</summary>
+        private IEnumerator ChainDashRoutine(SkillData skill)
+        {
+            for (int i = 0; i < Mathf.Max(1, skill.Count); i++)
+            {
+                if (_self.IsDead || !_self.CanAct) yield break;
+                var aim = AimTarget(skill.Range + skill.Radius + 2f);
+                Vector3 dir = aim != null ? CombatService.FlatDirection(transform.position, aim.transform.position) : Vector3.zero;
+                if (dir == Vector3.zero) dir = FacingOrForward();
+                else _self.Facing = dir;
+                yield return DashSegment(skill, dir);
+            }
+        }
+
+        /// <summary>다단 낙하: hits on the same ground circle, first at once and the last after <see cref="SkillData.Duration"/>.</summary>
+        private IEnumerator MultiFallRoutine(SkillData skill, Vector3 point)
+        {
+            int count = Mathf.Max(1, skill.Count);
+            float interval = count > 1 ? Mathf.Max(0.05f, skill.Duration) / (count - 1) : 0f;
+            for (int i = 0; i < count; i++)
+            {
+                if (_self.IsDead) yield break;
+                HitArea(point, skill.Radius, skill.DamageMultiplier, skill);
+                GroundEffect.Spawn(point, skill.Radius * 2f, skill.EffectColor, 0.4f);
+                if (i < count - 1) yield return new WaitForSeconds(interval);
+            }
+        }
+
+        /// <summary>잔영 베기: the same line struck again after <see cref="SkillData.EchoDelay"/>.</summary>
+        private IEnumerator EchoRoutine(SkillData skill, Vector3 start, Vector3 end, float multiplier)
+        {
+            yield return new WaitForSeconds(skill.EchoDelay);
+            if (_self.IsDead) yield break;
+            CollectAlongSegment(start, end, skill.Radius);
+            foreach (var h in _hits) CombatService.Hit(_self, h, multiplier);
+            GroundEffect.SpawnLine(start, end, skill.Radius * 2f, skill.EffectColor, 0.3f);
+        }
+
+        /// <summary>A quick slide of <paramref name="distance"/> metres (후방 돌진); walls stop it through the CharacterController.</summary>
+        private IEnumerator MoveRoutine(Vector3 dir, float distance)
+        {
+            _host?.LockFor(DashDuration + 0.05f);
+            float speed = distance / DashDuration;
+            _self.IsMoving = true;
+            for (float t = 0f; t < DashDuration; t += Time.deltaTime)
+            {
+                if (_body != null) _body.Move(dir * (speed * Time.deltaTime) + Vector3.down * 0.5f * Time.deltaTime);
+                yield return null;
+            }
+            _self.IsMoving = false;
         }
 
         // ---------- helpers ----------
@@ -462,7 +675,25 @@ namespace ProjectJ.Gameplay
                 case SkillShape.GroundCircle:
                 case SkillShape.Trap:
                 case SkillShape.Line:
+                case SkillShape.MultiFall:
+                case SkillShape.Chain:
+                case SkillShape.SingleBlast:
                     return d <= skill.Range;
+                case SkillShape.ChainDash:
+                    return d <= skill.Range + skill.Radius && d > 1f;
+                case SkillShape.Blink:
+                case SkillShape.BackDash:
+                {
+                    // 자동 사용: only when an enemy is close (Blink: within Range; BackDash: within Radius, and shootable within Range)
+                    // and there is room to get away (walls · arena · 사냥 기준점 range).
+                    if (target == null) return false;
+                    if (skill.Shape == SkillShape.Blink ? d > skill.Range : d > skill.Radius || d > skill.Range) return false;
+                    Vector3 away = RetreatDirection(skill.Range); // same enemy the cast will use
+                    return away != Vector3.zero && PlanMove(away, skill.MoveDistance) >= SkillMovement.MinMove;
+                }
+                case SkillShape.SelfBuff:
+                    // Fighting an enemy within reach, and the buff isn't already running.
+                    return target != null && d <= AutoBuffRange && !_self.Status.Has(skill.Status, Time.time);
                 default:
                     return false;
             }

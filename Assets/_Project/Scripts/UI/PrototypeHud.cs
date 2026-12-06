@@ -812,6 +812,11 @@ namespace ProjectJ.UI
             (Core.Combat.StatusKind.EvasionUp, "회피", "9CFFB0"),
             (Core.Combat.StatusKind.DefenseUp, "방어", "E0C88F"),
             (Core.Combat.StatusKind.AttackUp, "축복", "FFE08A"),
+            (Core.Combat.StatusKind.DamageDown, "피해 감소", "B8C8FF"),
+            (Core.Combat.StatusKind.AttackSpeedUp, "공속", "FFB86B"),
+            (Core.Combat.StatusKind.CooldownDown, "쿨타임", "8FE8FF"),
+            (Core.Combat.StatusKind.CritUp, "치명", "FF8FA8"),
+            (Core.Combat.StatusKind.Reflect, "반사", "D6A8FF"),
         };
 
         private readonly StringBuilder _buffSb = new StringBuilder();

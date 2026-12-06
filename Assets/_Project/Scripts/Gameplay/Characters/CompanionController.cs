@@ -114,7 +114,7 @@ namespace ProjectJ.Gameplay
 
             if (toTarget != Vector3.zero) _self.Facing = toTarget;
             if (distance > _self.Stats.AttackRange) return;
-            _attackTimer.Duration = _self.Stats.AttackInterval;
+            _attackTimer.Duration = CombatService.AttackInterval(_self);
             if (!_attackTimer.TryTrigger(Time.time)) return;
             _self.NotifyAttacked();
             if (RangedBasicAttack)

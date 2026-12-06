@@ -123,7 +123,10 @@ namespace ProjectJ.Gameplay
         public bool CanAct => !IsDead && Status.CanAct(Time.time);
         public float SpeedFactor => Status.SpeedFactor(Time.time);
 
-        public void ReceiveDamage(DamageResult result, Combatant source)
+        private static bool _reflecting;
+
+        /// <param name="reducible">false for 즉사: skips 피해 감소 (각성 스킬).</param>
+        public void ReceiveDamage(DamageResult result, Combatant source, bool reducible = true)
         {
             if (IsDead) return;
             // Town rule: no combat inside a safe zone, in either direction.
@@ -135,12 +138,21 @@ namespace ProjectJ.Gameplay
                 AnyDamaged?.Invoke(this, result, source);
                 return;
             }
-            int amount = Shield.Absorb(result.Amount, Time.time);
-            var applied = new DamageResult(amount, result.IsCritical, result.Amount - amount);
+            float now = Time.time;
+            int incoming = result.Amount;
+            float down = reducible ? Status.Magnitude(StatusKind.DamageDown, now) : 0f;
+            if (down > 0f && incoming > 0) incoming = Mathf.Max(1, Mathf.RoundToInt(incoming * (1f - Mathf.Min(0.9f, down))));
+            int amount = Shield.Absorb(incoming, now);
+            float reflect = Status.Magnitude(StatusKind.Reflect, now); // read before a death clears the statuses
+            var applied = new DamageResult(amount, result.IsCritical, incoming - amount);
             Health = Mathf.Max(0f, Health - amount);
             Damaged?.Invoke(applied, source);
             AnyDamaged?.Invoke(this, applied, source);
-            if (!IsDead) return;
+            if (!IsDead)
+            {
+                ReflectBack(amount, reflect, source);
+                return;
+            }
             Status.Clear();
             Shield.Clear();
             // Decided before anyone hears of the death, so every Died listener reads the same answer.
@@ -149,6 +161,16 @@ namespace ProjectJ.Gameplay
             KillerPlayerId = opponent != null ? opponent.Id : null;
             Died?.Invoke();
             AnyDied?.Invoke(this, source);
+            ReflectBack(amount, reflect, source);
+        }
+
+        /// <summary>반사: returns <paramref name="fraction"/> of the damage taken to an enemy attacker (never reflected again).</summary>
+        private void ReflectBack(int amount, float fraction, Combatant source)
+        {
+            if (_reflecting || fraction <= 0f || amount <= 0 || source == null || source.IsDead || !IsEnemyOf(source)) return;
+            _reflecting = true;
+            try { source.ReceiveDamage(new DamageResult(Mathf.Max(1, Mathf.RoundToInt(amount * fraction)), false), this); }
+            finally { _reflecting = false; }
         }
 
         /// <summary>즉사: breaks any 보호막 and takes all remaining health (no 받는 피해 감소). Safe-zone rules still apply.</summary>
@@ -156,7 +178,7 @@ namespace ProjectJ.Gameplay
         {
             if (IsDead || CombatBlocked(this, source)) return;
             Shield.Clear();
-            ReceiveDamage(new DamageResult(Mathf.CeilToInt(Health), false), source);
+            ReceiveDamage(new DamageResult(Mathf.CeilToInt(Health), false), source, reducible: false);
         }
 
         /// <summary>Restores health (capped at max). Returns the amount actually restored.</summary>

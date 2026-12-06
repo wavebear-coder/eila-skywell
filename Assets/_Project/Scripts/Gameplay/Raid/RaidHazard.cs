@@ -127,6 +127,9 @@ namespace ProjectJ.Gameplay
             _arenaRadius = radius;
         }
 
+        /// <summary>False outside the raid arena's wall (always true when no arena is set).</summary>
+        public static bool InsideArena(Vector3 p) => Reachable(p);
+
         private static bool Reachable(Vector3 p) =>
             _arenaRadius < 0f || CombatantRegistry.FlatDistance(p, _arenaCenter) <= _arenaRadius - 0.6f;
 

@@ -118,6 +118,7 @@ namespace ProjectJ.Gameplay
             var stats = attacker.Stats;
             stats.Attack *= (1f + attacker.Status.Magnitude(StatusKind.AttackUp, now)) *
                             (1f + attacker.Status.Magnitude(StatusKind.StrengthUp, now));
+            stats.CritChance += attacker.Status.Magnitude(StatusKind.CritUp, now);
             if (defender != null && ReferenceEquals(defender.Status.Source(StatusKind.Mark, now), attacker))
                 stats.CritChance += defender.Status.Magnitude(StatusKind.Mark, now);
             return stats;
@@ -138,16 +139,28 @@ namespace ProjectJ.Gameplay
         {
             if (skill.Status == StatusKind.None || target.IsDead) return;
             if (Combatant.PvpBlocked(source, target)) return; // 안전 구역: no PvP 상태이상 either
+            if (skill.Status == StatusKind.Taunt && target.IsCharacter) return; // 도발 is PvE only
+            bool knockback = skill.Status == StatusKind.Knockback;
+            if (knockback && (target.IsBoss || target == source)) return; // 레이드 보스 immune
             float duration = skill.StatusDuration;
-            bool control = skill.Status == StatusKind.Stun || skill.Status == StatusKind.Root || skill.Status == StatusKind.Slow;
+            bool control = knockback || skill.Status == StatusKind.Stun || skill.Status == StatusKind.Root || skill.Status == StatusKind.Slow;
             if (control && target != source)
             {
                 float resist = target.Stats.StatusResist - (source != null ? source.Stats.StatusHit : 0f);
                 if (resist > 0f && Random.NextFloat() < Mathf.Min(1f, resist)) return;
                 duration *= 1f - Mathf.Min(ItemStats.MaxStatusDurationReduction, target.Stats.StatusDurationReduction);
             }
+            if (knockback)
+            {
+                KnockbackMotion.Begin(target, source, skill.StatusMagnitude);
+                return;
+            }
             target.Status.Apply(skill.Status, Time.time, duration, skill.StatusMagnitude, source);
         }
+
+        /// <summary>Basic-attack interval after 공격 속도 증가.</summary>
+        public static float AttackInterval(Combatant c) =>
+            c.Stats.AttackInterval / (1f + Mathf.Max(0f, c.Status.Magnitude(StatusKind.AttackSpeedUp, Time.time)));
 
         public static Vector3 FlatDirection(Vector3 from, Vector3 to)
         {

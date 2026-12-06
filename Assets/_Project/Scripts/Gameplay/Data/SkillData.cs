@@ -27,6 +27,20 @@ namespace ProjectJ.Gameplay
         HealingWell,
         /// <summary>샘지기: heal allies within Radius (DamageMultiplier × Attack) and apply the on-hit status to them.</summary>
         Blessing,
+        /// <summary>연속 돌진: Count dashes of Range metres in a row, each re-aimed at the nearest enemy and hitting for DamageMultiplier.</summary>
+        ChainDash,
+        /// <summary>다단 낙하: Count hits of DamageMultiplier on a ground circle (Radius) fixed at the cast point, spread evenly over Duration.</summary>
+        MultiFall,
+        /// <summary>순간이동: instantly MoveDistance metres away from the nearest enemy within Range (facing when none; Range is also the 자동 사용 trigger distance), stopping at walls / arena edge / 사냥 기준점 range; shield = max HP × DamageMultiplier for Duration.</summary>
+        Blink,
+        /// <summary>연쇄: hit the aimed enemy (≤ Range), then jump to the nearest other enemy within Radius of the last one, Count more times; DamageMultiplier each.</summary>
+        Chain,
+        /// <summary>후방 돌진: shoot the aimed enemy (≤ Range) for DamageMultiplier, then retreat MoveDistance metres directly away from it (same limits as <see cref="Blink"/>). Radius = 자동 사용 trigger distance (enemy this close).</summary>
+        BackDash,
+        /// <summary>단일 + 폭발: hit the aimed enemy (≤ Range) for DamageMultiplier, then everyone else within Radius of it for BonusMultiplier (DamageMultiplier when 0).</summary>
+        SingleBlast,
+        /// <summary>자기 강화: applies Status (StatusDuration, StatusMagnitude) to the caster only.</summary>
+        SelfBuff,
     }
 
     [CreateAssetMenu(menuName = "ProjectJ/Skill Data", fileName = "SkillData")]
@@ -61,6 +75,20 @@ namespace ProjectJ.Gameplay
         public bool StarFlash;
         [Tooltip("샘지기: stronger when used in/on one of the caster's healing wells (×1.3 damage; ground circles also ×1.5 radius).")]
         public bool WellEmpowered;
+
+        [Header("확장 (각성 · 스킬 확장 ②)")]
+        [Tooltip("ChainDash: dashes. MultiFall: hits. Chain: extra targets.")]
+        [Min(1)] public int Count = 1;
+        [Tooltip("Blink / BackDash: metres moved.")]
+        [Min(0f)] public float MoveDistance;
+        [Tooltip("Line: seconds until the same line is struck again (0 = no echo).")]
+        [Min(0f)] public float EchoDelay;
+        [Tooltip("Line: the echo hit's share of DamageMultiplier.")]
+        [Min(0f)] public float EchoMultiplier;
+        [Tooltip("Circle / GroundCircle / GuardRelease: allies within Radius regain this share of their max HP.")]
+        [Min(0f)] public float AllyHealFraction;
+        [Tooltip("HealingWell: the well follows the caster instead of staying where it was cast.")]
+        public bool FollowOwner;
 
         public Color EffectColor = Color.white;
 

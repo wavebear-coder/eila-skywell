@@ -267,6 +267,10 @@ namespace ProjectJ.Gameplay
         public void LockFor(float seconds) => _lockedUntil = Mathf.Max(_lockedUntil, Time.time + seconds);
         public bool IsLocked => Time.time < _lockedUntil;
 
+        /// <summary>자동 사냥: a skill move (순간이동 · 후방 돌진) stays within the 추적 범위 of the 사냥 기준점.</summary>
+        public bool AllowsSkillMoveTo(Vector3 point) =>
+            !AutoAnchor.HasValue || CombatantRegistry.FlatDistance(AutoAnchor.Value, point) <= EffectiveChaseRange;
+
         /// <summary>Test/automation hook: overrides stick input when non-null.</summary>
         public Vector2? InputOverride { get; set; }
 
@@ -707,7 +711,7 @@ namespace ProjectJ.Gameplay
             Idle();
             if (toTarget != Vector3.zero) _self.Facing = toTarget;
             if (TryAutoSkill(GameSettings.AutoSkills)) return;
-            _attackTimer.Duration = _self.Stats.AttackInterval;
+            _attackTimer.Duration = CombatService.AttackInterval(_self);
             if (_attackTimer.TryTrigger(Time.time))
             {
                 _self.NotifyAttacked();
