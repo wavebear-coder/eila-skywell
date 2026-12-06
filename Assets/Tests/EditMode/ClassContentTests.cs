@@ -56,13 +56,13 @@ namespace ProjectJ.Tests.EditMode
         }
 
         [TestCase(1, 0)]
-        [TestCase(5, 150)]
-        [TestCase(10, 500)]
-        [TestCase(15, 1600)]
-        [TestCase(20, 2400)]
-        [TestCase(40, 8000)]
-        [TestCase(60, 12000)]
-        [TestCase(70, 14000)]
+        [TestCase(5, 1000)]
+        [TestCase(10, 2000)]
+        [TestCase(15, 5000)]
+        [TestCase(20, 10000)]
+        [TestCase(40, 50000)]
+        [TestCase(60, 500000)]
+        [TestCase(70, 10000000)]
         public void SkillBookPrice_ByUnlockLevel(int unlock, int price)
         {
             var skill = ScriptableObject.CreateInstance<SkillData>();

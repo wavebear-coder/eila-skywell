@@ -306,6 +306,30 @@ namespace ProjectJ.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator SkillBookShop_LargestPrice_FitsItsColumn()
+        {
+            yield return Boot(books: true);
+            new GameObject("HUD").AddComponent<ProjectJ.UI.PrototypeHud>();
+            yield return null;
+            var skill = Caster.Skills[1];
+            int level = skill.UnlockLevel;
+            try
+            {
+                skill.UnlockLevel = 70; // the dearest book (10,000,000)
+                const System.Reflection.BindingFlags Any = System.Reflection.BindingFlags.Instance |
+                                                           System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
+                var hud = Object.FindAnyObjectByType<ProjectJ.UI.PrototypeHud>();
+                var panel = typeof(ProjectJ.UI.PrototypeHud).GetField("_bookPanel", Any).GetValue(hud);
+                panel.GetType().GetMethod("SetOpen", Any).Invoke(panel, new object[] { true });
+                var price = System.Array.Find(Object.FindObjectsByType<UnityEngine.UI.Text>(FindObjectsSortMode.None),
+                    t => t.text.Contains("10,000,000"));
+                Assert.IsNotNull(price, "price row is listed");
+                Assert.LessOrEqual(price.preferredWidth, price.rectTransform.rect.width, price.text);
+            }
+            finally { skill.UnlockLevel = level; }
+        }
+
+        [UnityTest]
         public IEnumerator OldSave_KeepsSkillsAlreadyUnlockedByLevel()
         {
             File.WriteAllText(_path, "{\"Version\":1,\"LastClass\":" + (int)ClassId.BladeDancer +
