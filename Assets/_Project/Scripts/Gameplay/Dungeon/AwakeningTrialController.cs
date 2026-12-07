@@ -14,19 +14,18 @@ namespace ProjectJ.Gameplay
     }
 
     /// <summary>
-    /// 2차 각성 전용 인스턴스: one player against one boss (an enlarged field monster). No companions, entry limit,
-    /// time limit, EXP or loot — defeating the boss is the 2차 각성. Death or giving up can be retried at once.
+    /// 각성 전용 인스턴스 (1차 Lv.30 · 2차 Lv.50): one player against one boss (an enlarged field monster). No companions,
+    /// entry limit, time limit, EXP or loot — defeating the boss is that stage's 각성. Death or giving up can be retried
+    /// at once.
     /// </summary>
     public sealed class AwakeningTrialController : MonoBehaviour
     {
-        public const int Stage = 2;
-        public const int BossLevel = 50;
         /// <summary>
-        /// Boss = the Lv.50 field monster × these. Hand-calculated (<see cref="Estimate"/>) so every class in Lv.50
-        /// field gear on auto combat needs 1~2 minutes.
+        /// Boss = the field monster of the stage's level × these. Hand-calculated (<see cref="Estimate"/>) so every class
+        /// in field gear of that level on auto combat needs 1~2 minutes.
         /// </summary>
-        public const float BossHealth = 22f, BossAttack = 2f, BossScale = 2.4f;
-        public const float ArenaRadius = 14f;
+        public const float FirstBossHealth = 16.5f, FirstBossAttack = 1f, SecondBossHealth = 22f, SecondBossAttack = 2f;
+        public const float BossScale = 2.4f, ArenaRadius = 14f;
         public const string BossName = "각성의 시험자";
 
         public Vector3 ArenaCenter = new Vector3(700f, 0f, 300f);
@@ -42,16 +41,18 @@ namespace ProjectJ.Gameplay
         public TrialState State { get; private set; } = TrialState.Idle;
         public bool IsActive => State != TrialState.Idle;
         public Combatant Boss { get; private set; }
+        /// <summary>Stage (1 · 2) of the current or last run.</summary>
+        public int Stage { get; private set; }
         public float Elapsed => State == TrialState.Running ? Time.time - _startedAt : 0f;
 
         public void Setup(PrototypeBootstrap boot) => _boot = boot;
 
-        public static CharacterData CreateBoss()
+        public static CharacterData CreateBoss(int stage)
         {
-            var boss = Instantiate(GearBalance.SpotMonster(BossLevel));
+            var boss = Instantiate(GearBalance.SpotMonster(AwakeningRules.LevelOf(stage)));
             boss.DisplayName = BossName;
-            boss.Stats.MaxHealth = Mathf.Round(boss.Stats.MaxHealth * BossHealth);
-            boss.Stats.Attack = Mathf.Round(boss.Stats.Attack * BossAttack);
+            boss.Stats.MaxHealth = Mathf.Round(boss.Stats.MaxHealth * (stage >= 2 ? SecondBossHealth : FirstBossHealth));
+            boss.Stats.Attack = Mathf.Round(boss.Stats.Attack * (stage >= 2 ? SecondBossAttack : FirstBossAttack));
             boss.Scale *= BossScale;
             boss.ExpReward = 0;
             boss.LootTable = null;
@@ -61,16 +62,17 @@ namespace ProjectJ.Gameplay
         }
 
         /// <summary>
-        /// Hand calculation (no simulation) for a 1차-awakened <paramref name="cls"/> of Lv.50 in 고급 field gear: seconds to
-        /// kill the boss with basic attacks plus every damage skill up to Lv.40 · 1차 각성 on cooldown (and with basic
-        /// attacks only), and seconds the boss needs to kill it without potions or heals.
+        /// Hand calculation (no simulation) for a <paramref name="cls"/> about to take <paramref name="stage"/> (that level,
+        /// 고급 field gear, the stages before it): seconds to kill the boss with basic attacks plus every damage skill it can
+        /// use on cooldown (and with basic attacks only), and seconds the boss needs to kill it without potions or heals.
         /// </summary>
-        public static (float kill, float basicOnlyKill, float survive) Estimate(ClassId cls)
+        public static (float kill, float basicOnlyKill, float survive) Estimate(ClassId cls, int stage)
         {
             var data = DefaultContent.CreateClass(cls);
-            var me = GearBalance.FieldHunter(cls, BossLevel);
-            AwakeningCatalog.ApplyStats(ref me, cls, 1);
-            var boss = CreateBoss();
+            int level = AwakeningRules.LevelOf(stage);
+            var me = GearBalance.FieldHunter(cls, level);
+            AwakeningCatalog.ApplyStats(ref me, cls, stage - 1);
+            var boss = CreateBoss(stage);
             var target = boss.Stats;
             target.Evasion += boss.EffectiveEvasion;
             float basic = GearBalance.ExpectedHit(me, target, true) / Mathf.Max(0.05f, me.AttackInterval);
@@ -78,7 +80,7 @@ namespace ProjectJ.Gameplay
             float skills = 0f;
             foreach (var s in data.Skills)
             {
-                if (s.UnlockLevel > BossLevel || s.AwakeningStage > 1) continue;
+                if (s.UnlockLevel > level || s.AwakeningStage >= stage) continue;
                 if (s.Shape == SkillShape.ShieldSelf || s.Shape == SkillShape.Blessing || s.Shape == SkillShape.HealingWell ||
                     s.Shape == SkillShape.SelfBuff || s.Shape == SkillShape.Blink) continue;
                 int hits = s.Shape == SkillShape.ChainDash || s.Shape == SkillShape.MultiFall ? Mathf.Max(1, s.Count) : 1;
@@ -101,9 +103,9 @@ namespace ProjectJ.Gameplay
             if (IsActive) reason = "이미 각성의 시험 중입니다";
             else if (_boot == null || p == null) reason = "각성의 시험을 준비할 수 없습니다";
             else if (_boot.InInstance) reason = "레이드 · 던전 중에는 입장할 수 없습니다";
-            else if (p.Progress.Awakening >= Stage) reason = "이미 2차 각성을 마쳤습니다";
-            else if (p.Progress.Awakening < Stage - 1) reason = "1차 각성을 먼저 마쳐야 합니다";
-            else if (p.Level < BossLevel) reason = $"Lv.{BossLevel}부터 도전할 수 있습니다";
+            else if (p.Progress.Awakening >= CharacterProgress.MaxAwakening) reason = "이미 2차 각성을 마쳤습니다";
+            else if (p.Level < AwakeningRules.LevelOf(p.Progress.Awakening + 1))
+                reason = $"Lv.{AwakeningRules.LevelOf(p.Progress.Awakening + 1)}부터 도전할 수 있습니다";
             return reason == null;
         }
 
@@ -115,6 +117,7 @@ namespace ProjectJ.Gameplay
                 return false;
             }
             var player = PrototypeBootstrap.Player;
+            Stage = Progression.Progress.Awakening + 1;
             BuildArena();
             player.CancelRecall();
             player.RespawnEnabled = false;
@@ -124,7 +127,7 @@ namespace ProjectJ.Gameplay
             player.Teleport(ArenaCenter + new Vector3(0f, 0f, -7f));
             SnapCamera();
 
-            var data = CreateBoss();
+            var data = CreateBoss(Stage);
             Vector3 at = ArenaCenter + new Vector3(0f, 0f, 4f);
             Boss = CharacterFactory.Create(data, Team.Monster, at, data.DisplayName);
             Boss.IsBoss = true;

@@ -52,21 +52,22 @@ namespace ProjectJ.Tests.EditMode
                 }
         }
 
-        [Test]
-        public void TrialBoss_TakesOneToTwoMinutes_AndCannotOutdamageTheHunter()
+        [TestCase(1)]
+        [TestCase(2)]
+        public void TrialBoss_TakesOneToTwoMinutes_AndCannotOutdamageTheHunter(int stage)
         {
             var report = new System.Text.StringBuilder();
             foreach (var cls in DefaultContent.AllClasses)
             {
-                var (kill, basicOnly, survive) = AwakeningTrialController.Estimate(cls);
+                var (kill, basicOnly, survive) = AwakeningTrialController.Estimate(cls, stage);
                 report.Append($"{cls}: kill {kill:0}s basicOnly {basicOnly:0}s survive {survive:0}s; ");
             }
-            var boss = AwakeningTrialController.CreateBoss();
+            var boss = AwakeningTrialController.CreateBoss(stage);
             report.Append($"boss HP {boss.Stats.MaxHealth:0} ATK {boss.Stats.Attack:0} DEF {boss.Stats.Defense:0} interval {boss.Stats.AttackInterval}");
-            Debug.Log("[Trial] " + report);
+            Debug.Log($"[Trial {stage}] " + report);
             foreach (var cls in DefaultContent.AllClasses)
             {
-                var (kill, _, survive) = AwakeningTrialController.Estimate(cls);
+                var (kill, _, survive) = AwakeningTrialController.Estimate(cls, stage);
                 Assert.That(kill, Is.InRange(60f, 120f), report.ToString());
                 Assert.Greater(survive, kill * 1.2f, report.ToString());
             }

@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using NUnit.Framework;
 using ProjectJ.Core.Combat;
 using ProjectJ.Core.Quests;
-using ProjectJ.Core.Raid;
 using ProjectJ.Gameplay;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -62,65 +61,63 @@ namespace ProjectJ.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator RaidClear_AwakensOnlyFromLevel30()
+        public IEnumerator FirstTrial_OpensAtLevel30_AndRaidClearNoLongerAwakens()
         {
             yield return Boot(ClassId.Bulwark, 29);
-            _boot.RecordQuest(QuestGoal.ClearRaid, 30);
-            Assert.AreEqual(0, Me.Progress.Awakening, "퀘스트 미개방");
+            var trial = _boot.AwakeningTrial;
+            Assert.IsFalse(trial.CanStart(out _), "Lv.30 미만");
 
             Me.Progress.Level = 30;
             Me.Setup(Me.Class, Me.Progress, Me.Equipment);
-            Assert.AreEqual(0, Me.Progress.Awakening, "이전 클리어는 인정 안 함");
+            _boot.RecordQuest(QuestGoal.ClearRaid, 30);
+            Assert.AreEqual(0, Me.Progress.Awakening, "레이드 조건 삭제");
             float attack = Self.Stats.Attack;
             int power = GearBalance.PowerScore(Me);
-            _boot.RecordQuest(QuestGoal.ClearRaid, 30);
+
+            Assert.IsTrue(trial.Begin());
+            Assert.AreEqual(1, trial.Stage);
+            Assert.IsTrue(_boot.InInstance);
+            Assert.AreEqual(AwakeningTrialController.BossName, trial.Boss.Data.DisplayName);
+            Assert.AreEqual(0, trial.Boss.Data.ExpReward);
+            trial.Boss.Execute(Self);
+            yield return null;
+            Assert.AreEqual(TrialState.Cleared, trial.State);
             Assert.AreEqual(1, Me.Progress.Awakening);
             Assert.AreEqual(attack * 1.05f, Self.Stats.Attack, 0.01f);
             Assert.Greater(GearBalance.PowerScore(Me), power);
             Assert.AreEqual("성채의 수호자", Self.Awakening.Title);
             Assert.IsNotNull(Self.transform.Find("Awakening"), "칭호 · 오라");
-            _boot.RecordQuest(QuestGoal.ClearRaid, 90);
-            Assert.AreEqual(1, Me.Progress.Awakening, "2차는 레이드로 안 됨");
+            trial.Leave();
+            Assert.IsFalse(trial.CanStart(out _), "2차는 Lv.50부터");
         }
 
         [UnityTest]
-        public IEnumerator Trial_NeedsFirstAwakening_FailRetry_ThenAwakens()
+        public IEnumerator Trials_FirstThenSecond_FailRetry()
         {
             yield return Boot(ClassId.Tracker, 50);
             var trial = _boot.AwakeningTrial;
-            Assert.IsFalse(trial.CanStart(out _), "1차 먼저");
-            Assert.IsTrue(Me.Awaken(1));
             Assert.IsTrue(trial.Begin());
-            Assert.IsTrue(_boot.InInstance);
-            Assert.AreEqual(AwakeningTrialController.BossName, trial.Boss.Data.DisplayName);
-            Assert.AreEqual(0, trial.Boss.Data.ExpReward);
+            Assert.AreEqual(1, trial.Stage, "Lv.50이어도 1차부터");
 
             trial.Abandon();
             Assert.AreEqual(TrialState.Failed, trial.State);
+            Assert.AreEqual(0, Me.Progress.Awakening);
             Assert.IsTrue(trial.Retry(), "즉시 재도전");
             Assert.AreEqual(TrialState.Running, trial.State);
             yield return null;
 
-            trial.Boss.Execute(Self);
-            yield return null;
-            Assert.AreEqual(TrialState.Cleared, trial.State);
-            Assert.AreEqual(2, Me.Progress.Awakening);
-            trial.Leave();
-            Assert.IsFalse(_boot.InInstance);
-            Assert.IsFalse(trial.CanStart(out _));
-        }
-
-        [UnityTest]
-        public IEnumerator ExhaustedWeek_Lv30RaidStaysOpen_OnlyForTheFirstAwakening()
-        {
-            yield return Boot(ClassId.Bulwark, 30);
-            _boot.Raid.Setup(_boot, new MemoryLockoutStore
+            for (int stage = 1; stage <= 2; stage++)
             {
-                WeekKey = WeeklyLockout.WeekKeyFor(System.DateTime.Now), Clears = WeeklyLockout.DefaultClearsPerWeek,
-            });
-            Assert.IsTrue(_boot.Raid.CanStart(out var why), why);
-            Me.Awaken(1);
-            Assert.IsFalse(_boot.Raid.CanStart(out _));
+                if (stage > 1) Assert.IsTrue(trial.Begin());
+                Assert.AreEqual(stage, trial.Stage);
+                trial.Boss.Execute(Self);
+                yield return null;
+                Assert.AreEqual(TrialState.Cleared, trial.State);
+                Assert.AreEqual(stage, Me.Progress.Awakening);
+                trial.Leave();
+                Assert.IsFalse(_boot.InInstance);
+            }
+            Assert.IsFalse(trial.CanStart(out _));
         }
 
         [UnityTest]

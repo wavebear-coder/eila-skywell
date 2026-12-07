@@ -177,8 +177,7 @@ namespace ProjectJ.Gameplay
             else if (_boot.PetDungeon != null && _boot.PetDungeon.IsActive) reason = "던전 안에서는 입장할 수 없습니다";
             else if (_boot.InInstance) reason = "던전 안에서는 입장할 수 없습니다";
             else if (PlayerLevel < RequiredLevel) reason = $"Lv.{RequiredLevel}부터 입장할 수 있습니다";
-            // 1차 각성 퀘스트: the Lv.30 raid stays open after the weekly rewards are used (no reward, the clear counts).
-            else if (Lockout.Remaining <= 0 && !(Selected == 0 && _boot.PendingAwakening == 1)) reason = "이번 주 보상 횟수를 모두 사용했습니다";
+            else if (Lockout.Remaining <= 0) reason = "이번 주 보상 횟수를 모두 사용했습니다";
             return reason == null;
         }
 

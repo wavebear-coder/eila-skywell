@@ -7,7 +7,7 @@ using static ProjectJ.UI.HudKit;
 namespace ProjectJ.UI
 {
     /// <summary>
-    /// 각성 창 (메뉴 ▸ 각성): both stages with condition, reward, 패시브 and state, the 2차 도전 button, plus the status
+    /// 각성 창 (메뉴 ▸ 각성): both stages with condition, reward, 패시브 and state, the 시험 입장 button, plus the status
     /// bar (포기) and result window (다시 도전 · 나가기) of the 각성의 시험.
     /// </summary>
     internal sealed class AwakeningPanel
@@ -45,7 +45,7 @@ namespace ProjectJ.UI
             rt.sizeDelta = new Vector2(1100f, 500f);
             _body.supportRichText = true;
             _body.horizontalOverflow = HorizontalWrapMode.Wrap;
-            var go = NewButton(frame, "Challenge", "2차 시험 입장", 32, new Color(0.7f, 0.55f, 0.2f), Challenge);
+            var go = NewButton(frame, "Challenge", "시험 입장", 32, new Color(0.7f, 0.55f, 0.2f), Challenge);
             Anchor(go.background.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 70f), new Vector2(420f, 82f));
             _challenge = go.button;
             _challengeLabel = go.label;
@@ -109,9 +109,8 @@ namespace ProjectJ.UI
                 string state = done >= stage ? "<color=#7FE08A>완료</color>"
                     : pending == stage ? "<color=#FFD25A>퀘스트 진행 중</color>"
                     : "<color=#888888>잠김</color>";
-                int level = Core.Growth.AwakeningRules.LevelOf(stage);
                 sb.Append($"<b>{stage}차 각성 「{AwakeningCatalog.Name(me.Class.Id, stage)}」</b>   {state}\n");
-                sb.Append($"<color=#BBBBBB>조건: Lv.{level} + {PrototypeBootstrap.AwakeningGoal(stage)}{(stage == 2 ? " · 1차 각성 완료" : "")}</color>\n");
+                sb.Append($"<color=#BBBBBB>조건: {PrototypeBootstrap.AwakeningGoal(stage)}{(stage == 2 ? " · 1차 각성 완료" : "")}</color>\n");
                 sb.Append($"패시브: <color=#8FD3FF>{AwakeningCatalog.Passive(me.Class.Id, stage)}</color>\n");
                 sb.Append($"보상: 각성 스킬 · 공격 · 방어 · HP +{Core.Growth.AwakeningRules.StatPerStage * 100f:0}% · 칭호 · 오라\n\n");
             }
@@ -119,7 +118,7 @@ namespace ProjectJ.UI
             _body.text = sb.ToString();
             bool can = t != null && t.CanStart(out _);
             _challenge.interactable = can;
-            _challengeLabel.text = done >= 2 ? "각성 완료" : can ? "2차 시험 입장" : "2차 시험 (잠김)";
+            _challengeLabel.text = done >= 2 ? "각성 완료" : can ? $"{done + 1}차 시험 입장" : $"{done + 1}차 시험 (잠김)";
         }
 
         /// <summary>Per-frame: status bar and result window follow the run.</summary>
@@ -140,7 +139,7 @@ namespace ProjectJ.UI
                 _retry.SetActive(!cleared);
                 var me = Me;
                 _resultText.text = cleared && me != null
-                    ? $"<size=40><color=#FFD25A>2차 각성!</color></size>\n\n「{AwakeningCatalog.Name(me.Class.Id, 2)}」\n{AwakeningCatalog.Passive(me.Class.Id, 2)}"
+                    ? $"<size=40><color=#FFD25A>{t.Stage}차 각성!</color></size>\n\n「{AwakeningCatalog.Name(me.Class.Id, t.Stage)}」\n{AwakeningCatalog.Passive(me.Class.Id, t.Stage)}"
                     : "<size=40><color=#FF8C78>실패</color></size>\n\n바로 다시 도전할 수 있습니다.";
             }
             else if (!done && _result.activeSelf) _result.SetActive(false);

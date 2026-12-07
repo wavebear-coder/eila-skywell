@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace ProjectJ.Gameplay
 {
-    /// <summary>각성 퀘스트: opening notices and completing a stage (1차 = Lv.30 레이드, 2차 = 전용 인스턴스 보스).</summary>
+    /// <summary>각성 퀘스트: opening notices and completing a stage (1 · 2차 모두 전용 인스턴스 보스).</summary>
     public sealed partial class PrototypeBootstrap
     {
         public AwakeningTrialController AwakeningTrial { get; private set; }
@@ -23,7 +23,7 @@ namespace ProjectJ.Gameplay
         }
 
         public static string AwakeningGoal(int stage) =>
-            stage >= 2 ? "각성의 시험 보스 처치 (메뉴 ▸ 각성)" : "Lv.30 이상 레이드 1회 클리어";
+            $"Lv.{AwakeningRules.LevelOf(stage)} 각성의 시험 보스 처치 (메뉴 ▸ 각성)";
 
         /// <summary>Completes <paramref name="stage"/> if its quest is open. False otherwise.</summary>
         public bool TryAwaken(int stage)

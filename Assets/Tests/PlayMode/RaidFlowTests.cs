@@ -414,7 +414,6 @@ namespace ProjectJ.Tests.PlayMode
         public IEnumerator WeeklyLimitReached_CannotStart()
         {
             yield return Boot(clearsUsed: WeeklyLockout.DefaultClearsPerWeek);
-            Player.GetComponent<PlayerProgression>().Progress.Awakening = 1; // no open 1차 각성 quest
             Assert.IsFalse(Raid.CanStart(out var reason));
             Assert.IsNotNull(reason);
             Assert.IsFalse(Raid.Begin());
@@ -513,7 +512,6 @@ namespace ProjectJ.Tests.PlayMode
 
             Assert.AreEqual(0, Raid.Lockout.Remaining, "the third clear of the week, whatever the raid");
             Raid.Select(0);
-            Player.GetComponent<PlayerProgression>().Progress.Awakening = 1; // no open 1차 각성 quest
             Assert.IsFalse(Raid.CanStart(out _), "the Lv.30 raid shares the limit");
         }
 

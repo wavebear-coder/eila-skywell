@@ -333,6 +333,7 @@ namespace ProjectJ.UI
             {
                 boot.Bag.Changed -= MarkBagDirty;
                 boot.Notice -= Toast;
+                if (boot.AwakeningTrial != null) boot.AwakeningTrial.Announce -= Toast;
             }
             if (_powerSave != null) _powerSave.SetOn(false);
             if (_raid != null) _raid.Announce -= Toast;
@@ -346,6 +347,7 @@ namespace ProjectJ.UI
             if (boot == null || boot.Raid == null) return;
             _raid = boot.Raid;
             _raid.Announce += Toast;
+            if (boot.AwakeningTrial != null) boot.AwakeningTrial.Announce += Toast;
         }
 
         private void Bind(PlayerController player)
