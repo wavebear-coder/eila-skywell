@@ -91,11 +91,13 @@ namespace ProjectJ.Gameplay
 
         private float _monsterDamage = 1f;
         private float _pvpSustain = 1f;
+        private float _pvpDamage = 1f;
         private float _pvpUntil;
 
         /// <summary>Characters only: sets the <see cref="ClassBalance"/> multipliers for this class and level.</summary>
         public void SetClassBalance(ClassId cls, int level)
         {
+            _pvpDamage = ClassBalance.PvpDamageScale(cls);
             _monsterDamage = ClassBalance.MonsterDamage(cls, level);
             _pvpSustain = ClassBalance.PvpSustainScale(cls);
         }
@@ -177,6 +179,8 @@ namespace ProjectJ.Gameplay
             int incoming = result.Amount;
             if (!IsCharacter && source != null && source.IsCharacter && source._monsterDamage != 1f && incoming > 0)
                 incoming = Mathf.RoundToInt(incoming * source._monsterDamage);
+            else if (reducible && IsCharacter && source != null && source.IsCharacter && IsEnemyOf(source) && source._pvpDamage != 1f && incoming > 0)
+                incoming = Mathf.Max(1, Mathf.RoundToInt(incoming * source._pvpDamage));
             float down = reducible ? Status.Magnitude(StatusKind.DamageDown, now) : 0f;
             if (reducible && Awakening != null) down = 1f - (1f - down) * (1f - Awakening.IncomingReduction());
             if (down > 0f && incoming > 0) incoming = Mathf.Max(1, Mathf.RoundToInt(incoming * (1f - Mathf.Min(0.9f, down))));

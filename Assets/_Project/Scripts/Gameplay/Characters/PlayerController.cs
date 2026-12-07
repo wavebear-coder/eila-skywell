@@ -63,8 +63,9 @@ namespace ProjectJ.Gameplay
         private float _recallStart = -1f, _recallDuration;
         private Vector3 _recallTo;
         private readonly System.Collections.Generic.List<Vector3> _travel = new System.Collections.Generic.List<Vector3>();
-        private Vector3 _travelCheckFrom, _sidestep;
-        private float _travelCheckAt, _sidestepUntil;
+        private Vector3 _stuckCheckFrom, _sidestep;
+        private float _stuckCheckAt, _sidestepUntil;
+        private int _steerFrame = -2;
 
         public Combatant Self => _self;
 
@@ -163,9 +164,7 @@ namespace ProjectJ.Gameplay
             _travel.Clear();
             _travel.AddRange(waypoints);
             CurrentTarget = null;
-            _travelCheckFrom = transform.position;
-            _travelCheckAt = Time.time + 0.8f;
-            _sidestepUntil = 0f;
+            _steerFrame = -2; // a new route starts a new stuck check
             return true;
         }
 
@@ -176,7 +175,33 @@ namespace ProjectJ.Gameplay
             TravelEnded?.Invoke(false);
         }
 
-        /// <summary>One travel step. Stuck against a rock or wall for 0.8 s → side-step briefly.</summary>
+        /// <summary>
+        /// Direction to walk this frame (자동 이동 · 자동 추적): barely moved for 0.8 s (rock, wall, a body straight ahead)
+        /// → side-step briefly. The check restarts whenever steering was interrupted.
+        /// </summary>
+        private Vector3 Unstick(Vector3 dir)
+        {
+            if (Time.frameCount - _steerFrame > 1)
+            {
+                _stuckCheckFrom = transform.position;
+                _stuckCheckAt = Time.time + 0.8f;
+                _sidestepUntil = 0f;
+            }
+            _steerFrame = Time.frameCount;
+            if (Time.time >= _stuckCheckAt)
+            {
+                if (CombatantRegistry.FlatDistance(transform.position, _stuckCheckFrom) < 0.4f)
+                {
+                    _sidestep = Vector3.Cross(Vector3.up, dir) * (UnityEngine.Random.value < 0.5f ? -1f : 1f);
+                    _sidestepUntil = Time.time + 0.7f;
+                }
+                _stuckCheckFrom = transform.position;
+                _stuckCheckAt = Time.time + 0.8f;
+            }
+            return Time.time < _sidestepUntil ? (dir * 0.25f + _sidestep).normalized : dir;
+        }
+
+        /// <summary>One travel step.</summary>
         private bool TickTravel()
         {
             if (!IsTraveling) return false;
@@ -189,19 +214,7 @@ namespace ProjectJ.Gameplay
                 return true;
             }
 
-            Vector3 dir = CombatService.FlatDirection(transform.position, _travel[0]);
-            if (Time.time >= _travelCheckAt)
-            {
-                if (CombatantRegistry.FlatDistance(transform.position, _travelCheckFrom) < 0.4f)
-                {
-                    _sidestep = Vector3.Cross(Vector3.up, dir) * (UnityEngine.Random.value < 0.5f ? -1f : 1f);
-                    _sidestepUntil = Time.time + 0.7f;
-                }
-                _travelCheckFrom = transform.position;
-                _travelCheckAt = Time.time + 0.8f;
-            }
-            if (Time.time < _sidestepUntil) dir = (dir * 0.25f + _sidestep).normalized;
-            if (_self.CanMove) MoveTowards(dir, 1f);
+            if (_self.CanMove) MoveTowards(Unstick(CombatService.FlatDirection(transform.position, _travel[0])), 1f);
             else Idle();
             return true;
         }
@@ -703,7 +716,12 @@ namespace ProjectJ.Gameplay
             if (distance > _self.Stats.AttackRange)
             {
                 // 자동 전투 won't walk into a telegraphed circle — but it never steps out of one either (that's the player's job).
-                if (_self.CanMove && !RaidHazard.WouldEnter(transform.position, toTarget)) MoveTowards(toTarget, 1f);
+                if (_self.CanMove && !RaidHazard.WouldEnter(transform.position, toTarget))
+                {
+                    Vector3 dir = Unstick(toTarget);
+                    if (dir != toTarget && RaidHazard.WouldEnter(transform.position, dir)) Idle(); // no side-step into a circle either
+                    else MoveTowards(dir, 1f);
+                }
                 else Idle();
                 return;
             }

@@ -53,13 +53,18 @@ namespace ProjectJ.Tests.PlayMode
             Assert.AreEqual(1000, Taken(monster, me));
             me.SetClassBalance(ClassId.Bulwark, 31);
             Assert.AreEqual(1250, Taken(monster, me));
-            Assert.AreEqual(1000, Taken(rival, me), "PvP");
+            Assert.AreEqual(700, Taken(rival, me), "PvP");
             me.SetClassBalance(ClassId.Wellkeeper, 20);
             Assert.AreEqual(1000, Taken(monster, me));
+            Assert.AreEqual(700, Taken(rival, me), "PvP 전 레벨");
             me.SetClassBalance(ClassId.Wellkeeper, 21);
             Assert.AreEqual(1200, Taken(monster, me));
             me.SetClassBalance(ClassId.Tracker, 90);
             Assert.AreEqual(1000, Taken(monster, me));
+            Assert.AreEqual(1000, Taken(rival, me), "other classes");
+            me.SetClassBalance(ClassId.Bulwark, 90);
+            rival.Execute(me);
+            Assert.IsTrue(rival.IsDead, "즉사 is not scaled");
         }
 
         [UnityTest]

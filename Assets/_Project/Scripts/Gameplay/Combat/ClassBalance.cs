@@ -11,6 +11,11 @@ namespace ProjectJ.Gameplay
         public const float PvpSustain = 0.5f;
         /// <summary>A character stays "in PvP" this long after dealing or taking a hit from an enemy character.</summary>
         public const float PvpSeconds = 10f;
+        /// <summary>캐릭터에게 주는 피해 배율 (2차 보정, 전 레벨. 즉사 제외).</summary>
+        public const float PvpDamage = 0.7f;
+
+        /// <summary>Multiplier on the damage this class deals to other characters.</summary>
+        public static float PvpDamageScale(ClassId cls) => cls == ClassId.Bulwark || cls == ClassId.Wellkeeper ? PvpDamage : 1f;
 
         /// <summary>Damage multiplier against monsters (bosses included). PvP never uses it.</summary>
         public static float MonsterDamage(ClassId cls, int level) =>
