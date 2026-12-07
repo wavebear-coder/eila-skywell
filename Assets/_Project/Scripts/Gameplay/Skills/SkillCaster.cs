@@ -340,7 +340,7 @@ namespace ProjectJ.Gameplay
                 {
                     float gauge = Guard.Consume();
                     float amount = _self.Stats.MaxHealth * (skill.DamageMultiplier + skill.BonusMultiplier * gauge);
-                    _self.Shield.Add(amount, now, Mathf.Max(0.5f, skill.Duration));
+                    amount = _self.AddShield(amount, Mathf.Max(0.5f, skill.Duration));
                     GroundEffect.Spawn(transform.position, 2.4f, skill.EffectColor, 0.6f);
                     DamageNumberSpawner.ShowText(transform.position, $"보호막 {Mathf.RoundToInt(amount)}", skill.EffectColor, 0.9f, 0.9f);
                     return CastResult.Success;
@@ -405,7 +405,7 @@ namespace ProjectJ.Gameplay
                     if (skill.DamageMultiplier > 0f)
                     {
                         float amount = _self.Stats.MaxHealth * skill.DamageMultiplier;
-                        _self.Shield.Add(amount, now, Mathf.Max(0.5f, skill.Duration));
+                        amount = _self.AddShield(amount, Mathf.Max(0.5f, skill.Duration));
                         DamageNumberSpawner.ShowText(transform.position, $"보호막 {Mathf.RoundToInt(amount)}", skill.EffectColor, 0.9f, 0.9f);
                     }
                     GroundEffect.Spawn(from, 2f, skill.EffectColor, 0.4f);

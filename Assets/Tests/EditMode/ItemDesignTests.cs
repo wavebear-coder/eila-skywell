@@ -611,7 +611,8 @@ namespace ProjectJ.Tests.EditMode
         {
             foreach (var cls in new[] { ClassId.Bulwark, ClassId.BladeDancer, ClassId.Astromancer, ClassId.Tracker, ClassId.Wellkeeper })
             {
-                float entry = GearBalance.RaidReferencePower(cls, level, false), mastery = GearBalance.RaidReferencePower(cls, level, true);
+                float entry = GearBalance.RaidOverwhelmPower(cls, level, false), mastery = GearBalance.RaidOverwhelmPower(cls, level, true);
+                Assert.Greater(entry, GearBalance.RaidReferencePower(cls, level, false), $"{cls} Lv.{level}: 압도 기준 includes 각성");
                 Assert.Greater(mastery, entry * 1.1f, $"{cls} Lv.{level}: 신화 +8 clearly stronger than 입장 장비");
                 Assert.AreEqual(1f, GearBalance.RaidHazardScale(cls, level, entry), 1e-4f, $"{cls} entry");
                 Assert.AreEqual(GearBalance.MasteredHazardScale, GearBalance.RaidHazardScale(cls, level, mastery), 1e-4f, $"{cls} mastery");

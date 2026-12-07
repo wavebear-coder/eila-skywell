@@ -50,7 +50,7 @@ namespace ProjectJ.Gameplay
             {
                 var c = all[i];
                 if (c.Team != Team.Player || c.IsDead || !Contains(c.transform.position)) continue;
-                c.Regenerate(c.Stats.MaxHealth * RegenPerSecond * Time.deltaTime);
+                c.Regenerate(c.Stats.MaxHealth * RegenPerSecond * Time.deltaTime, environment: true);
             }
         }
 

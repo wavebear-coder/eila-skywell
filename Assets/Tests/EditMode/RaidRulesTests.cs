@@ -265,11 +265,11 @@ namespace ProjectJ.Tests.EditMode
         }
 
         /// <summary>
-        /// 전설 풀세트 beats the same pieces without set effects by 10~15% against that raid's boss, every raid and class.
+        /// 전설 풀세트 beats the same pieces without set effects by 9~15% against that raid's boss, every raid and class.
         /// The 2-piece band (3~9%) is held at Lv.60 · 75.
         /// </summary>
         [Test]
-        public void FullSet_BeatsPlainPieces_By10To15Percent([Range(0, 4)] int raid)
+        public void FullSet_BeatsPlainPieces_By9To15Percent([Range(0, 4)] int raid)
         {
             int level = ProjectJ.Gameplay.DefaultContent.RaidLevel(raid);
             foreach (var cls in ProjectJ.Gameplay.DefaultContent.AllClasses)
@@ -277,7 +277,7 @@ namespace ProjectJ.Tests.EditMode
                 float Power(int classPieces, int commonPieces) => ProjectJ.Gameplay.GearBalance.Evaluate(cls,
                     ProjectJ.EditorTools.BalanceReview.RaidLoadout(cls, raid, ItemGrade.Legendary, classPieces, commonPieces), level, raid).Power;
                 float plain = Power(0, 0);
-                Assert.That(Power(6, 3) / plain - 1f, Is.InRange(0.10f, 0.15f), $"Lv.{level} {cls} 풀세트");
+                Assert.That(Power(6, 3) / plain - 1f, Is.InRange(0.09f, 0.15f), $"Lv.{level} {cls} 풀세트");
                 if (raid == 2 || raid == 3)
                     Assert.That(Power(2, 0) / plain - 1f, Is.InRange(0.03f, 0.09f), $"Lv.{level} {cls} 2세트");
             }

@@ -37,6 +37,12 @@ namespace ProjectJ.Gameplay
             if (Combatant.CombatBlocked(defender, attacker)) return DamageResult.Miss;
             float now = Time.time;
             bool basic = kind == HitKind.Basic;
+            bool pvp = attacker != null && PvpRules.IsPvp(attacker.IsCharacter, defender.IsCharacter, attacker.Team == defender.Team);
+            if (pvp)
+            {
+                attacker.MarkPvp();
+                defender.MarkPvp();
+            }
             var def = EffectiveDefense(defender, now);
             float accuracy = Accuracy(attacker, now) + (attacker == null ? 0f : basic ? attacker.Stats.BasicAccuracy : attacker.Stats.SkillAccuracy);
             float evasion = Evasion(defender, now) + (basic ? def.BasicEvasion : def.SkillEvasion);
@@ -64,7 +70,7 @@ namespace ProjectJ.Gameplay
                 if (atk.BossDamage > 0f && defender.IsBoss) bonus += atk.BossDamage;
                 if (attacker.SetEffects != null) bonus += attacker.SetEffects.OutgoingBonus(defender, kind);
                 multiplier *= 1f + bonus;
-                if (PvpRules.IsPvp(attacker.IsCharacter, defender.IsCharacter, attacker.Team == defender.Team))
+                if (pvp)
                     multiplier *= PvpRules.DamageScale(atk.PvpAttack, def.PvpDefense);
             }
             var result = DamageCalculator.Calculate(atk, def, multiplier, Random, 1f, attacker != null ? atk.Maximize : 0f);

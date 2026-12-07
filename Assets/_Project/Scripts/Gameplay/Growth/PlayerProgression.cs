@@ -277,6 +277,7 @@ namespace ProjectJ.Gameplay
             var stats = StatFormula.Derive(Profile, Progress.Level, bonus);
             AwakeningCatalog.ApplyStats(ref stats, Class.Id, Progress.Awakening);
             _self.SetStats(stats);
+            _self.SetClassBalance(Class.Id, Progress.Level);
             if (_awakening != null) _awakening.Apply(Class.Id, Progress.Awakening);
             _self.HealPower = StatFormula.HealPower(Profile, Progress.Level, bonus);
             MaxMana = StatFormula.MaxMana(Profile, Progress.Level, bonus);

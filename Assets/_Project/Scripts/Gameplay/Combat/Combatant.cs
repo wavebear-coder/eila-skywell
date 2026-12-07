@@ -89,6 +89,37 @@ namespace ProjectJ.Gameplay
             StatsChanged?.Invoke();
         }
 
+        private float _monsterDamage = 1f;
+        private float _pvpSustain = 1f;
+        private float _pvpUntil;
+
+        /// <summary>Characters only: sets the <see cref="ClassBalance"/> multipliers for this class and level.</summary>
+        public void SetClassBalance(ClassId cls, int level)
+        {
+            _monsterDamage = ClassBalance.MonsterDamage(cls, level);
+            _pvpSustain = ClassBalance.PvpSustainScale(cls);
+        }
+
+        public bool InPvp => Time.time < _pvpUntil;
+
+        /// <summary>A hit was exchanged with an enemy character. A 보호막 raised before the fight is cut on entry.</summary>
+        public void MarkPvp()
+        {
+            if (!InPvp) Shield.Scale(_pvpSustain, Time.time);
+            _pvpUntil = Time.time + ClassBalance.PvpSeconds;
+        }
+
+        /// <summary>Multiplier on healing/보호막 from <paramref name="source"/> to this combatant.</summary>
+        private float SustainScale(Combatant source) => source != null && (InPvp || source.InPvp) ? source._pvpSustain : 1f;
+
+        /// <summary>Raises a 보호막. Returns the amount actually added.</summary>
+        public float AddShield(float amount, float duration)
+        {
+            amount *= SustainScale(this);
+            Shield.Add(amount, Time.time, duration);
+            return amount;
+        }
+
         private void Awake()
         {
             if (Health <= 0f && _data != null) Initialize(_data, _team);
@@ -144,6 +175,8 @@ namespace ProjectJ.Gameplay
             }
             float now = Time.time;
             int incoming = result.Amount;
+            if (!IsCharacter && source != null && source.IsCharacter && source._monsterDamage != 1f && incoming > 0)
+                incoming = Mathf.RoundToInt(incoming * source._monsterDamage);
             float down = reducible ? Status.Magnitude(StatusKind.DamageDown, now) : 0f;
             if (reducible && Awakening != null) down = 1f - (1f - down) * (1f - Awakening.IncomingReduction());
             if (down > 0f && incoming > 0) incoming = Mathf.Max(1, Mathf.RoundToInt(incoming * (1f - Mathf.Min(0.9f, down))));
@@ -187,9 +220,11 @@ namespace ProjectJ.Gameplay
         }
 
         /// <summary>Restores health (capped at max). Returns the amount actually restored.</summary>
-        public int Heal(float amount, Combatant source)
+        /// <param name="potion">물약: not cut in PvP.</param>
+        public int Heal(float amount, Combatant source, bool potion = false)
         {
             if (IsDead || amount <= 0f) return 0;
+            if (!potion) amount *= SustainScale(source);
             amount *= 1f + Mathf.Max(-0.9f, Stats.HealingReceived); // 받는 회복량
             float before = Health;
             Health = Mathf.Min(Stats.MaxHealth, Health + amount);
@@ -199,9 +234,11 @@ namespace ProjectJ.Gameplay
         }
 
         /// <summary>Quiet passive regeneration (no heal event / popup). Used by town rest.</summary>
-        public void Regenerate(float amount)
+        /// <param name="environment">안전지대 휴식: not the character's own sustain, so not cut after PvP.</param>
+        public void Regenerate(float amount, bool environment = false)
         {
             if (IsDead || amount <= 0f) return;
+            if (!environment) amount *= SustainScale(this);
             Health = Mathf.Min(Stats.MaxHealth, Health + amount);
         }
 
@@ -215,6 +252,7 @@ namespace ProjectJ.Gameplay
         {
             Status.Clear();
             Shield.Clear();
+            _pvpUntil = 0f;
             Health = Stats.MaxHealth;
             Revived?.Invoke();
         }

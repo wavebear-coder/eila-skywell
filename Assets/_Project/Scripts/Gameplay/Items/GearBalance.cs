@@ -217,6 +217,23 @@ namespace ProjectJ.Gameplay
             return p;
         }
 
+        private static readonly Dictionary<(ClassId, int, bool), float> RaidOverwhelmCache = new Dictionary<(ClassId, int, bool), float>();
+
+        /// <summary>
+        /// 압도 기준: <see cref="RaidReferencePower"/> of a character holding the 각성 its raid level allows (30 = 1차,
+        /// 50 = 2차). Only 압도 uses it; the 파멸 파동 lines stay on the unawakened power.
+        /// </summary>
+        public static float RaidOverwhelmPower(ClassId cls, int raidLevel, bool mastery)
+        {
+            var key = (cls, raidLevel, mastery);
+            if (RaidOverwhelmCache.TryGetValue(key, out var p)) return p;
+            var set = mastery ? RaidMasteryLoadout(cls, raidLevel) : RaidEntryLoadout(cls, raidLevel);
+            p = CombatPower(DefaultContent.CreateClass(cls).ToProfile(), raidLevel, set.Slots,
+                CharacterProgress.AwakeningForLevel(raidLevel), cls);
+            RaidOverwhelmCache[key] = p;
+            return p;
+        }
+
         /// <summary>
         /// 파멸 파동 전투력 기준 (작업장 방지), as shares of the raid-entry (+8) gear's power: below the kill line the
         /// 3페이즈 pulse kills outright, below the safe line it does so in <see cref="RaidPulseBandDeathChance"/> of the
@@ -252,7 +269,7 @@ namespace ProjectJ.Gameplay
         /// </summary>
         public static float RaidHazardScale(ClassId cls, int raidLevel, float power)
         {
-            float entry = RaidReferencePower(cls, raidLevel, false), mastery = RaidReferencePower(cls, raidLevel, true);
+            float entry = RaidOverwhelmPower(cls, raidLevel, false), mastery = RaidOverwhelmPower(cls, raidLevel, true);
             float t = mastery <= entry ? 1f : Math.Max(0f, Math.Min(1f, (power - entry) / (mastery - entry)));
             return 1f + (MasteredHazardScale - 1f) * t;
         }

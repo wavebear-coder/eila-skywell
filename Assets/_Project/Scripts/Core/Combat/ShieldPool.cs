@@ -28,6 +28,12 @@ namespace ProjectJ.Core.Combat
             return damage - (int)Math.Round(absorbed, MidpointRounding.AwayFromZero);
         }
 
+        /// <summary>Multiplies what is left of the current shield.</summary>
+        public void Scale(float factor, float now)
+        {
+            if (Current(now) > 0f) _amount *= factor;
+        }
+
         public void Clear() => _amount = _until = 0f;
     }
 

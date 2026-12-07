@@ -57,7 +57,7 @@ namespace ProjectJ.Gameplay
                 if (def.Kind != ConsumableKind.HealHp) return UseResult.Unknown;
                 if (self.HealthFraction >= 0.999f) return UseResult.AlreadyFull;
                 bag.TryTakeConsumable(id);
-                self.Heal((def.Flat + self.Stats.PotionHealFlat) * (1f + self.Stats.PotionHeal), self); // (fixed amount + HP 물약 회복량) × 물약 회복량 %
+                self.Heal((def.Flat + self.Stats.PotionHealFlat) * (1f + self.Stats.PotionHeal), self, potion: true); // (fixed amount + HP 물약 회복량) × 물약 회복량 %
                 player.PotionReadyAt = now + PotionCooldown;
                 return UseResult.Used;
             }
