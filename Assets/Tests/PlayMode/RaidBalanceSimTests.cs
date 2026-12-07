@@ -97,6 +97,8 @@ namespace ProjectJ.Tests.PlayMode
                 var def = RaidCatalog.All[i];
                 while (Progression.Level < def.Level) Progression.GainExp(ProjectJ.Core.Growth.LevelCurve.ExpToNext(Progression.Level));
                 Wear(cls, def.Level, mode == SimMode.MythicAuto, EnhanceOf(mode));
+                for (int stage = Progression.Progress.Awakening + 1; stage <= ProjectJ.Core.Growth.CharacterProgress.AwakeningForLevel(def.Level); stage++)
+                    Assert.IsTrue(Progression.Awaken(stage), $"awaken {stage}"); // 측정 조건: Lv.30+ 1차 · Lv.50+ 2차
                 _boot.Bag.AddConsumable(ConsumableCatalog.HpPotion, ConsumableStack.MaxStack - _boot.Bag.CountOf(ConsumableCatalog.HpPotion));
                 Player.Self.HealToFull();
                 _store.Clears = 0;

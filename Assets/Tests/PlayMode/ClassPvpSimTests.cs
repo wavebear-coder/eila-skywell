@@ -145,7 +145,7 @@ namespace ProjectJ.Tests.PlayMode
             var unit = CharacterFactory.Create(data.Body, team, position, team.ToString());
             var progression = unit.gameObject.AddComponent<PlayerProgression>();
             progression.EarnsExp = false;
-            progression.Setup(data, new CharacterProgress { Level = level },
+            progression.Setup(data, new CharacterProgress { Level = level, Awakening = CharacterProgress.AwakeningForLevel(level) },
                 GearBalance.FieldLoadout(cls, level, _ => ItemGrade.Rare, level, Enhance));
             side.Player = unit.gameObject.AddComponent<PlayerController>();
             side.Player.Configure(data);

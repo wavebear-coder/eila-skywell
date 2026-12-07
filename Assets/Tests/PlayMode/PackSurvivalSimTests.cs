@@ -93,6 +93,8 @@ namespace ProjectJ.Tests.PlayMode
                     var progression = player.GetComponent<PlayerProgression>();
                     while (progression.Level < level) progression.GainExp(LevelCurve.ExpToNext(progression.Level));
                     Wear(boot.Bag, progression, cls, level);
+                    for (int stage = 1; stage <= CharacterProgress.AwakeningForLevel(level); stage++)
+                        Assert.IsTrue(progression.Awaken(stage), $"awaken {stage}"); // 측정 조건: Lv.30+ 1차 · Lv.50+ 2차
                     boot.Bag.AddConsumable(ConsumableCatalog.HpPotion, ConsumableStack.MaxStack - boot.Bag.CountOf(ConsumableCatalog.HpPotion));
                     yield return null;
                     var self = player.Self;

@@ -144,6 +144,8 @@ namespace ProjectJ.Tests.PlayMode
             player.SpawnPoint = center;
             yield return null;
             var self = player.Self;
+            for (int stage = 1; stage <= CharacterProgress.AwakeningForLevel(level); stage++)
+                Assert.IsTrue(progression.Awaken(stage), $"awaken {stage}"); // 측정 조건: Lv.30+ 1차 · Lv.50+ 2차
             self.HealToFull();
             var caster = player.GetComponent<SkillCaster>();
             caster.RefillMana();
