@@ -90,6 +90,7 @@ namespace ProjectJ.Gameplay
         }
 
         private float _monsterDamage = 1f;
+        private float _bossClassDamage = 1f;
         private float _pvpSustain = 1f;
         private float _pvpDamage = 1f;
         private float _pvpUntil;
@@ -98,7 +99,8 @@ namespace ProjectJ.Gameplay
         public void SetClassBalance(ClassId cls, int level)
         {
             _pvpDamage = ClassBalance.PvpDamageScale(cls);
-            _monsterDamage = ClassBalance.MonsterDamage(cls, level);
+            _monsterDamage = ClassBalance.MonsterDamage(cls, level, boss: false);
+            _bossClassDamage = ClassBalance.MonsterDamage(cls, level, boss: true);
             _pvpSustain = ClassBalance.PvpSustainScale(cls);
         }
 
@@ -177,8 +179,8 @@ namespace ProjectJ.Gameplay
             }
             float now = Time.time;
             int incoming = result.Amount;
-            if (!IsCharacter && source != null && source.IsCharacter && source._monsterDamage != 1f && incoming > 0)
-                incoming = Mathf.RoundToInt(incoming * source._monsterDamage);
+            if (!IsCharacter && source != null && source.IsCharacter && incoming > 0)
+                incoming = Mathf.RoundToInt(incoming * (IsBoss ? source._bossClassDamage : source._monsterDamage));
             else if (reducible && IsCharacter && source != null && source.IsCharacter && IsEnemyOf(source) && source._pvpDamage != 1f && incoming > 0)
                 incoming = Mathf.Max(1, Mathf.RoundToInt(incoming * source._pvpDamage));
             float down = reducible ? Status.Magnitude(StatusKind.DamageDown, now) : 0f;

@@ -52,7 +52,10 @@ namespace ProjectJ.Tests.PlayMode
             me.SetClassBalance(ClassId.Bulwark, 30);
             Assert.AreEqual(1000, Taken(monster, me));
             me.SetClassBalance(ClassId.Bulwark, 31);
-            Assert.AreEqual(1250, Taken(monster, me));
+            Assert.AreEqual(1400, Taken(monster, me));
+            monster.IsBoss = true;
+            Assert.AreEqual(1250, Taken(monster, me), "보스");
+            monster.IsBoss = false;
             Assert.AreEqual(700, Taken(rival, me), "PvP");
             me.SetClassBalance(ClassId.Wellkeeper, 20);
             Assert.AreEqual(1000, Taken(monster, me));
@@ -68,7 +71,7 @@ namespace ProjectJ.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator PvpSustain_HalvesHealingAndShields_ButNotPotions()
+        public IEnumerator PvpSustain_CutsHealingAndShields_ButNotPotions()
         {
             yield return null;
             var me = Make(Team.Player, 10f);
@@ -82,14 +85,16 @@ namespace ProjectJ.Tests.PlayMode
             CombatService.Hit(me, rival, 0.01f);
             Assert.IsTrue(me.InPvp);
             Assert.IsTrue(rival.InPvp);
-            Assert.AreEqual(200f, me.ShieldAmount, 1e-3f, "보호막 raised before the fight");
-            Assert.AreEqual(500, me.Heal(1000f, me));
+            Assert.AreEqual(100f, me.ShieldAmount, 1e-3f, "보호막 raised before the fight");
+            Assert.AreEqual(250, me.Heal(1000f, me));
             Assert.AreEqual(1000, me.Heal(1000f, me, potion: true));
-            Assert.AreEqual(100f, me.AddShield(200f, 30f), 1e-3f);
+            Assert.AreEqual(50f, me.AddShield(200f, 30f), 1e-3f);
             float before = me.Health;
             me.Regenerate(200f);
-            Assert.AreEqual(before + 100f, me.Health, 1e-2f, "흡혈 · 재생");
+            Assert.AreEqual(before + 50f, me.Health, 1e-2f, "흡혈 · 재생");
 
+            me.SetClassBalance(ClassId.Bulwark, 1);
+            Assert.AreEqual(500, me.Heal(1000f, me), "방벽수 ×0.5");
             me.SetClassBalance(ClassId.Tracker, 1);
             Assert.AreEqual(500, me.Heal(500f, me), "other classes");
         }
