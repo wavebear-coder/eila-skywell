@@ -114,6 +114,7 @@ namespace ProjectJ.UI
         private InventoryPanel _inventoryPanel;
         private EnhancePanel _enhancePanel;
         private PetDungeonPanel _petDungeonPanel;
+        private AwakeningPanel _awakeningPanel;
         private MissionPanel _missionPanel;
         private QuestPanel _questPanel;
         private InvasionAlert _invasion;
@@ -181,6 +182,8 @@ namespace ProjectJ.UI
             _settingsPanel = new SettingsPanel(_canvas);
             _petDungeonPanel = new PetDungeonPanel(_canvas);
             _petDungeonPanel.Message += Toast;
+            _awakeningPanel = new AwakeningPanel(_canvas);
+            _awakeningPanel.Message += Toast;
             _missionPanel = new MissionPanel(_canvas);
             _missionPanel.Message += Toast;
             _questPanel = new QuestPanel(_canvas);
@@ -260,7 +263,7 @@ namespace ProjectJ.UI
         /// <summary>A window that would cover the 첫 접속 안내.</summary>
         private bool AnyWindowOpen() =>
             _statPanel.IsOpen || _skillPanel.IsOpen || _classPanel.IsOpen || _inventoryPanel.IsOpen || _raidPanel.IsOpen ||
-            _settingsPanel.IsOpen || _petDungeonPanel.IsOpen || _missionPanel.IsOpen || _questPanel.IsOpen || _honorPanel.IsOpen ||
+            _settingsPanel.IsOpen || _petDungeonPanel.IsOpen || _awakeningPanel.IsOpen || _missionPanel.IsOpen || _questPanel.IsOpen || _honorPanel.IsOpen ||
             _enhancePanel.IsOpen || _shopPanel.IsOpen || _bookPanel.IsOpen || _storagePanel.IsOpen || _teleportPanel.IsOpen ||
             _potionPanel.IsOpen || _gachaPanel.IsOpen || _collectionPanel.IsOpen || _previewPanel.IsOpen || _mainMenu.IsOpen ||
             _miniMap.IsWorldMapOpen || _characterConfirm.activeSelf || _powerSave.IsOn;
@@ -603,6 +606,7 @@ namespace ProjectJ.UI
             UpdateToasts();
             _enhancePanel.Tick();
             _petDungeonPanel.Tick();
+            _awakeningPanel.Tick();
             _missionPanel.Tick();
             _questPanel.Tick();
             UpdateMissionDot();
@@ -1177,6 +1181,7 @@ namespace ProjectJ.UI
             m.Tile("SkillButton", "skill", "스킬", () => _skillPanel.SetOpen(!_skillPanel.IsOpen));
             m.Tile("EnhanceButton", "enhance", "강화", ToggleEnhance);
             m.Tile("CollectionButton", "looks", "외형", () => _collectionPanel.SetOpen(!_collectionPanel.IsOpen));
+            m.Tile("AwakeningButton", "skill", "각성", () => _awakeningPanel.SetOpen(!_awakeningPanel.IsOpen));
             m.Section("콘텐츠");
             m.Tile("QuestMenuButton", "quest", "퀘스트", () => _questPanel.SetOpen(true));
             m.Tile("RaidButton", "raid", "레이드", () => _raidPanel.SetOpen(!_raidPanel.IsOpen));

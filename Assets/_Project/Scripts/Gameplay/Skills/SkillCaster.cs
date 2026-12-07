@@ -70,7 +70,8 @@ namespace ProjectJ.Gameplay
 
         /// <summary>MP cost after MP 소모 감소.</summary>
         public int ManaCost(int slot) => Valid(slot) && UsesMana
-            ? Mathf.CeilToInt(_skills[slot].EffectiveManaCost * (1f - Mathf.Min(ItemStats.MaxManaCostReduction, _self != null ? _self.Stats.ManaCostReduction : 0f)))
+            ? Mathf.CeilToInt(_skills[slot].EffectiveManaCost * (1f - Mathf.Min(ItemStats.MaxManaCostReduction, _self != null ? _self.Stats.ManaCostReduction : 0f))
+                              * (_self != null && _self.Awakening != null ? _self.Awakening.ManaCostScale : 1f))
             : 0;
 
         /// <summary>Delay after a skill before the next one (GlobalCooldown ÷ (1 + 스킬 시전 속도)).</summary>
@@ -258,9 +259,11 @@ namespace ProjectJ.Gameplay
 
             // Read before Execute so a 쿨타임 감소 buff cast by this skill doesn't shorten its own cooldown.
             float cooldownDown = Mathf.Min(0.9f, _self.Status.Magnitude(StatusKind.CooldownDown, now));
-            var result = Execute(skill, now);
+            var passive = _self.Awakening;
+            var result = Execute(passive != null ? passive.Empower(skill) : skill, now);
             if (result == CastResult.Success)
             {
+                if (passive != null) passive.OnSkillCast();
                 if (cost > 0) Mana = Mathf.Max(0f, Mana - cost);
                 ApplySelfStatus(skill, now);
                 _cooldowns[slot].Duration = skill.Cooldown * (1f - Mathf.Min(ItemStats.MaxCooldownReduction, _self.Stats.CooldownReduction)) *
@@ -529,7 +532,7 @@ namespace ProjectJ.Gameplay
             {
                 if (c.IsDead || !_self.IsAllyOf(c)) continue;
                 if (CombatantRegistry.FlatSqrDistance(center, c.transform.position) > rSq) continue;
-                c.Heal(c.Stats.MaxHealth * skill.AllyHealFraction, _self);
+                c.Heal(c.Stats.MaxHealth * skill.AllyHealFraction * CombatService.HealScale(_self), _self);
             }
         }
 
@@ -547,7 +550,7 @@ namespace ProjectJ.Gameplay
                 rel.y = 0f;
                 float t = Mathf.Clamp01(Vector3.Dot(rel, seg) / lenSq);
                 if ((rel - seg * t).sqrMagnitude > skill.Radius * skill.Radius) continue;
-                c.Heal(c.Stats.MaxHealth * skill.AllyHealFraction, _self);
+                c.Heal(c.Stats.MaxHealth * skill.AllyHealFraction * CombatService.HealScale(_self), _self);
             }
         }
 

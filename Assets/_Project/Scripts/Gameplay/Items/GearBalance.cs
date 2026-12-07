@@ -242,7 +242,8 @@ namespace ProjectJ.Gameplay
         public static float RaidPulseDeathChance(PlayerProgression progression, int raidLevel, int? characterLevel = null) =>
             progression == null || progression.Class == null ? 0f
                 : RaidPulseDeathChance(progression.Class.Id, raidLevel,
-                    CombatPower(progression.Profile, characterLevel ?? progression.Level, progression.Equipment.Slots));
+                    CombatPower(progression.Profile, characterLevel ?? progression.Level, progression.Equipment.Slots,
+                        progression.Progress.Awakening, progression.Class.Id));
 
         /// <summary>
         /// 레이드 압도: pattern damage multiplier for a character of <paramref name="power"/> (CombatPower) in a raid of
@@ -258,7 +259,8 @@ namespace ProjectJ.Gameplay
 
         public static float RaidHazardScale(PlayerProgression progression, int raidLevel) =>
             progression == null || progression.Class == null ? 1f
-                : RaidHazardScale(progression.Class.Id, raidLevel, CombatPower(progression.Profile, progression.Level, progression.Equipment.Slots));
+                : RaidHazardScale(progression.Class.Id, raidLevel, CombatPower(progression.Profile, progression.Level, progression.Equipment.Slots,
+                    progression.Progress.Awakening, progression.Class.Id));
 
         /// <summary>Like the overload above, with a grade per slot.</summary>
         public static EquipmentSet FieldLoadout(ClassId cls, int level, Func<ItemSlotType, ItemGrade> gradeOf, int itemLevel, int enhance = 0)
@@ -382,12 +384,14 @@ namespace ProjectJ.Gameplay
         /// Combat power of a character wearing <paramref name="worn"/> against a same-level standard monster
         /// (√(DPS × 유효 HP), every 세부 능력치 and set bonus counted; conditional 6세트 effects ignored).
         /// </summary>
-        public static float CombatPower(in ClassGrowthProfile profile, int level, ItemInstance[] worn)
+        public static float CombatPower(in ClassGrowthProfile profile, int level, ItemInstance[] worn, int awakening = 0,
+            ClassId cls = default)
         {
             var bonus = new StatBonus();
             if (worn != null) foreach (var item in worn) item?.AddTo(ref bonus);
             ItemSets.AddBonuses(worn, ref bonus);
             var s = StatFormula.Derive(profile, level, bonus);
+            AwakeningCatalog.ApplyStats(ref s, cls, awakening);
             var monster = new CombatStats
             {
                 MaxHealth = MonsterCurve.Health(level), Attack = MonsterCurve.Attack(level), Defense = MonsterCurve.Defense(level),
@@ -448,7 +452,8 @@ namespace ProjectJ.Gameplay
         /// <summary>The character's current 전투력 (<see cref="PowerScore"/>).</summary>
         public static int PowerScore(PlayerProgression progression) =>
             progression == null || progression.Class == null ? 0
-                : PowerScore(CombatPower(progression.Profile, progression.Level, progression.Equipment.Slots));
+                : PowerScore(CombatPower(progression.Profile, progression.Level, progression.Equipment.Slots,
+                    progression.Progress.Awakening, progression.Class.Id));
 
         /// <summary>
         /// Like <see cref="UpgradeGain"/> but also returns 전투력 before / after wearing <paramref name="item"/> in its best slot
@@ -466,7 +471,9 @@ namespace ProjectJ.Gameplay
             var current = progression.Equipment.Slots;
             foreach (var worn in current) if (worn != null && worn.Uid == item.Uid) return 0f; // already worn
             var profile = progression.Profile;
-            float basePower = CombatPower(profile, progression.Level, current);
+            int awakening = progression.Progress.Awakening;
+            var cls = progression.Class.Id;
+            float basePower = CombatPower(profile, progression.Level, current, awakening, cls);
             if (basePower <= 0f) return 0f;
             float bestPower = float.MinValue;
             var candidates = item.SlotType == ItemSlotType.Ring ? new[] { EquipSlot.Ring1, EquipSlot.Ring2 } : new[] { ItemStats.DefaultSlot(item.SlotType) };
@@ -474,7 +481,7 @@ namespace ProjectJ.Gameplay
             {
                 var trial = (ItemInstance[])current.Clone();
                 trial[(int)candidate] = item;
-                float p = CombatPower(profile, progression.Level, trial);
+                float p = CombatPower(profile, progression.Level, trial, awakening, cls);
                 if (p > bestPower)
                 {
                     bestPower = p;

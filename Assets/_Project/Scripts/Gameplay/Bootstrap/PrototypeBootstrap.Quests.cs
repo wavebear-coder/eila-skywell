@@ -44,6 +44,8 @@ namespace ProjectJ.Gameplay
             if (Player == null || !QuestsEnabled) return;
             var finished = Quests.Record(QuestBook, goal, param, amount, PlayerLevel);
             foreach (var def in finished) GrantQuest(def);
+            // 1차 각성: counted only while its quest is open, so a raid cleared before Lv.30 or this update doesn't count.
+            if (goal == QuestGoal.ClearRaid && param >= Core.Growth.AwakeningRules.LevelOf(1)) TryAwaken(1);
         }
 
         private void GrantQuest(QuestDef def)

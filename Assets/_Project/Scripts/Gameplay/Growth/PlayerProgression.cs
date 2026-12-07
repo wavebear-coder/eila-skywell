@@ -74,12 +74,26 @@ namespace ProjectJ.Gameplay
         }
 
         private SetEffectController _setEffects;
+        private AwakeningController _awakening;
 
         private void Awake()
         {
             _self = GetComponent<Combatant>();
             _setEffects = GetComponent<SetEffectController>();
             if (_setEffects == null) _setEffects = gameObject.AddComponent<SetEffectController>();
+            _awakening = GetComponent<AwakeningController>();
+            if (_awakening == null) _awakening = gameObject.AddComponent<AwakeningController>();
+        }
+
+        /// <summary>Completes 각성 <paramref name="stage"/> (the next one, at its level): stats, 패시브, 스킬, 칭호 · 오라.</summary>
+        public bool Awaken(int stage)
+        {
+            if (Class == null || stage != AwakeningRules.PendingStage(Progress)) return false;
+            Progress.Awakening = stage;
+            Recalculate();
+            _self.HealToFull();
+            Changed?.Invoke();
+            return true;
         }
 
         private void OnEnable() => Combatant.AnyDied += OnAnyDied;
@@ -260,7 +274,10 @@ namespace ProjectJ.Gameplay
             Cosmetics?.AddBonusTo(ref bonus);
             _cosmeticKey = CosmeticKey();
             Bonus = bonus;
-            _self.SetStats(StatFormula.Derive(Profile, Progress.Level, bonus));
+            var stats = StatFormula.Derive(Profile, Progress.Level, bonus);
+            AwakeningCatalog.ApplyStats(ref stats, Class.Id, Progress.Awakening);
+            _self.SetStats(stats);
+            if (_awakening != null) _awakening.Apply(Class.Id, Progress.Awakening);
             _self.HealPower = StatFormula.HealPower(Profile, Progress.Level, bonus);
             MaxMana = StatFormula.MaxMana(Profile, Progress.Level, bonus);
             ManaRegen = StatFormula.ManaRegen(Progress.Level) + bonus[ItemStat.MpRegenFlat]; // + MP 자연 회복량 (코스튬)

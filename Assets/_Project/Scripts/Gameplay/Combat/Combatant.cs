@@ -40,6 +40,10 @@ namespace ProjectJ.Gameplay
 
         /// <summary>Conditional set effects of this character (players only; null otherwise).</summary>
         public SetEffectController SetEffects { get; set; }
+        /// <summary>각성 패시브 of this character (players only; null otherwise).</summary>
+        public AwakeningController Awakening { get; set; }
+        /// <summary>True while 반사 damage is being dealt (a 반격 must not answer it).</summary>
+        public static bool IsReflecting => _reflecting;
         public float Health { get; private set; }
         public bool IsDead => Health <= 0f;
         public float HealthFraction => Stats.MaxHealth <= 0f ? 0f : Mathf.Clamp01(Health / Stats.MaxHealth);
@@ -141,6 +145,7 @@ namespace ProjectJ.Gameplay
             float now = Time.time;
             int incoming = result.Amount;
             float down = reducible ? Status.Magnitude(StatusKind.DamageDown, now) : 0f;
+            if (reducible && Awakening != null) down = 1f - (1f - down) * (1f - Awakening.IncomingReduction());
             if (down > 0f && incoming > 0) incoming = Mathf.Max(1, Mathf.RoundToInt(incoming * (1f - Mathf.Min(0.9f, down))));
             int amount = Shield.Absorb(incoming, now);
             float reflect = Status.Magnitude(StatusKind.Reflect, now); // read before a death clears the statuses

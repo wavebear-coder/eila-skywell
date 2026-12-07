@@ -84,6 +84,7 @@ namespace ProjectJ.Gameplay
             if (IsActive) reason = "이미 던전 안입니다";
             else if (_boot == null || p == null) reason = "던전을 준비할 수 없습니다";
             else if (_boot.Raid != null && _boot.Raid.IsActive) reason = "레이드 중에는 입장할 수 없습니다";
+            else if (_boot.InInstance) reason = "인스턴스 안에서는 입장할 수 없습니다";
             else if (p.Level < Current.Level) reason = $"Lv.{Current.Level}부터 입장할 수 있습니다";
             else if (Lockout.Remaining <= 0) reason = "오늘 입장 횟수를 모두 사용했습니다";
             return reason == null;

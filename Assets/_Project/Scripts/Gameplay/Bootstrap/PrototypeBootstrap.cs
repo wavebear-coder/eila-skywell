@@ -112,7 +112,8 @@ namespace ProjectJ.Gameplay
         /// <summary>펫 경험치 던전 (daily, instance corridor).</summary>
         public PetDungeonController PetDungeon { get; private set; }
         /// <summary>In a raid or the pet dungeon: no travel, recall, class switch or town services.</summary>
-        public bool InInstance => (Raid != null && Raid.IsActive) || (PetDungeon != null && PetDungeon.IsActive);
+        public bool InInstance => (Raid != null && Raid.IsActive) || (PetDungeon != null && PetDungeon.IsActive) ||
+                                  (AwakeningTrial != null && AwakeningTrial.IsActive);
 
         public MonsterSpawner Spawner { get; private set; }
         public MonsterSpawner OuterSpawner { get; private set; }
@@ -541,6 +542,7 @@ namespace ProjectJ.Gameplay
             if (!GameSession.Active) return false;
             if (Raid != null && Raid.IsActive) Raid.Leave();
             if (PetDungeon != null && PetDungeon.IsActive) PetDungeon.Leave();
+            if (AwakeningTrial != null && AwakeningTrial.IsActive) AwakeningTrial.Leave();
             SaveNow();
             _suppressSave = true;
             GameSession.ReturnToSelect = true;
@@ -555,6 +557,7 @@ namespace ProjectJ.Gameplay
             Saves?.Reset();
             if (Raid != null && Raid.IsActive) Raid.Leave();
             if (PetDungeon != null && PetDungeon.IsActive) PetDungeon.Leave();
+            if (AwakeningTrial != null && AwakeningTrial.IsActive) AwakeningTrial.Leave();
             SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
         }
 
@@ -698,6 +701,9 @@ namespace ProjectJ.Gameplay
             PetDungeon = gameObject.AddComponent<PetDungeonController>();
             PetDungeon.GroundMaterial = RaidArenaMaterial;
             PetDungeon.Setup(this, new SavePetDungeonStore(SaveState, MarkDirty));
+            AwakeningTrial = gameObject.AddComponent<AwakeningTrialController>();
+            AwakeningTrial.GroundMaterial = RaidArenaMaterial;
+            AwakeningTrial.Setup(this);
 
             if (UseWorldTowns)
                 foreach (var site in HuntingGrounds.Towns) AddTown(site.Name, site.Position, HuntingGrounds.TownRadius);
@@ -999,6 +1005,7 @@ namespace ProjectJ.Gameplay
             if (safe) return zone.DisplayName;
             if (Raid != null && Raid.IsActive) return "균열의 제단";
             if (PetDungeon != null && PetDungeon.IsActive) return $"펫 경험치 던전 {PetDungeon.Selected + 1}단계";
+            if (AwakeningTrial != null && AwakeningTrial.IsActive) return "각성의 시험";
             if (HasHuntingGrounds)
             {
                 if (HuntingGrounds.TryFindSpot(p, out var spot)) return HuntingGrounds.SpotName(spot.Level);
@@ -1065,6 +1072,7 @@ namespace ProjectJ.Gameplay
             progression.SetCosmetics(Cosmetics);
             progression.Setup(data, ProgressOf(data.Id), EquipmentOf(data.Id));
             progression.Changed += MarkDirty;
+            progression.LevelUp += OnAwakeningLevelUp;
             var controller = player.gameObject.AddComponent<PlayerController>();
             player.gameObject.AddComponent<CosmeticPresenter>();
             controller.Configure(data);
@@ -1087,6 +1095,7 @@ namespace ProjectJ.Gameplay
             if (firstQuests) MarkDirty();
             Tutorial.Begin(firstQuests && progression.Level <= 1);
             PlayerSpawned?.Invoke(controller);
+            AnnounceAwakeningQuest(); // already high enough (e.g. a character from before this update)
         }
 
         private MonsterSpawner CreateSpawner(string label, CharacterData data, int count, float minRadius, float maxRadius, int seed,

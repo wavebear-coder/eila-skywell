@@ -85,7 +85,8 @@ namespace ProjectJ.UI
         {
             if (!IsOpen || _progression == null) return;
             var progress = _progression.Progress;
-            _title.text = $"{_progression.Class.DisplayName} Lv.{progress.Level}  능력치   <size=27><color=#FFD25A>전투력 {GearBalance.PowerScore(_progression):N0}</color></size>";
+            string rank = progress.Awakening > 0 ? $" 「{AwakeningCatalog.Name(_progression.Class.Id, progress.Awakening)}」" : "";
+            _title.text = $"{_progression.Class.DisplayName} Lv.{progress.Level}{rank}  능력치   <size=27><color=#FFD25A>전투력 {GearBalance.PowerScore(_progression):N0}</color></size>";
             for (int i = 0; i < _tabBg.Length; i++)
                 _tabBg[i].color = i == _tab ? new Color(0.25f, 0.55f, 0.95f, 0.95f) : new Color(0.22f, 0.24f, 0.3f, 0.95f);
 

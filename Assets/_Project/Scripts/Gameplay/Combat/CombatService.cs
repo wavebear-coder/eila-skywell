@@ -127,9 +127,12 @@ namespace ProjectJ.Gameplay
         /// <summary>Heal = healer attack × multiplier × healer heal power.</summary>
         public static int Heal(Combatant healer, Combatant target, float multiplier)
         {
-            float amount = healer.Stats.Attack * multiplier * healer.HealPower;
+            float amount = healer.Stats.Attack * multiplier * healer.HealPower * HealScale(healer);
             return target.Heal(amount, healer);
         }
+
+        /// <summary>샘지기 1차 각성: 회복량 +15% (skills and wells, not potions).</summary>
+        public static float HealScale(Combatant healer) => healer != null && healer.Awakening != null ? healer.Awakening.HealScale : 1f;
 
         /// <summary>
         /// Applies a skill's status. 기절·속박·둔화 can be resisted (target 상태이상 저항 − source 상태이상 적중률) and are
@@ -143,6 +146,7 @@ namespace ProjectJ.Gameplay
             bool knockback = skill.Status == StatusKind.Knockback;
             if (knockback && (target.IsBoss || target == source)) return; // 레이드 보스 immune
             float duration = skill.StatusDuration;
+            if (skill.Status == StatusKind.Mark && source != null && source.Awakening != null) duration += source.Awakening.MarkExtension;
             bool control = knockback || skill.Status == StatusKind.Stun || skill.Status == StatusKind.Root || skill.Status == StatusKind.Slow;
             if (control && target != source)
             {
@@ -160,7 +164,8 @@ namespace ProjectJ.Gameplay
 
         /// <summary>Basic-attack interval after 공격 속도 증가.</summary>
         public static float AttackInterval(Combatant c) =>
-            c.Stats.AttackInterval / (1f + Mathf.Max(0f, c.Status.Magnitude(StatusKind.AttackSpeedUp, Time.time)));
+            c.Stats.AttackInterval / (1f + Mathf.Max(0f, c.Status.Magnitude(StatusKind.AttackSpeedUp, Time.time)) +
+                                      (c.Awakening != null ? c.Awakening.AttackSpeedBonus : 0f));
 
         public static Vector3 FlatDirection(Vector3 from, Vector3 to)
         {
