@@ -578,7 +578,7 @@ namespace ProjectJ.UI
             var s = NewScreen(Step.Login);
             var logo = NewText("Logo", s, 140, TextAnchor.MiddleCenter);
             Anchor(logo.rectTransform, new Vector2(0.5f, 0.66f), Vector2.zero, new Vector2(1400f, 200f));
-            logo.text = "Project J";
+            logo.text = "에일라: 하늘샘 순례";
             AddOutline(logo);
             Note(s, "균열의 땅에서 다섯 갈래의 길을 걷다", new Vector2(0.5f, 0.52f), Vector2.zero, 34).color = new Color(0.75f, 0.8f, 0.95f);
 
