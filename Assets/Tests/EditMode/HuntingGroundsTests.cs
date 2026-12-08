@@ -59,7 +59,7 @@ namespace ProjectJ.Tests.EditMode
                 Assert.IsTrue(names.Add(t.Name));
                 Assert.IsTrue(world.Contains(new Vector2(t.Position.x, t.Position.z)), t.Name);
                 foreach (var s in HuntingGrounds.Spots)
-                    Assert.Greater(CombatantRegistry.FlatDistance(t.Position, s.Position), HuntingGrounds.TownRadius + HuntingGrounds.SpotRadius + 12f,
+                    Assert.Greater(CombatantRegistry.FlatDistance(t.Position, s.Position), HuntingGrounds.TownRadius + HuntingGrounds.RadiusOf(s.Level) + 12f,
                         $"{t.Name} vs Lv.{s.Level}");
                 var gate = HuntingGrounds.GateOf(t.Position, HuntingGrounds.TownRadius);
                 Assert.Greater(gate.x, t.Position.x, $"{t.Name}: the gate faces the zone lane (east)");
@@ -84,9 +84,97 @@ namespace ProjectJ.Tests.EditMode
             for (int lv = 1; lv < 90; lv++)
             {
                 if (HuntingGrounds.RegionOf(lv) != HuntingGrounds.RegionOf(lv + 1)) continue;
-                Assert.LessOrEqual(Vector3.Distance(HuntingGrounds.PositionOf(lv), HuntingGrounds.PositionOf(lv + 1)), 31f, $"Lv.{lv} → {lv + 1}");
+                float next = HuntingGrounds.ZoneOf(lv) == 0 ? HuntingGrounds.Zone1RowSpacing : 31f;
+                Assert.LessOrEqual(Vector3.Distance(HuntingGrounds.PositionOf(lv), HuntingGrounds.PositionOf(lv + 1)), next, $"Lv.{lv} → {lv + 1}");
             }
             Assert.Less(Vector3.Distance(HuntingGrounds.PositionOf(30), HuntingGrounds.PositionOf(31)), 260f, "zone 1 ends next to zone 2's start");
+        }
+
+        [Test]
+        public void Zone1_Is1500Square_SixByFive_GrownWestAndSouth()
+        {
+            var land = HuntingGrounds.Zone1Rect;
+            Assert.AreEqual(1500f, land.width, 0.01f);
+            Assert.AreEqual(1500f, land.height, 0.01f);
+            Assert.AreEqual(HuntingGrounds.NorthHighwayZ + 20f, land.yMax, 0.01f, "north edge kept");
+            var xs = new SortedSet<float>();
+            var zs = new SortedSet<float>();
+            var cells = new HashSet<(float, float)>();
+            for (int lv = 1; lv <= 30; lv++)
+            {
+                var p = HuntingGrounds.PositionOf(lv);
+                xs.Add(p.x);
+                zs.Add(p.z);
+                Assert.IsTrue(cells.Add((p.x, p.z)), $"Lv.{lv} has its own cell");
+                Assert.AreEqual(HuntingGrounds.RegionOf(lv), HuntingGrounds.RegionAt(p + new Vector3(100f, 0f, -120f)), $"Lv.{lv} cell");
+            }
+            Assert.AreEqual(6, xs.Count);
+            Assert.AreEqual(5, zs.Count);
+            Assert.AreEqual(250f * 5f, xs.Max - xs.Min, 0.01f);
+            Assert.AreEqual(300f * 4f, zs.Max - zs.Min, 0.01f);
+            // Zones 2~4 did not move.
+            Assert.AreEqual(new Vector3(120f, 0f, -255f), HuntingGrounds.PositionOf(31));
+            Assert.AreEqual(new Vector3(135f, 0f, -300f), HuntingGrounds.Towns[3].Position);
+        }
+
+        [Test]
+        public void Zone1Spots_HaveSixPacks_18mApart_InsideTheCircle()
+        {
+            var packs = HuntingGrounds.PackOffsets(1);
+            Assert.AreEqual(6, packs.Length);
+            Assert.AreEqual(Vector3.zero, packs[0], "the centre pack is where the player arrives");
+            float nearest = float.MaxValue;
+            for (int i = 0; i < packs.Length; i++)
+            {
+                Assert.LessOrEqual(packs[i].magnitude + HuntingGrounds.SpotRadius - 1f, HuntingGrounds.Zone1SpotRadius);
+                for (int j = i + 1; j < packs.Length; j++) nearest = Mathf.Min(nearest, Vector3.Distance(packs[i], packs[j]));
+            }
+            Assert.AreEqual(18f, nearest, 0.01f);
+            Assert.AreEqual(1, HuntingGrounds.PackOffsets(31).Length);
+        }
+
+        [Test]
+        public void Instances_LieOutsideTheField()
+        {
+            var world = HuntingGrounds.WorldRect;
+            var raid = new GameObject("r").AddComponent<RaidController>();
+            var trial = new GameObject("t").AddComponent<AwakeningTrialController>();
+            var dungeon = new GameObject("d").AddComponent<PetDungeonController>();
+            foreach (var p in new[] { raid.ArenaCenter, trial.ArenaCenter, dungeon.Origin })
+                Assert.Greater(p.z - world.yMax, 100f, $"{p} is far north of the field");
+            Object.DestroyImmediate(raid.gameObject);
+            Object.DestroyImmediate(trial.gameObject);
+            Object.DestroyImmediate(dungeon.gameObject);
+        }
+
+        /// <summary>마을 → 사냥터 walking time of zone 1 from the nearest town (logged for the measurement report).</summary>
+        [Test]
+        public void Zone1_WalkFromNearestTown()
+        {
+            var towns = new List<HuntingGrounds.RouteTown>();
+            foreach (var t in HuntingGrounds.Towns) towns.Add(new HuntingGrounds.RouteTown(t.Position, HuntingGrounds.TownRadius));
+            float min = float.MaxValue, max = 0f, sum = 0f;
+            for (int lv = 1; lv <= 30; lv++)
+            {
+                float best = float.MaxValue;
+                for (int i = 0; i < 3; i++)
+                {
+                    var from = towns[i].Center + HuntingGrounds.GateDirection(towns[i].Center) * 4f;
+                    var last = from;
+                    float length = 0f;
+                    foreach (var p in HuntingGrounds.Route(from, PrototypeBootstrap.SpotArrivalPoint(lv), towns))
+                    {
+                        length += Vector3.Distance(last, p);
+                        last = p;
+                    }
+                    best = Mathf.Min(best, length);
+                }
+                min = Mathf.Min(min, best);
+                max = Mathf.Max(max, best);
+                sum += best;
+            }
+            Debug.Log($"[MapWalk] min {min:0} m · avg {sum / 30f:0} m · max {max:0} m");
+            Assert.Less(max, 1300f);
         }
 
         /// <summary>Map travel never walks through another level's spot or a town: town ↔ spots, spot → spot, across zones.</summary>
@@ -108,7 +196,7 @@ namespace ProjectJ.Tests.EditMode
                         {
                             bool endpoint = Vector3.Distance(s.Position, from) < 0.1f || Vector3.Distance(s.Position, to) < 0.1f;
                             if (endpoint) continue;
-                            Assert.GreaterOrEqual(Vector3.Distance(p, s.Position), HuntingGrounds.SpotRadius, $"{what}: crosses Lv.{s.Level}");
+                            Assert.GreaterOrEqual(Vector3.Distance(p, s.Position), HuntingGrounds.RadiusOf(s.Level), $"{what}: crosses Lv.{s.Level}");
                         }
                         foreach (var town in HuntingGrounds.Towns)
                         {
@@ -131,6 +219,16 @@ namespace ProjectJ.Tests.EditMode
             Check(HuntingGrounds.PositionOf(30), HuntingGrounds.PositionOf(31), "Lv.30 → Lv.31 (next zone)");
             Check(HuntingGrounds.PositionOf(90), HuntingGrounds.PositionOf(1), "Lv.90 → Lv.1");
             Check(HuntingGrounds.PositionOf(62), HuntingGrounds.PositionOf(77), "Lv.62 → Lv.77");
+            for (int a = 0; a < 3; a++)
+            {
+                var townA = HuntingGrounds.Towns[a].Position + Vector3.right * 4f;
+                foreach (var t in HuntingGrounds.Towns) Check(townA, t.Position + Vector3.right * 4f, $"{HuntingGrounds.Towns[a].Name} → {t.Name}");
+                foreach (var s in HuntingGrounds.Spots)
+                {
+                    Check(townA, s.Position, $"{HuntingGrounds.Towns[a].Name} → Lv.{s.Level}");
+                    Check(s.Position, townA, $"Lv.{s.Level} → {HuntingGrounds.Towns[a].Name}");
+                }
+            }
             Assert.IsTrue(HuntingGrounds.OnLane(new Vector3(HuntingGrounds.LaneXOf(2), 0f, -20f), 1f));
             Assert.IsTrue(HuntingGrounds.OnLane(new Vector3(250f, 0f, HuntingGrounds.SouthHighwayZ), 1f));
         }
@@ -258,8 +356,26 @@ namespace ProjectJ.Tests.EditMode
             {
                 var rest = HuntingGrounds.RestPointNear(spot.Position + new Vector3(1f, 0f, 1f));
                 foreach (var other in HuntingGrounds.Spots)
-                    Assert.Greater(CombatantRegistry.FlatDistance(rest, other.Position), 12f, $"rest near Lv.{spot.Level} vs Lv.{other.Level}");
+                    Assert.Greater(CombatantRegistry.FlatDistance(rest, other.Position), HuntingGrounds.RadiusOf(other.Level) + 2.9f,
+                        $"rest near Lv.{spot.Level} vs Lv.{other.Level}");
             }
+        }
+
+        [Test]
+        public void Zone1Routes_FromOpenGround_UseTheNorthLane_AndGoAroundTowns()
+        {
+            var spot = HuntingGrounds.PositionOf(1);
+            var route = HuntingGrounds.Route(spot + new Vector3(-60f, 0f, -20f), HuntingGrounds.PositionOf(29));
+            Assert.AreEqual(spot.z + 60f, route[0].z, 0.01f, "south half of a row leaves by the north lane");
+
+            var town = HuntingGrounds.Towns[0].Position;
+            var from = town + new Vector3(-40f, 0f, 2f);
+            var points = new List<Vector3> { from };
+            points.AddRange(HuntingGrounds.Route(from, HuntingGrounds.PositionOf(31)));
+            for (int i = 1; i < points.Count; i++)
+                for (float t = 0f; t <= 1f; t += 0.01f)
+                    Assert.Greater(CombatantRegistry.FlatDistance(Vector3.Lerp(points[i - 1], points[i], t), town),
+                        HuntingGrounds.TownRadius, "around the town");
         }
     }
 }

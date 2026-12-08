@@ -30,8 +30,9 @@ namespace ProjectJ.Tests.PlayMode
             GameSettings.AutoCombat = false;
             GameSettings.AutoPotion = false;
             var ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
-            ground.transform.localScale = new Vector3(10f, 1f, 19f);
-            ground.transform.position = new Vector3(0f, 0f, -15f);
+            var world = HuntingGrounds.WorldRect;
+            ground.transform.localScale = new Vector3(world.width / 10f, 1f, world.height / 10f);
+            ground.transform.position = new Vector3(world.center.x, 0f, world.center.y);
         }
 
         [TearDown]
@@ -52,6 +53,7 @@ namespace ProjectJ.Tests.PlayMode
             _boot.TownRadius = 6f;
             _boot.PlayerSpawn = _boot.TownCenter;
             yield return null;
+            foreach (var s in _boot.SpotSpawners) s.EnsureSpawned(); // the tests reach for far spots' monsters
         }
 
         private CosmeticInstance Wear(string defId)

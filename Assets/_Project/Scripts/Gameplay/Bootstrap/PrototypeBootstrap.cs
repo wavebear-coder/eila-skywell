@@ -172,6 +172,7 @@ namespace ProjectJ.Gameplay
         private void Awake()
         {
             Instance = this;
+            if (Debug.isDebugBuild) gameObject.AddComponent<PerfOverlay>(); // 개발 빌드 · 에디터 측정용
             if (Application.isMobilePlatform)
             {
                 ApplyFrameRate(GameSettings.HighFrameRate);
@@ -739,9 +740,21 @@ namespace ProjectJ.Gameplay
                 var species = FieldSpecies[HuntingGrounds.SpeciesIndex(spot.Level)];
                 if (species == null) continue;
                 var data = HuntingGrounds.AtLevel(species, spot.Level);
-                var spawner = CreateSpawner($"Spot Lv.{spot.Level} {species.DisplayName}", data, MonstersPerSpot, 1.5f,
-                    HuntingGrounds.SpotRadius - 1f, seed: 100 + spot.Level, center: spot.Position);
-                spawner.ActiveRange = SpotActiveRange;
+                var packs = HuntingGrounds.PackOffsets(spot.Level);
+                var spawner = new GameObject($"Spot Lv.{spot.Level} {species.DisplayName}").AddComponent<MonsterSpawner>();
+                spawner.transform.position = spot.Position;
+                spawner.Monster = data;
+                spawner.Packs = packs;
+                spawner.Count = MonstersPerSpot * packs.Length;
+                spawner.MinRadius = 1.5f;
+                spawner.MaxRadius = HuntingGrounds.SpotRadius - 1f; // per pack, the same size in every zone
+                spawner.Seed = 100 + spot.Level;
+                // A wider spot wakes from farther, so the same stretch in front of its edge is alive.
+                spawner.ActiveRange = SpotActiveRange > 0f
+                    ? SpotActiveRange + HuntingGrounds.RadiusOf(spot.Level) - HuntingGrounds.SpotRadius
+                    : 0f;
+                if (spawner.ActiveRange > 0f) spawner.SpawnWhenAwake();
+                else spawner.SpawnAll();
                 SpotSpawners.Add(spawner);
             }
             if (SpawnFieldPlayers && SpotSpawners.Count > 0) FieldPlayers = gameObject.AddComponent<FieldPlayerSpawner>();
@@ -957,15 +970,17 @@ namespace ProjectJ.Gameplay
             if (HasHuntingGrounds)
             {
                 foreach (var spot in HuntingGrounds.Spots)
-                    list.Add(new MapArea($"Lv.{spot.Level}", spot.Position, HuntingGrounds.SpotRadius, 0f,
+                    list.Add(new MapArea($"Lv.{spot.Level}", spot.Position, HuntingGrounds.RadiusOf(spot.Level), 0f,
                         HuntingGrounds.Regions[spot.Region].Color, false, SpotDetail(spot.Level)));
-                // Region names just above their first row, east of the town in the band (label only).
+                // Region names (label only): zone 1 above the region's first spot, the others above their first row.
                 for (int r = 0; r < HuntingGrounds.Regions.Length; r++)
                 {
                     var region = HuntingGrounds.Regions[r];
                     HuntingGrounds.RegionBounds(r, out float north, out _);
-                    float x = HuntingGrounds.Zones[region.Zone].X + 30f;
-                    list.Add(new MapArea(HuntingGrounds.RegionLabel(r), new Vector3(x, 0f, north + 6f), 0f, 0f, region.Color, false));
+                    var at = region.Zone == 0
+                        ? HuntingGrounds.PositionOf(region.MinLevel) + new Vector3(0f, 0f, HuntingGrounds.Zone1SpotRadius + 40f)
+                        : new Vector3(HuntingGrounds.Zones[region.Zone].X + 30f, 0f, north + 6f);
+                    list.Add(new MapArea(HuntingGrounds.RegionLabel(r), at, 0f, 0f, region.Color, false));
                 }
                 if (UseWorldTowns)
                     for (int z = 0; z < HuntingGrounds.Zones.Length; z++)
@@ -986,7 +1001,8 @@ namespace ProjectJ.Gameplay
         {
             int index = HuntingGrounds.SpeciesIndex(level);
             var species = FieldSpecies != null && index < FieldSpecies.Length ? FieldSpecies[index] : null;
-            string monster = species != null ? $"{species.DisplayName} Lv.{level} ×{MonstersPerSpot}" : $"몬스터 Lv.{level}";
+            int count = MonstersPerSpot * HuntingGrounds.PackOffsets(level).Length;
+            string monster = species != null ? $"{species.DisplayName} Lv.{level} ×{count}" : $"몬스터 Lv.{level}";
             return $"{HuntingGrounds.SpotName(level)} — {monster}";
         }
 

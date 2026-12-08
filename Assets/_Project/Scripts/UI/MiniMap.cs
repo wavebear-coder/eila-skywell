@@ -65,6 +65,9 @@ namespace ProjectJ.UI
 
         public bool IsBuilt => _built;
 
+        /// <summary>The next <see cref="Build"/> call is wanted again (the scale is about to change).</summary>
+        public void Invalidate() => _built = false;
+
         private Image _highlight;
         private RectTransform _popup;
         private Text _popupText, _instantLabel;
@@ -140,9 +143,14 @@ namespace ProjectJ.UI
             if (_popup != null) _labels.Add(_popup);
 
             var w = boot.WorldRect;
-            var ground = NewImage("Ground", _static, GroundColor);
-            ground.raycastTarget = false;
-            Place(ground.rectTransform, new Vector3(w.center.x, 0f, w.center.y), new Vector2(w.width, w.height));
+            // The world layout isn't a rectangle (zone 1's square + the strip of zones 2~4).
+            var lands = w == HuntingGrounds.WorldRect ? new[] { HuntingGrounds.Zone1Rect, HuntingGrounds.EastLand } : new[] { w };
+            foreach (var land in lands)
+            {
+                var ground = NewImage("Ground", _static, GroundColor);
+                ground.raycastTarget = false;
+                Place(ground.rectTransform, new Vector3(land.center.x, 0f, land.center.y), new Vector2(land.width, land.height));
+            }
 
             var areas = boot.MapAreas();
             // Rings first, each "cut" with ground colour, so smaller areas drawn later stay visible on top.
@@ -325,6 +333,11 @@ namespace ProjectJ.UI
             Anchor(close.background.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(WorldMapSize.x * 0.5f - 90f, WorldMapSize.y * 0.5f - 45f),
                 new Vector2(140f, 56f));
 
+            var zoom = NewButton(dim.transform, "WorldMapZoom", "전체", 28, new Color(0.25f, 0.4f, 0.6f), ToggleZoom);
+            Anchor(zoom.background.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(WorldMapSize.x * 0.5f - 250f, WorldMapSize.y * 0.5f - 45f),
+                new Vector2(140f, 56f));
+            _zoomLabel = zoom.label;
+
             var legend = NewText("Legend", dim.transform, 24, TextAnchor.MiddleLeft);
             Anchor(legend.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -WorldMapSize.y * 0.5f - 30f), new Vector2(WorldMapSize.x, 40f));
             legend.supportRichText = true;
@@ -389,8 +402,26 @@ namespace ProjectJ.UI
         }
 
 
+        /// <summary>True = the map is enlarged around the player (zone 1 is 1500 m across); false = the whole continent.</summary>
+        public bool IsWorldMapZoomed { get; private set; }
+
+        private readonly Text _zoomLabel;
+
+        public void ToggleZoom() => SetZoom(!IsWorldMapZoomed);
+
+        private void SetZoom(bool zoomed)
+        {
+            IsWorldMapZoomed = zoomed;
+            _zoomLabel.text = zoomed ? "전체" : "확대";
+            _world.Invalidate();
+            _world.Highlight(null);
+            _world.HidePopup();
+            _nextTick = 0f;
+        }
+
         public void SetWorldMapOpen(bool open)
         {
+            if (open) SetZoom(true);
             _nextTick = 0f; // draw immediately
             _worldRoot.SetActive(open);
             _spotInfo.text = "사냥터나 마을을 누르면 정보와 이동 · 즉시 이동 버튼이 나옵니다";
@@ -420,11 +451,24 @@ namespace ProjectJ.UI
             _mini.Tick(player.transform.position, player, null);
 
             if (!IsWorldMapOpen) return;
-            if (!_world.IsBuilt) _world.Build(boot, FitScale(boot.WorldRect), ShowSpot);
             var w = boot.WorldRect;
-            _world.Tick(new Vector3(w.center.x, 0f, w.center.y), player, null);
             var p = player.transform.position;
+            bool zoneOne = HuntingGrounds.ZoneAt(p) == 0;
+            // 확대: zone 1 across the panel; the narrow zones 2~4 a bit closer still.
+            float scale = !IsWorldMapZoomed ? FitScale(w)
+                : Mathf.Max(FitScale(w), zoneOne ? WorldMapSize.x / HuntingGrounds.Zone1Size * 0.97f : 1.5f);
+            if (!_world.IsBuilt || !Mathf.Approximately(_world.Scale, scale)) _world.Build(boot, scale, ShowSpot);
+            _world.Tick(IsWorldMapZoomed ? Focus(w, p, scale) : new Vector3(w.center.x, 0f, w.center.y), player, null);
             _coords.text = $"현재 위치  {boot.DescribeLocation(p, out _)}";
+        }
+
+        /// <summary>The player, kept far enough inside the world that the panel isn't half empty.</summary>
+        private static Vector3 Focus(Rect world, Vector3 p, float scale)
+        {
+            float hx = WorldMapSize.x * 0.5f / scale, hz = (WorldMapSize.y - 90f) * 0.5f / scale;
+            float x = world.width <= hx * 2f ? world.center.x : Mathf.Clamp(p.x, world.xMin + hx, world.xMax - hx);
+            float z = world.height <= hz * 2f ? world.center.y : Mathf.Clamp(p.z, world.yMin + hz, world.yMax - hz);
+            return new Vector3(x, 0f, z);
         }
 
         /// <summary>Scale at which the whole (north-up) world rectangle fits the map panel.</summary>

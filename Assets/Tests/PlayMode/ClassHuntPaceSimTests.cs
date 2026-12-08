@@ -161,7 +161,7 @@ namespace ProjectJ.Tests.PlayMode
                     return;
                 }
                 t.Kills++;
-                if (CombatantRegistry.FlatDistance(victim.transform.position, center) > HuntingGrounds.SpotSpacing * 0.5f) t.OffSpotKills++;
+                if (CombatantRegistry.FlatDistance(victim.transform.position, center) > HuntingGrounds.OffSpotDistance(level)) t.OffSpotKills++;
                 int exp = ExpReward.Scale(victim.Data.ExpReward, victim.Data.Level, level);
                 t.Exp += (long)Math.Round(exp * (1.0 + Mathf.Max(0f, self.Stats.ExpGain)), MidpointRounding.AwayFromZero);
             };

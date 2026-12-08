@@ -110,16 +110,15 @@ namespace ProjectJ.EditorTools
             // Field: one continent of four zones (GDD §6), ground sized to the layout.
             var env = new GameObject("Environment").transform;
             var world = HuntingGrounds.WorldRect;
-            var worldCenter = new Vector3(world.center.x, 0f, world.center.y);
-            var ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
-            ground.name = "Ground";
-            ground.transform.SetParent(env, false);
-            ground.transform.localScale = new Vector3(world.width / 10f, 1f, world.height / 10f);
-            ground.transform.localPosition = worldCenter;
-            ground.GetComponent<MeshRenderer>().sharedMaterial = groundMat;
-            ground.isStatic = true;
-            BuildBoundary(env, worldCenter, world.size);
-            BuildHuntingGrounds(env, rockMat, shardMat);
+            // Zone 1's square and the strip of zones 2~4: one plane each, walled along their joint outline.
+            BuildGround(env, "Ground", HuntingGrounds.Zone1Rect, groundMat);
+            BuildGround(env, "Ground East", HuntingGrounds.EastLand, groundMat);
+            BuildBoundary(env);
+            BuildHuntingGrounds(env);
+            var decor = new GameObject("Decor").AddComponent<FieldDecor>(); // rocks / shards, built around the player
+            decor.transform.SetParent(env, false);
+            decor.RockMaterial = rockMat;
+            decor.ShardMaterial = shardMat;
             BuildRoads(env, LoadOrCreateMaterial("Road", new Color(0.62f, 0.56f, 0.42f)));
             var townMats = new[]
             {
@@ -260,28 +259,35 @@ namespace ProjectJ.EditorTools
         }
 
         /// <summary>
-        /// GDD §6 사냥터: a tinted ground band per region, a faint disc under each level spot, and rocks / shards
-        /// scattered between the spots (never inside one). Region 3 gets mostly crystal shards.
+        /// GDD §6 사냥터: a tinted ground band per region (zone 1: per spot cell) and a faint disc under each level spot.
         /// </summary>
-        private static void BuildHuntingGrounds(Transform parent, Material rockMat, Material shardMat)
+        private static void BuildHuntingGrounds(Transform parent)
         {
             var root = new GameObject("HuntingGrounds").transform;
             root.SetParent(parent, false);
-            for (int r = 0; r < HuntingGrounds.Regions.Length; r++)
+            void Band(int r, Vector3 center, float width, float depth)
             {
                 var region = HuntingGrounds.Regions[r];
-                HuntingGrounds.RegionBounds(r, out float north, out float south);
-                HuntingGrounds.RegionSides(r, out float west, out float east);
                 var band = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 band.name = $"Region {region.Name}";
                 band.transform.SetParent(root, false);
-                band.transform.localPosition = new Vector3((west + east) * 0.5f, 0.004f, (north + south) * 0.5f);
-                band.transform.localScale = new Vector3(east - west, 0.002f, north - south);
+                band.transform.localPosition = new Vector3(center.x, 0.004f, center.z);
+                band.transform.localScale = new Vector3(width, 0.002f, depth);
                 Object.DestroyImmediate(band.GetComponent<Collider>());
                 band.GetComponent<MeshRenderer>().sharedMaterial =
                     LoadOrCreateMaterial($"Region{r + 1}", Color.Lerp(new Color(0.46f, 0.55f, 0.36f), region.Color, 0.22f));
                 band.isStatic = true;
             }
+            for (int r = 0; r < HuntingGrounds.Regions.Length; r++)
+            {
+                if (HuntingGrounds.Regions[r].Zone == 0) continue;
+                HuntingGrounds.RegionBounds(r, out float north, out float south);
+                HuntingGrounds.RegionSides(r, out float west, out float east);
+                Band(r, new Vector3((west + east) * 0.5f, 0f, (north + south) * 0.5f), east - west, north - south);
+            }
+            foreach (var spot in HuntingGrounds.Spots)
+                if (HuntingGrounds.ZoneOf(spot.Level) == 0)
+                    Band(spot.Region, spot.Position, HuntingGrounds.Zone1ColumnSpacing, HuntingGrounds.Zone1RowSpacing);
 
             var spotMats = new Material[HuntingGrounds.Regions.Length];
             for (int r = 0; r < spotMats.Length; r++)
@@ -293,58 +299,28 @@ namespace ProjectJ.EditorTools
                 disc.name = $"Spot Lv.{spot.Level}";
                 disc.transform.SetParent(root, false);
                 disc.transform.localPosition = spot.Position + new Vector3(0f, 0.006f, 0f);
-                disc.transform.localScale = new Vector3(HuntingGrounds.SpotRadius * 2f, 0.002f, HuntingGrounds.SpotRadius * 2f);
+                float diameter = HuntingGrounds.RadiusOf(spot.Level) * 2f;
+                disc.transform.localScale = new Vector3(diameter, 0.002f, diameter);
                 Object.DestroyImmediate(disc.GetComponent<Collider>());
                 disc.GetComponent<MeshRenderer>().sharedMaterial = spotMats[spot.Region];
                 disc.isStatic = true;
             }
+        }
 
-            // Rocks / shards between the spots (never inside one, on a road or in a town). Crystal, frost and abyss
-            // regions get mostly shards.
-            var world = HuntingGrounds.WorldRect;
-            var rng = new System.Random(42);
-            float R(float min, float max) => Mathf.Lerp(min, max, (float)rng.NextDouble());
-            int placed = 0;
-            for (int attempt = 0; attempt < 6000 && placed < 900; attempt++)
-            {
-                var pos = new Vector3(R(world.xMin + 4f, world.xMax - 4f), 0f, R(world.yMin + 4f, world.yMax - 4f));
-                bool blocked = false;
-                foreach (var spot in HuntingGrounds.Spots)
-                    if (CombatantRegistry.FlatDistance(pos, spot.Position) < HuntingGrounds.SpotRadius + 1.5f) { blocked = true; break; }
-                foreach (var town in HuntingGrounds.Towns)
-                    if (CombatantRegistry.FlatDistance(pos, town.Position) < HuntingGrounds.TownRadius + 5f) { blocked = true; break; }
-                if (blocked || HuntingGrounds.OnLane(pos, 3f)) continue; // roads and town paths stay clear
-                placed++;
-                int region = HuntingGrounds.RegionAt(pos);
-                bool crystalRegion = region == 2 || region == 5 || region == 8;
-                bool shard = crystalRegion ? placed % 3 != 0 : placed % 5 == 0;
-                var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                go.transform.SetParent(root, false);
-                go.isStatic = true;
-                if (shard)
-                {
-                    go.name = "Shard";
-                    float h = R(1.6f, 3.6f);
-                    go.transform.localScale = new Vector3(R(0.35f, 0.7f), h, R(0.35f, 0.7f));
-                    go.transform.localPosition = pos + Vector3.up * (h * 0.45f);
-                    go.transform.localRotation = Quaternion.Euler(R(-12f, 12f), R(0f, 360f), R(-12f, 12f));
-                    go.GetComponent<MeshRenderer>().sharedMaterial = shardMat;
-                }
-                else
-                {
-                    go.name = "Rock";
-                    var sz = new Vector3(R(0.6f, 1.6f), R(0.4f, 1f), R(0.6f, 1.6f));
-                    go.transform.localScale = sz;
-                    go.transform.localPosition = pos + Vector3.up * (sz.y * 0.4f);
-                    go.transform.localRotation = Quaternion.Euler(R(-8f, 8f), R(0f, 360f), R(-8f, 8f));
-                    go.GetComponent<MeshRenderer>().sharedMaterial = rockMat;
-                }
-            }
+        private static void BuildGround(Transform parent, string name, Rect land, Material mat)
+        {
+            var ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
+            ground.name = name;
+            ground.transform.SetParent(parent, false);
+            ground.transform.localScale = new Vector3(land.width / 10f, 1f, land.height / 10f);
+            ground.transform.localPosition = new Vector3(land.center.x, 0f, land.center.y);
+            ground.GetComponent<MeshRenderer>().sharedMaterial = mat;
+            ground.isStatic = true;
         }
 
         /// <summary>
-        /// Dirt roads along the travel lanes (pure decoration, no colliders): each zone's north–south lane, the north and
-        /// south highways joining the zones, and the short path from every town gate to its lane.
+        /// Dirt roads along the travel lanes (pure decoration, no colliders): each zone's north–south lanes, zone 1's row
+        /// lanes, the north and south highways joining the zones, and the short path from every town gate to its lane.
         /// </summary>
         private static void BuildRoads(Transform parent, Material road)
         {
@@ -368,37 +344,50 @@ namespace ProjectJ.EditorTools
             float west = HuntingGrounds.LaneXOf(0), east = HuntingGrounds.LaneXOf(HuntingGrounds.Zones.Length - 1);
             Strip("North Highway", new Vector3(west, 0f, north), new Vector3(east, 0f, north), 4f);
             Strip("South Highway", new Vector3(west, 0f, south), new Vector3(east, 0f, south), 4f);
-            for (int z = 0; z < HuntingGrounds.Zones.Length; z++)
+            for (int z = 1; z < HuntingGrounds.Zones.Length; z++)
             {
                 float x = HuntingGrounds.LaneXOf(z);
                 Strip($"Zone {z + 1} Lane", new Vector3(x, 0f, north), new Vector3(x, 0f, south), 3f);
             }
+            float bottom = HuntingGrounds.Zone1RowZ(HuntingGrounds.Zone1Rows - 1) + HuntingGrounds.Zone1RowLane;
+            foreach (float x in HuntingGrounds.Zone1Lanes)
+                Strip("Zone 1 Lane", new Vector3(x, 0f, north), new Vector3(x, 0f, bottom), 3f);
+            for (int row = 0; row < HuntingGrounds.Zone1Rows; row++)
+            {
+                float z = HuntingGrounds.Zone1RowZ(row) + HuntingGrounds.Zone1RowLane;
+                Strip("Zone 1 Row Lane", new Vector3(HuntingGrounds.Zone1ColumnX(0), 0f, z),
+                    new Vector3(HuntingGrounds.Zone1EastLaneX, 0f, z), 3f);
+            }
             foreach (var town in HuntingGrounds.Towns)
             {
                 var gate = HuntingGrounds.GateOf(town.Position, HuntingGrounds.TownRadius);
-                Strip($"Path {town.Name}", gate, new Vector3(HuntingGrounds.LaneXOf(town.Zone), 0f, gate.z), 3f);
+                Strip($"Path {town.Name}", gate, new Vector3(HuntingGrounds.TownLaneX(town.Position), 0f, gate.z), 3f);
             }
         }
 
         /// <summary>Invisible walls around the ground so nobody walks off the edge of the world.</summary>
-        private static void BuildBoundary(Transform parent, Vector3 center, Vector2 size)
+        private static void BuildBoundary(Transform parent)
         {
             const float height = 4f, thickness = 2f;
             var root = new GameObject("WorldBounds").transform;
             root.SetParent(parent, false);
-            void Wall(string name, Vector3 pos, Vector3 scale)
+            void Wall(string name, float x1, float x2, float z1, float z2)
             {
                 var go = new GameObject(name);
                 go.transform.SetParent(root, false);
-                go.transform.localPosition = pos;
+                go.transform.localPosition = new Vector3((x1 + x2) * 0.5f, height * 0.5f, (z1 + z2) * 0.5f);
                 go.isStatic = true;
-                go.AddComponent<BoxCollider>().size = scale;
+                go.AddComponent<BoxCollider>().size = new Vector3(Mathf.Max(thickness, x2 - x1), height, Mathf.Max(thickness, z2 - z1));
             }
-            float hx = size.x * 0.5f, hz = size.y * 0.5f;
-            Wall("North", center + new Vector3(0f, height * 0.5f, hz + thickness * 0.5f), new Vector3(size.x + thickness * 2f, height, thickness));
-            Wall("South", center + new Vector3(0f, height * 0.5f, -hz - thickness * 0.5f), new Vector3(size.x + thickness * 2f, height, thickness));
-            Wall("East", center + new Vector3(hx + thickness * 0.5f, height * 0.5f, 0f), new Vector3(thickness, height, size.y));
-            Wall("West", center + new Vector3(-hx - thickness * 0.5f, height * 0.5f, 0f), new Vector3(thickness, height, size.y));
+            Rect west = HuntingGrounds.Zone1Rect, east = HuntingGrounds.EastLand;
+            const float half = thickness * 0.5f;
+            float top = west.yMax + half;
+            Wall("North", west.xMin - thickness, east.xMax + thickness, top, top);
+            Wall("West", west.xMin - half, west.xMin - half, west.yMin, west.yMax);
+            Wall("South", west.xMin - thickness, west.xMax + thickness, west.yMin - half, west.yMin - half);
+            Wall("Zone 1 East", west.xMax + half, west.xMax + half, west.yMin, east.yMin);
+            Wall("South East", east.xMin + thickness, east.xMax + thickness, east.yMin - half, east.yMin - half);
+            Wall("East", east.xMax + half, east.xMax + half, east.yMin, east.yMax);
         }
 
         /// <summary>

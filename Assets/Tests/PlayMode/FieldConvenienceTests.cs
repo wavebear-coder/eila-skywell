@@ -45,8 +45,9 @@ namespace ProjectJ.Tests.PlayMode
             GameSettings.AutoCombat = false;
             GameSettings.AutoPotion = false;
             var ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
-            ground.transform.localScale = new Vector3(10f, 1f, 19f);
-            ground.transform.position = new Vector3(0f, 0f, -15f);
+            var world = HuntingGrounds.WorldRect;
+            ground.transform.localScale = new Vector3(world.width / 10f, 1f, world.height / 10f);
+            ground.transform.position = new Vector3(world.center.x, 0f, world.center.y);
         }
 
         [TearDown]
@@ -78,6 +79,7 @@ namespace ProjectJ.Tests.PlayMode
             _boot.TownRadius = 6f;
             _boot.PlayerSpawn = _boot.TownCenter;
             yield return null;
+            foreach (var s in _boot.SpotSpawners) s.EnsureSpawned(); // the tests reach for far spots' monsters
         }
 
         [UnityTest]
@@ -212,13 +214,14 @@ namespace ProjectJ.Tests.PlayMode
             Player.AutoChaseRange = 0f;
         }
 
-        /// <summary>Stands the player at the far rim of the Lv.3 spot, beyond 추적 범위 of its only monster.</summary>
+        /// <summary>Stands the player 9 m across the Lv.3 spot from its centre-pack monster, beyond 추적 범위; the other packs are put away.</summary>
         private Combatant StandAcrossTheSpot()
         {
             GameSettings.AutoCombatMode = AutoCombatMode.BasicOnly;
             GameSettings.AutoChaseRange = 5;
             var monster = _boot.SpotSpawners[2].Units[0].unit;
             _boot.SpotSpawners[2].SetAwake(true); // asleep until the spawner's next distance check
+            for (int i = 1; i < _boot.SpotSpawners[2].Units.Count; i++) _boot.SpotSpawners[2].Units[i].unit.gameObject.SetActive(false);
             Vector3 centre = HuntingGrounds.PositionOf(3);
             Vector3 away = centre - monster.transform.position;
             away.y = 0f;
@@ -345,9 +348,9 @@ namespace ProjectJ.Tests.PlayMode
             Player.Teleport(monster.transform.position + new Vector3(monster.Data.AggroRange + 1.5f, 0f, 0f)); // inside 추적 범위, outside its aggro
             Player.Self.ReceiveDamage(new DamageResult(Mathf.RoundToInt(Player.Self.Stats.MaxHealth * 0.7f), false), null);
             Vector3 rest = HuntingGrounds.RestPointNear(Player.transform.position);
-            yield return new WaitForSeconds(4f);
+            yield return new WaitForSeconds(9f); // out of the 30 m spot
             Assert.IsTrue(Player.IsResting, "below 40%: 휴식");
-            Assert.Less(CombatantRegistry.FlatDistance(Player.transform.position, rest), 1f, "walked to the gap between spots");
+            Assert.Less(CombatantRegistry.FlatDistance(Player.transform.position, rest), 1f, "walked to the 휴식 자리 outside the spot");
             Assert.AreEqual(ProjectJ.Core.AI.MonsterState.Idle, monster.GetComponent<MonsterController>().State, "didn't pull the monster");
             Assert.IsFalse(Player.IsMovingToRest);
 

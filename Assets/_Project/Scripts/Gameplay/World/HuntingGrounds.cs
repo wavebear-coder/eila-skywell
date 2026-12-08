@@ -5,14 +5,14 @@ using UnityEngine;
 namespace ProjectJ.Gameplay
 {
     /// <summary>
-    /// 구역 (GDD §6): a north–south strip of the continent holding several regions and three towns. Zones sit side by
-    /// side west → east; zones 2 and 4 run south → north so the end of one zone is next to the start of the next.
+    /// 구역 (GDD §6): a part of the continent holding several regions and three towns. Zones sit side by side west → east;
+    /// zones 2 and 4 run south → north so the end of one zone is next to the start of the next.
     /// </summary>
     public readonly struct WorldZone
     {
         public readonly string Name;
         public readonly int MinLevel, MaxLevel;
-        /// <summary>Centre line (x) of the zone; spot columns are at X −60 … +60, the travel lane at X + 15.</summary>
+        /// <summary>Centre line (x) of the zone. Zones 2~4: spot columns at X −60 … +60, the travel lane at X + 15.</summary>
         public readonly float X;
         /// <summary>Levels go up northwards (zones 2 and 4).</summary>
         public readonly bool SouthToNorth;
@@ -59,7 +59,7 @@ namespace ProjectJ.Gameplay
         }
     }
 
-    /// <summary>A town of the world layout (safe zone + four NPCs), placed in a band between regions.</summary>
+    /// <summary>A town of the world layout (safe zone + four NPCs), placed between spot rows.</summary>
     public readonly struct TownSite
     {
         public readonly string Name;
@@ -76,33 +76,53 @@ namespace ProjectJ.Gameplay
 
     /// <summary>
     /// GDD §6 사냥터: Lv.1–90, one spot per level, on one continent of four zones (1~30 / 31~50 / 51~70 / 71~90).
-    /// Inside a zone, regions are rows of five spots laid out like a snake, separated by 60 m town bands (three towns per
-    /// zone, west of the zone lane). Walking uses lanes: each zone's north–south lane, the lane beside every spot row,
-    /// and a highway along the north and south edge that joins the zones. Every region has three species (one per third
-    /// of its levels); a spot spawns its species scaled to the spot level.
+    /// Zone 1 is a 1500 × 1500 m square: 6 × 5 wide spots of monster packs, with lanes between all columns and beside all
+    /// rows. It grew west and south, so zones 2~4 (and the instances) keep their coordinates. Inside zones 2~4, regions are
+    /// rows of five spots laid out like a snake, separated by 60 m town bands (three towns per zone, west of the zone
+    /// lane). A highway along the north and south edge joins the zones. Every region has three species (one per third of
+    /// its levels); a spot spawns its species scaled to the spot level.
     /// </summary>
     public static class HuntingGrounds
     {
+        /// <summary>Spot radius of zones 2~4 (zone 1: <see cref="Zone1SpotRadius"/>; use <see cref="RadiusOf"/>).</summary>
         public const float SpotRadius = 9f;
+        /// <summary>Spot spacing of zones 2~4.</summary>
         public const float SpotSpacing = 30f;
+        /// <summary>Spot columns of zones 2~4.</summary>
         public const int Columns = 5;
-        /// <summary>First spot column relative to the zone centre line.</summary>
+        /// <summary>First spot column relative to the zone centre line (zones 2~4).</summary>
         public const float FirstColumnX = -60f;
         public const int SpeciesPerRegion = 3;
-        /// <summary>Height of the band that holds a town (north–south).</summary>
+        /// <summary>Height of the band that holds a town (north–south, zones 2~4).</summary>
         public const float TownBand = 60f;
         public const float TownRadius = 12f;
-        /// <summary>Towns sit this far west of the zone centre line (the lane is east of them).</summary>
+        /// <summary>Towns of zones 2~4 sit this far west of the zone centre line (the lane is east of them).</summary>
         public const float TownOffsetX = -45f;
         public const float ZoneSpacing = 180f;
-        /// <summary>Lane between spot columns 3 and 4, relative to the zone centre line.</summary>
+        /// <summary>Lane between spot columns 3 and 4, relative to the zone centre line (zones 2~4).</summary>
         public const float LaneOffsetX = FirstColumnX + SpotSpacing * 2.5f;
-        /// <summary>Top edge of the north–south zones (z).</summary>
+        /// <summary>Top edge of the spot area (z).</summary>
         public const float TopZ = 60f;
+
+        public const float Zone1SpotRadius = 30f;
+        public const float Zone1Size = 1500f;
+        public const int Zone1Columns = 6, Zone1Rows = 5;
+        public const float Zone1ColumnSpacing = Zone1Size / Zone1Columns, Zone1RowSpacing = Zone1Size / Zone1Rows;
+        /// <summary>East and north edges of zone 1 (unchanged by its growth).</summary>
+        public const float Zone1East = 90f, Zone1North = TopZ + 35f;
+        public const float Zone1West = Zone1East - Zone1Size, Zone1South = Zone1North - Zone1Size;
+        /// <summary>East–west lane this far north of a zone-1 spot row.</summary>
+        public const float Zone1RowLane = 60f;
+        /// <summary>The lane zone 1 shares with the highways (east of its last column).</summary>
+        public const float Zone1EastLaneX = Zone1East - 30f;
+        /// <summary>Distance from the centre pack to the five packs around it.</summary>
+        public const float PackSpacing = 18f;
+        /// <summary>Zone-1 휴식 자리 is this far outside the spot circle.</summary>
+        public const float Zone1RestMargin = 6f;
 
         public static readonly WorldZone[] Zones =
         {
-            new WorldZone("해오름 평원", 1, 30, 0f, false),
+            new WorldZone("해오름 평원", 1, 30, Zone1West + Zone1Size * 0.5f, false),
             new WorldZone("안개 저지대", 31, 50, ZoneSpacing, true),
             new WorldZone("서리불 고원", 51, 70, ZoneSpacing * 2f, false),
             new WorldZone("균열 변경", 71, 90, ZoneSpacing * 3f, true),
@@ -139,6 +159,19 @@ namespace ProjectJ.Gameplay
             new[] { -1, 7, -1, 8, -1 },
         };
 
+        /// <summary>North–south lanes of zone 1, west to east.</summary>
+        public static readonly float[] Zone1Lanes =
+        {
+            Zone1West + Zone1ColumnSpacing, Zone1West + Zone1ColumnSpacing * 2f, Zone1West + Zone1ColumnSpacing * 3f,
+            Zone1West + Zone1ColumnSpacing * 4f, Zone1West + Zone1ColumnSpacing * 5f, Zone1EastLaneX,
+        };
+
+        /// <summary>해오름 · 이끼골 · 가시울: each just west of a lane, between two spot rows.</summary>
+        private static readonly Vector3[] Zone1Towns =
+        {
+            new Vector3(-45f, 0f, TopZ - 30f), new Vector3(-955f, 0f, -505f), new Vector3(-455f, 0f, -805f),
+        };
+
         public static int MinLevel => Regions[0].MinLevel;
         public static int MaxLevel => Regions[Regions.Length - 1].MaxLevel;
         public static int SpeciesCount => Regions.Length * SpeciesPerRegion;
@@ -146,34 +179,35 @@ namespace ProjectJ.Gameplay
         private static List<HuntingSpot> _spots;
         private static float[][] _rowZ;
         private static List<TownSite> _towns;
-        private static float _bottomZ;
+        private static Vector3[] _zone1Packs;
+        private static readonly Vector3[] SinglePack = { Vector3.zero };
 
-        /// <summary>Bottom edge of the layout (the south–north zones start here).</summary>
-        public static float BottomZ
-        {
-            get
-            {
-                EnsureLayout();
-                return _bottomZ;
-            }
-        }
+        /// <summary>Bottom edge of zones 2~4 (the south–north zones start here).</summary>
+        public static float BottomZ => TopZ - 390f;
 
         /// <summary>The highway joining the zones along the north edge.</summary>
         public static float NorthHighwayZ => TopZ + 15f;
 
-        /// <summary>The highway joining the zones along the south edge.</summary>
+        /// <summary>The highway joining the zones along the south edge (it reaches zone 1 at its east lane).</summary>
         public static float SouthHighwayZ => BottomZ - 15f;
 
-        /// <summary>Walkable ground (x, z, width, depth) with a margin around zones and highways.</summary>
-        public static Rect WorldRect
+        /// <summary>Ground of zone 1.</summary>
+        public static Rect Zone1Rect => Rect.MinMaxRect(Zone1West, Zone1South, Zone1East, Zone1North);
+
+        /// <summary>Ground of zones 2~4.</summary>
+        public static Rect EastLand => Rect.MinMaxRect(Zone1East, SouthHighwayZ - 20f,
+            Zones[Zones.Length - 1].X - FirstColumnX + SpotRadius + 21f, NorthHighwayZ + 20f);
+
+        /// <summary>Bounding box (x, z, width, depth) of the field ground.</summary>
+        public static Rect WorldRect => Rect.MinMaxRect(Zone1West, Zone1South, EastLand.xMax, Zone1North);
+
+        /// <summary>True if <paramref name="p"/> is on the field ground, at least <paramref name="margin"/> from the world's walls.</summary>
+        public static bool OnLand(Vector3 p, float margin)
         {
-            get
-            {
-                float west = Zones[0].X + FirstColumnX - SpotRadius - 21f;
-                float east = Zones[Zones.Length - 1].X - FirstColumnX + SpotRadius + 21f;
-                float south = SouthHighwayZ - 20f, north = NorthHighwayZ + 20f;
-                return new Rect(west, south, east - west, north - south);
-            }
+            var east = EastLand;
+            if (p.z > Zone1North - margin) return false;
+            if (p.x < Zone1East) return p.x >= Zone1West + margin && p.z >= Zone1South + margin;
+            return p.x <= east.xMax - margin && p.z >= east.yMin + margin;
         }
 
         /// <summary>The twelve towns in zone order (index 0 = 해오름 마을, the starting town).</summary>
@@ -201,20 +235,13 @@ namespace ProjectJ.Gameplay
         private static void EnsureLayout()
         {
             if (_rowZ != null) return;
-            float[] length = new float[Zones.Length];
-            float longest = 0f;
-            for (int z = 0; z < Zones.Length; z++)
-            {
-                foreach (int band in ZoneBands[z]) length[z] += band < 0 ? TownBand : RowCount(band) * SpotSpacing;
-                longest = Mathf.Max(longest, length[z]);
-            }
-            float bottom = TopZ - longest;
             var rows = new float[Regions.Length][];
             var towns = new List<TownSite>();
-            for (int z = 0; z < Zones.Length; z++)
+            foreach (var position in Zone1Towns) towns.Add(new TownSite(TownNames[towns.Count], 0, position));
+            for (int z = 1; z < Zones.Length; z++)
             {
                 var zone = Zones[z];
-                float start = zone.SouthToNorth ? bottom : TopZ;
+                float start = zone.SouthToNorth ? BottomZ : TopZ;
                 float dir = zone.SouthToNorth ? 1f : -1f; // z change per metre of progress
                 float s = 0f;
                 foreach (int band in ZoneBands[z])
@@ -232,7 +259,6 @@ namespace ProjectJ.Gameplay
                     s += count * SpotSpacing;
                 }
             }
-            _bottomZ = bottom;
             _towns = towns;
             _rowZ = rows;
         }
@@ -262,25 +288,73 @@ namespace ProjectJ.Gameplay
 
         public static int ZoneOf(int level) => Regions[RegionOf(level)].Zone;
 
-        /// <summary>The zone whose strip is nearest to <paramref name="p"/> (by x).</summary>
+        /// <summary>Zone 1 west of its east edge; otherwise the zone strip nearest to <paramref name="p"/> (by x).</summary>
         public static int ZoneAt(Vector3 p)
         {
-            int best = 0;
-            for (int z = 1; z < Zones.Length; z++)
+            if (p.x < Zone1East) return 0;
+            int best = 1;
+            for (int z = 2; z < Zones.Length; z++)
                 if (Mathf.Abs(p.x - Zones[z].X) < Mathf.Abs(p.x - Zones[best].X)) best = z;
             return best;
         }
 
-        public static float LaneXOf(int zone) => Zones[zone].X + LaneOffsetX;
+        /// <summary>The zone's north–south lane that joins the highways.</summary>
+        public static float LaneXOf(int zone) => zone == 0 ? Zone1EastLaneX : Zones[zone].X + LaneOffsetX;
+
+        /// <summary>The lane a town at <paramref name="center"/> opens onto (zone 1: the first one east of it).</summary>
+        public static float TownLaneX(Vector3 center)
+        {
+            int zone = ZoneAt(center);
+            if (zone != 0) return LaneXOf(zone);
+            foreach (float x in Zone1Lanes)
+                if (x > center.x + 0.5f) return x;
+            return Zone1EastLaneX;
+        }
 
         /// <summary>North–south lane of the first zone (kept for callers that only know one lane).</summary>
         public static float LaneX => LaneXOf(0);
+
+        public static float Zone1ColumnX(int column) => Zone1West + Zone1ColumnSpacing * (column + 0.5f);
+
+        public static float Zone1RowZ(int row) => Zone1North - Zone1RowSpacing * (row + 0.5f);
+
+        /// <summary>
+        /// Zone-1 cell of a level: Lv.1~6 run west along the north row, then the columns snake up and down going east, so
+        /// each level is next to the one before and Lv.30 ends beside zone 2's start.
+        /// </summary>
+        private static void Zone1Cell(int level, out int column, out int row)
+        {
+            if (level <= Zone1Columns)
+            {
+                column = Zone1Columns - level;
+                row = 0;
+                return;
+            }
+            int k = level - Zone1Columns - 1, perColumn = Zone1Rows - 1;
+            column = k / perColumn;
+            row = column % 2 == 0 ? 1 + k % perColumn : Zone1Rows - 1 - k % perColumn;
+        }
+
+        /// <summary>The zone-1 level whose 250 × 300 m cell holds <paramref name="p"/> (clamped to the zone).</summary>
+        private static int Zone1LevelAt(Vector3 p)
+        {
+            int column = Mathf.Clamp(Mathf.FloorToInt((p.x - Zone1West) / Zone1ColumnSpacing), 0, Zone1Columns - 1);
+            int row = Mathf.Clamp(Mathf.FloorToInt((Zone1North - p.z) / Zone1RowSpacing), 0, Zone1Rows - 1);
+            if (row == 0) return Zone1Columns - column;
+            int perColumn = Zone1Rows - 1;
+            return Zone1Columns + 1 + column * perColumn + (column % 2 == 0 ? row - 1 : Zone1Rows - 1 - row);
+        }
 
         public static Vector3 PositionOf(int level)
         {
             EnsureLayout();
             level = Mathf.Clamp(level, MinLevel, MaxLevel);
             int r = RegionOf(level);
+            if (Regions[r].Zone == 0)
+            {
+                Zone1Cell(level, out int column, out int cellRow);
+                return new Vector3(Zone1ColumnX(column), 0f, Zone1RowZ(cellRow));
+            }
             int offset = level - Regions[r].MinLevel;
             int row = offset / Columns, col = offset % Columns;
             float zx = Zones[Regions[r].Zone].X;
@@ -288,17 +362,36 @@ namespace ProjectJ.Gameplay
             return new Vector3(x, 0f, _rowZ[r][Mathf.Min(row, _rowZ[r].Length - 1)]);
         }
 
-        /// <summary>East–west lane just north of a spot row (half-way to the next row).</summary>
-        public static float LaneZNorthOf(int level) => PositionOf(level).z + SpotSpacing * 0.5f;
+        public static float RadiusOf(int level) => ZoneOf(level) == 0 ? Zone1SpotRadius : SpotRadius;
 
-        /// <summary>The gate a town (or any safe circle) is left by: the side facing its zone lane.</summary>
+        /// <summary>A hunt that kills farther than this from the spot centre has wandered off the spot.</summary>
+        public static float OffSpotDistance(int level) => ZoneOf(level) == 0 ? Zone1SpotRadius : SpotSpacing * 0.5f;
+
+        /// <summary>Monster pack centres relative to the spot centre (zone 1: one in the middle and five around it).</summary>
+        public static Vector3[] PackOffsets(int level)
+        {
+            if (ZoneOf(level) != 0) return SinglePack;
+            if (_zone1Packs != null) return _zone1Packs;
+            var packs = new Vector3[6];
+            for (int i = 1; i < packs.Length; i++)
+            {
+                float a = (90f + 72f * (i - 1)) * Mathf.Deg2Rad;
+                packs[i] = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * PackSpacing;
+            }
+            return _zone1Packs = packs;
+        }
+
+        /// <summary>East–west lane just north of a spot row.</summary>
+        public static float LaneZNorthOf(int level) => PositionOf(level).z + (ZoneOf(level) == 0 ? Zone1RowLane : SpotSpacing * 0.5f);
+
+        /// <summary>The gate a town (or any safe circle) is left by: the side facing its lane.</summary>
         public static Vector3 GateOf(Vector3 center, float radius) =>
             new Vector3(center.x, 0f, center.z) + GateDirection(center) * (radius + 1.5f);
 
-        /// <summary>Direction from a town's centre to its gate (towards the zone lane; south when on the lane).</summary>
+        /// <summary>Direction from a town's centre to its gate (towards its lane; south when on the lane).</summary>
         public static Vector3 GateDirection(Vector3 center)
         {
-            float lane = LaneXOf(ZoneAt(center));
+            float lane = TownLaneX(center);
             return lane > center.x + 0.5f ? Vector3.right : lane < center.x - 0.5f ? Vector3.left : Vector3.back;
         }
 
@@ -306,12 +399,24 @@ namespace ProjectJ.Gameplay
         public static bool OnLane(Vector3 p, float margin)
         {
             EnsureLayout();
-            if (Mathf.Abs(p.z - NorthHighwayZ) < margin || Mathf.Abs(p.z - SouthHighwayZ) < margin) return true;
+            if (Mathf.Abs(p.z - NorthHighwayZ) < margin) return true;
+            if (Mathf.Abs(p.z - SouthHighwayZ) < margin && p.x > Zone1EastLaneX - margin) return true;
             int zone = ZoneAt(p);
-            if (Mathf.Abs(p.x - LaneXOf(zone)) < margin && p.z < NorthHighwayZ + margin && p.z > SouthHighwayZ - margin) return true;
             foreach (var town in _towns)
-                if (town.Zone == zone && Mathf.Abs(p.z - town.Position.z) < margin && p.x > town.Position.x && p.x < LaneXOf(zone) + margin)
+                if (town.Zone == zone && Mathf.Abs(p.z - town.Position.z) < margin && p.x > town.Position.x &&
+                    p.x < TownLaneX(town.Position) + margin)
                     return true;
+            if (zone == 0)
+            {
+                float bottom = Zone1RowZ(Zone1Rows - 1) + Zone1RowLane;
+                if (p.z < NorthHighwayZ + margin && p.z > bottom - margin)
+                    foreach (float x in Zone1Lanes)
+                        if (Mathf.Abs(p.x - x) < margin) return true;
+                for (int row = 0; row < Zone1Rows; row++)
+                    if (Mathf.Abs(p.z - (Zone1RowZ(row) + Zone1RowLane)) < margin) return true;
+                return false;
+            }
+            if (Mathf.Abs(p.x - LaneXOf(zone)) < margin && p.z < NorthHighwayZ + margin && p.z > SouthHighwayZ - margin) return true;
             for (int r = 0; r < Regions.Length; r++)
             {
                 if (Regions[r].Zone != zone) continue;
@@ -336,8 +441,8 @@ namespace ProjectJ.Gameplay
 
         /// <summary>
         /// Walking route between two points that never crosses another spot: leave the current spot northwards to its
-        /// lane (or the town by its gate), take the zone lane — and a highway when the target is in another zone — then
-        /// the target's row lane, then step into the target.
+        /// lane (or the town by its gate), take a north–south lane — and a highway when the target is in another zone —
+        /// then the target's row lane, then step into the target.
         /// </summary>
         public static List<Vector3> Route(Vector3 from, Vector3 to, IReadOnlyList<RouteTown> towns = null)
         {
@@ -398,21 +503,81 @@ namespace ProjectJ.Gameplay
                 entryZ = FreeZ(to, entryZone);
             }
 
-            float laneA = LaneXOf(exitZone), laneB = LaneXOf(entryZone);
-            Add(laneA, exitZ);
-            if (exitZone != entryZone)
+            float laneA = fromTown >= 0 ? TownLaneX(towns[fromTown].Center) : LaneXOf(exitZone);
+            float laneB = toTown >= 0 ? TownLaneX(towns[toTown].Center) : LaneXOf(entryZone);
+            if (exitZone == 0 && entryZone == 0)
             {
-                float north = Mathf.Abs(NorthHighwayZ - exitZ) + Mathf.Abs(NorthHighwayZ - entryZ);
-                float south = Mathf.Abs(SouthHighwayZ - exitZ) + Mathf.Abs(SouthHighwayZ - entryZ);
-                float highway = north <= south ? NorthHighwayZ : SouthHighwayZ;
-                Add(laneA, highway);
-                Add(laneB, highway);
+                // Zone 1: any lane will do for spots, but a town is only entered and left along its own lane.
+                if (fromTown < 0 && toTown < 0) laneA = laneB = BestZone1Lane(from.x, to.x);
+                else if (fromTown < 0) laneA = laneB;
+                else if (toTown < 0) laneB = laneA;
+                Add(laneA, exitZ);
+                if (Mathf.Abs(laneA - laneB) > 0.5f)
+                {
+                    float across = NearestZone1RowLane(entryZ);
+                    Add(laneA, across);
+                    Add(laneB, across);
+                }
+                Add(laneB, entryZ);
             }
-            Add(laneB, entryZ);
+            else
+            {
+                Add(laneA, exitZ);
+                // A zone-1 town off the east lane is joined to it along the nearest row lane.
+                if (exitZone == 0 && exitZone != entryZone && laneA < Zone1EastLaneX - 0.5f)
+                {
+                    exitZ = NearestZone1RowLane(exitZ);
+                    Add(laneA, exitZ);
+                    laneA = Zone1EastLaneX;
+                    Add(laneA, exitZ);
+                }
+                bool detour = entryZone == 0 && exitZone != entryZone && laneB < Zone1EastLaneX - 0.5f;
+                float joinLane = detour ? Zone1EastLaneX : laneB;
+                float joinZ = detour ? NearestZone1RowLane(entryZ) : entryZ;
+                if (exitZone != entryZone)
+                {
+                    float north = Mathf.Abs(NorthHighwayZ - exitZ) + Mathf.Abs(NorthHighwayZ - joinZ);
+                    float south = Mathf.Abs(SouthHighwayZ - exitZ) + Mathf.Abs(SouthHighwayZ - joinZ);
+                    float highway = north <= south ? NorthHighwayZ : SouthHighwayZ;
+                    Add(laneA, highway);
+                    Add(joinLane, highway);
+                }
+                Add(joinLane, joinZ);
+                if (detour)
+                {
+                    Add(laneB, joinZ);
+                    Add(laneB, entryZ);
+                }
+            }
             if (entryGate.HasValue) Add(entryGate.Value.x, entryGate.Value.z);
             else Add(to.x, entryZ);
             Add(to.x, to.z);
             return route;
+        }
+
+        private static float BestZone1Lane(float fromX, float toX)
+        {
+            float best = Zone1EastLaneX, bestLength = float.MaxValue;
+            foreach (float x in Zone1Lanes)
+            {
+                // Total east–west walk; among equals the lane nearer the target.
+                float length = Mathf.Abs(fromX - x) + Mathf.Abs(x - toX) * 1.001f;
+                if (length >= bestLength) continue;
+                bestLength = length;
+                best = x;
+            }
+            return best;
+        }
+
+        private static float NearestZone1RowLane(float z)
+        {
+            float best = Zone1RowZ(0) + Zone1RowLane;
+            for (int row = 1; row < Zone1Rows; row++)
+            {
+                float lane = Zone1RowZ(row) + Zone1RowLane;
+                if (Mathf.Abs(lane - z) < Mathf.Abs(best - z)) best = lane;
+            }
+            return best;
         }
 
         private static int TownIndex(Vector3 p, IReadOnlyList<RouteTown> towns)
@@ -429,6 +594,20 @@ namespace ProjectJ.Gameplay
         /// </summary>
         private static float FreeZ(Vector3 p, int zone)
         {
+            if (zone == 0)
+            {
+                // Level with a town: step past its edge first, so the walk across never runs through it.
+                foreach (var town in _towns)
+                    if (town.Zone == 0 && Mathf.Abs(p.z - town.Position.z) < TownRadius + 1.5f)
+                        return town.Position.z + (p.z >= town.Position.z ? TownRadius + 3f : -TownRadius - 3f);
+                // Only the north side of a zone-1 row has a lane.
+                for (int row = 0; row < Zone1Rows; row++)
+                {
+                    float z = Zone1RowZ(row);
+                    if (Mathf.Abs(p.z - z) < Zone1SpotRadius + 1.5f) return z + Zone1RowLane;
+                }
+                return p.z;
+            }
             for (int r = 0; r < Regions.Length; r++)
             {
                 if (Regions[r].Zone != zone) continue;
@@ -454,7 +633,8 @@ namespace ProjectJ.Gameplay
         /// </summary>
         public static bool InPvpArea(Vector3 p) =>
             p.x >= PvpZonesFromX ||
-            CombatantRegistry.FlatDistance(p, PositionOf(ProjectJ.Core.Combat.PvpRules.MinHostileLevel)) <= SpotRadius + PvpSpotMargin;
+            CombatantRegistry.FlatDistance(p, PositionOf(ProjectJ.Core.Combat.PvpRules.MinHostileLevel)) <=
+            RadiusOf(ProjectJ.Core.Combat.PvpRules.MinHostileLevel) + PvpSpotMargin;
 
         /// <summary>The spot whose centre is closest to <paramref name="p"/>.</summary>
         public static HuntingSpot NearestSpot(Vector3 p)
@@ -476,14 +656,23 @@ namespace ProjectJ.Gameplay
         }
 
         /// <summary>
-        /// 휴식 자리: the corner between four spots nearest to <paramref name="p"/> (half a spacing off the nearest spot centre
-        /// on both axes, ≈ 21 m from every spot centre) — beyond spawn radius + aggro range and the monsters' leash.
+        /// 휴식 자리, beyond spawn radius + aggro range. Zones 2~4: the corner between four spots nearest to
+        /// <paramref name="p"/> (≈ 21 m from every spot centre). Zone 1 (spots 250 m apart): just outside the nearest spot,
+        /// straight out from its centre — or where you are, if already farther.
         /// </summary>
         public static Vector3 RestPointNear(Vector3 p)
         {
             var nearest = NearestSpot(p);
-            float h = SpotSpacing * 0.5f;
             Vector3 c = nearest.Position, result = c;
+            if (ZoneOf(nearest.Level) == 0)
+            {
+                var outward = new Vector3(p.x - c.x, 0f, p.z - c.z);
+                float ring = Zone1SpotRadius + Zone1RestMargin;
+                if (outward.magnitude >= ring) return p;
+                var at = c + (outward.sqrMagnitude > 0.01f ? outward.normalized : Vector3.forward) * ring;
+                return new Vector3(at.x, p.y, at.z);
+            }
+            float h = SpotSpacing * 0.5f;
             float best = float.MaxValue;
             foreach (var (dx, dz) in new[] { (h, h), (-h, h), (h, -h), (-h, -h) })
             {
@@ -501,20 +690,27 @@ namespace ProjectJ.Gameplay
         /// <summary>North / south edge (z) of a region including its spots.</summary>
         public static void RegionBounds(int region, out float northZ, out float southZ)
         {
-            EnsureLayout();
             float max = float.MinValue, min = float.MaxValue;
-            foreach (float z in _rowZ[region])
+            for (int level = Regions[region].MinLevel; level <= Regions[region].MaxLevel; level++)
             {
+                float z = PositionOf(level).z;
                 max = Mathf.Max(max, z);
                 min = Mathf.Min(min, z);
             }
-            northZ = max + SpotRadius + 3f;
-            southZ = min - SpotRadius - 3f;
+            float pad = RadiusOf(Regions[region].MinLevel) + 3f;
+            northZ = max + pad;
+            southZ = min - pad;
         }
 
-        /// <summary>West / east edge (x) of a region's zone strip.</summary>
+        /// <summary>West / east edge (x) of a region's zone strip (zone 1: the whole square).</summary>
         public static void RegionSides(int region, out float westX, out float eastX)
         {
+            if (Regions[region].Zone == 0)
+            {
+                westX = Zone1West;
+                eastX = Zone1East;
+                return;
+            }
             float zx = Zones[Regions[region].Zone].X;
             westX = zx + FirstColumnX - SpotRadius - 3f;
             eastX = zx - FirstColumnX + SpotRadius + 3f;
@@ -560,7 +756,7 @@ namespace ProjectJ.Gameplay
         {
             foreach (var s in Spots)
             {
-                if (CombatantRegistry.FlatDistance(p, s.Position) > SpotRadius + 1.5f) continue;
+                if (CombatantRegistry.FlatDistance(p, s.Position) > RadiusOf(s.Level) + 1.5f) continue;
                 spot = s;
                 return true;
             }
@@ -568,11 +764,13 @@ namespace ProjectJ.Gameplay
             return false;
         }
 
-        /// <summary>Region whose band (in its zone strip) contains <paramref name="p"/> (−1 = none).</summary>
+        /// <summary>Region whose band (zone 1: whose spot cell) contains <paramref name="p"/> (−1 = none).</summary>
         public static int RegionAt(Vector3 p)
         {
+            if (p.x < Zone1East) return Zone1Rect.Contains(new Vector2(p.x, p.z)) ? RegionOf(Zone1LevelAt(p)) : -1;
             for (int r = 0; r < Regions.Length; r++)
             {
+                if (Regions[r].Zone == 0) continue;
                 RegionBounds(r, out float north, out float south);
                 RegionSides(r, out float west, out float east);
                 if (p.z <= north && p.z >= south && p.x >= west && p.x <= east) return r;

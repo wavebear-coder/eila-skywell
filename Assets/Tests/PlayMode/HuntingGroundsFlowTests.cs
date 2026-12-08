@@ -31,6 +31,7 @@ namespace ProjectJ.Tests.PlayMode
         public void TearDown()
         {
             GameSettings.AutoCombat = _autoBefore;
+            Time.timeScale = 1f;
             foreach (var go in SceneManager.GetActiveScene().GetRootGameObjects())
                 if (!_preexisting.Contains(go)) Object.Destroy(go);
         }
@@ -56,11 +57,11 @@ namespace ProjectJ.Tests.PlayMode
             {
                 var spawner = _boot.SpotSpawners[i];
                 int level = i + 1;
-                Assert.AreEqual(2, spawner.Units.Count);
+                Assert.AreEqual(level <= 30 ? 12 : 2, spawner.Units.Count, $"Lv.{level}: 1구역은 6무리");
                 foreach (var (unit, _) in spawner.Units)
                 {
                     Assert.AreEqual(level, unit.Data.Level);
-                    Assert.LessOrEqual(Vector3.Distance(unit.transform.position, HuntingGrounds.PositionOf(level)), HuntingGrounds.SpotRadius + 0.5f);
+                    Assert.LessOrEqual(Vector3.Distance(unit.transform.position, HuntingGrounds.PositionOf(level)), HuntingGrounds.RadiusOf(level) + 0.5f);
                 }
             }
             var lv5 = _boot.SpotSpawners[4].Units[0].unit;
@@ -98,7 +99,7 @@ namespace ProjectJ.Tests.PlayMode
             }
             Assert.AreEqual(90, labels, "every spot is drawn on the map");
             StringAssert.StartsWith("심연의 감시자", _boot.SpotDetail(90).Split('—')[1].Trim());
-            Assert.AreEqual("가시 덤불 Lv.14 — 덤불 늑대 Lv.14 ×2", _boot.SpotDetail(14), "tapping a spot names its monsters and level");
+            Assert.AreEqual("가시 덤불 Lv.14 — 덤불 늑대 Lv.14 ×12", _boot.SpotDetail(14), "tapping a spot names its monsters and level");
         }
 
         /// <summary>Map "이동": leaves the town by its gate (towards the zone lane), walks to the spot, stops on joystick input.</summary>
@@ -117,13 +118,15 @@ namespace ProjectJ.Tests.PlayMode
             bool? ended = null;
             player.TravelEnded += arrived => ended = arrived;
 
-            var target = HuntingGrounds.PositionOf(3);
-            Assert.IsTrue(_boot.BeginTravel(target, "이끼 들판 Lv.3", out var message));
-            StringAssert.Contains("이끼 들판 Lv.3", message);
+            var target = HuntingGrounds.PositionOf(1);
+            Assert.IsTrue(_boot.BeginTravel(target, "이끼 들판 Lv.1", out var message));
+            StringAssert.Contains("이끼 들판 Lv.1", message);
             Assert.IsTrue(player.IsTraveling);
             Assert.AreEqual(target.z, player.TravelDestination.z, 0.01f);
-            float until = Time.time + 30f; // ~100 m on the wider map
+            Time.timeScale = 4f;
+            float until = Time.time + 90f; // ~300 m of lanes on the 1500 m zone
             while (ended == null && Time.time < until) yield return null;
+            Time.timeScale = 1f;
             Assert.AreEqual(true, ended, "arrived");
             Assert.Less(CombatantRegistry.FlatDistance(player.transform.position, target), 1.5f);
             Assert.IsFalse(player.IsTraveling);
@@ -137,6 +140,51 @@ namespace ProjectJ.Tests.PlayMode
             player.InputOverride = null;
             Assert.IsFalse(player.IsTraveling, "the joystick takes over");
             Assert.AreEqual(false, ended);
+        }
+
+        [UnityTest]
+        public IEnumerator Zone1Monsters_AreCreatedOnApproach_AndReused()
+        {
+            yield return Boot(activeRange: 55f);
+            yield return new WaitForSeconds(0.7f);
+            var spot = _boot.SpotSpawners[20]; // Lv.21, hundreds of metres away
+            Assert.AreEqual(0, spot.Units.Count, "not created yet");
+
+            PrototypeBootstrap.Player.Teleport(HuntingGrounds.PositionOf(21));
+            yield return new WaitForSeconds(0.7f);
+            Assert.AreEqual(12, spot.Units.Count);
+            var first = spot.Units[0].unit;
+
+            PrototypeBootstrap.Player.Teleport(HuntingGrounds.PositionOf(1));
+            yield return new WaitForSeconds(0.7f);
+            Assert.IsFalse(first.gameObject.activeSelf);
+            PrototypeBootstrap.Player.Teleport(HuntingGrounds.PositionOf(21));
+            yield return new WaitForSeconds(0.7f);
+            Assert.AreEqual(12, spot.Units.Count);
+            Assert.AreSame(first, spot.Units[0].unit);
+            Assert.IsTrue(first.gameObject.activeSelf);
+        }
+
+        [UnityTest]
+        public IEnumerator Decor_OnlyTheChunksAroundThePlayerAreActive()
+        {
+            var decor = new GameObject("Decor").AddComponent<FieldDecor>();
+            var here = new Vector3(-700f, 0f, -700f);
+            decor.Show(here);
+            Assert.AreEqual(9, decor.Chunks.Count);
+            var home = decor.Chunks[FieldDecor.ChunkOf(here)];
+            Assert.Greater(home.transform.childCount, 20);
+            foreach (Transform prop in home.transform) Assert.IsTrue(FieldDecor.Allowed(new Vector3(prop.position.x, 0f, prop.position.z)), prop.name);
+
+            decor.Show(new Vector3(300f, 0f, -100f));
+            Assert.IsFalse(home.activeSelf);
+            int active = 0;
+            foreach (var chunk in decor.Chunks.Values) if (chunk.activeSelf) active++;
+            Assert.AreEqual(9, active);
+            decor.Show(here);
+            Assert.AreSame(home, decor.Chunks[FieldDecor.ChunkOf(here)], "reused");
+            Assert.IsTrue(home.activeSelf);
+            yield return null;
         }
 
         [UnityTest]

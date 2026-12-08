@@ -26,7 +26,8 @@ namespace ProjectJ.Gameplay
     /// </summary>
     public sealed class FieldPlayerSpawner : MonoBehaviour
     {
-        public const float NearSpot = HuntingGrounds.SpotRadius + 20f;
+        /// <summary>Field players show up once you are this close to a spot centre.</summary>
+        public static float NearSpotOf(int level) => HuntingGrounds.RadiusOf(level) + 20f;
         public const float DespawnRange = 90f;
         public const float RespawnDelay = 45f;
         public const float CorpseTime = 4f;
@@ -124,7 +125,7 @@ namespace ProjectJ.Gameplay
 
             if (boot.InInstance) return;
             var spot = HuntingGrounds.NearestSpot(p);
-            if (CombatantRegistry.FlatDistance(p, spot.Position) > NearSpot) return;
+            if (CombatantRegistry.FlatDistance(p, spot.Position) > NearSpotOf(spot.Level)) return;
             foreach (var s in _slots)
                 if (s.Level == spot.Level && s.SpotPos == spot.Position) return;
             AddSlot(boot, spot, false);
