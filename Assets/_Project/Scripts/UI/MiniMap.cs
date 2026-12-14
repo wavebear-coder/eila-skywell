@@ -25,6 +25,9 @@ namespace ProjectJ.UI
         private readonly float _dotSize;
         private readonly List<Image> _dotPool = new List<Image>();
         private readonly List<RectTransform> _labels = new List<RectTransform>();
+        private readonly List<bool> _labelEast = new List<bool>();
+        /// <summary>Labels of zones 2~4 (tiny spots, dense) appear only from this on-screen scale (UI units per metre).</summary>
+        private const float EastLabelScale = 1.3f;
         private float _scale;
         private bool _built;
 
@@ -156,6 +159,7 @@ namespace ProjectJ.UI
             if (fitScale.HasValue) _scale = fitScale.Value;
             foreach (Transform child in _static) Object.Destroy(child.gameObject);
             _labels.Clear();
+            _labelEast.Clear();
 
             var w = boot.WorldRect;
             // The world layout isn't a rectangle (zone 1's square + the strip of zones 2~4).
@@ -197,6 +201,7 @@ namespace ProjectJ.UI
                 label.rectTransform.sizeDelta = new Vector2(300f, 40f);
                 label.rectTransform.anchoredPosition = new Vector2(at.x, at.z) * _scale;
                 _labels.Add(label.rectTransform);
+                _labelEast.Add(w == HuntingGrounds.WorldRect && a.Center.x > HuntingGrounds.Zone1East);
             }
             _built = true;
         }
@@ -243,8 +248,12 @@ namespace ProjectJ.UI
             _content.anchoredPosition = -new Vector2(focus.x, focus.z) * (_scale * zoom);
             var upright = Quaternion.Euler(0f, 0f, -yaw);
             var inverse = Vector3.one / zoom;
-            foreach (var l in _labels)
+            bool far = _scale * zoom < EastLabelScale;
+            for (int i = 0; i < _labels.Count; i++)
             {
+                var l = _labels[i];
+                bool on = !(far && _labelEast[i]);
+                if (l.gameObject.activeSelf != on) l.gameObject.SetActive(on);
                 l.localRotation = upright;
                 l.localScale = inverse;
             }
@@ -301,8 +310,11 @@ namespace ProjectJ.UI
     /// Touch / mouse gestures of the world map: one finger or the left button drags (pan), two fingers pinch (zoom), the mouse
     /// wheel zooms; a press that never moves past the slop is a tap. All points are reported relative to the viewport centre.
     /// </summary>
-    internal sealed class MapGestures : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IDragHandler, IScrollHandler
+    internal sealed class MapGestures : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IPointerClickHandler, IDragHandler, IScrollHandler
     {
+        /// <summary>Swallows the click: otherwise it bubbles to the dimmed backdrop's "close" button and a tap closes the map.</summary>
+        public void OnPointerClick(PointerEventData e) { }
+
         private readonly Dictionary<int, Vector2> _pointers = new Dictionary<int, Vector2>();
         private RectTransform _area;
         private Vector2 _start, _last;

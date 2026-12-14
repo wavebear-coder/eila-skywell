@@ -76,6 +76,10 @@ namespace ProjectJ.Tests.PlayMode
                 Assert.GreaterOrEqual(corners[0].y, c[0].y - 0.5f, name + " bottom");
                 Assert.LessOrEqual(corners[2].y, c[2].y + 0.5f, name + " top");
             }
+            // A tap on the map is handled by the map itself; it must not bubble to the backdrop's close button.
+            Assert.AreEqual(map.gameObject,
+                UnityEngine.EventSystems.ExecuteEvents.GetEventHandler<UnityEngine.EventSystems.IPointerClickHandler>(map.gameObject));
+
             // Header sits above the map instead of over its top rows.
             var title = (RectTransform)world.transform.Find("Title");
             var mapCorners = new Vector3[4];
