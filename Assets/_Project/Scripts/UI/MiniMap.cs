@@ -291,6 +291,7 @@ namespace ProjectJ.UI
                 l.localScale = inverse;
             }
             _north.rectTransform.localRotation = upright;
+            _north.rectTransform.anchoredPosition = new Vector2(0f, Mathf.Min(Root.rect.width, Root.rect.height) * 0.5f - _dotSize * 2f);
             _player.rectTransform.sizeDelta = Vector2.one * (_dotSize * 2.4f / zoom);
         }
 
@@ -690,7 +691,7 @@ namespace ProjectJ.UI
             float radius = 0f;
             foreach (var a in boot.MapAreas()) if (!a.Safe && a.InnerRadius <= 0f) radius = Mathf.Max(radius, a.Radius);
             var size = _world.Root.rect.size;
-            if (size.x < 100f || size.y < 100f) size = WorldMapSize;
+            if (size.x < 100f || size.y < 100f) size = WorldMapSize; // same "real size" test as Tick
             var view = new MapViewport(world, fit, size, radius > 0f ? radius : HuntingGrounds.Zone1SpotRadius);
             view.CenterOn(new Vector2(player.x, player.z), OpenScale);
             return view;
@@ -720,7 +721,7 @@ namespace ProjectJ.UI
             if (!IsWorldMapOpen) return;
             var p = player.transform.position;
             var mapSize = _world.Root.rect.size;
-            if (_view == null || _view.World != boot.WorldRect || (mapSize.x > 100f && (_view.Size - mapSize).sqrMagnitude > 1f))
+            if (_view == null || _view.World != boot.WorldRect || (mapSize.x >= 100f && mapSize.y >= 100f && (_view.Size - mapSize).sqrMagnitude > 1f))
                 _view = NewViewport(boot, p); // also when the screen was resized / rotated
             if (!_world.IsBuilt) _world.Build(boot, WorldBuildScale);
             _world.Zoom = _view.Scale / WorldBuildScale;
