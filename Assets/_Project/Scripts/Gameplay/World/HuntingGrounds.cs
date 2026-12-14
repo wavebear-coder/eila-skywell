@@ -412,7 +412,8 @@ namespace ProjectJ.Gameplay
             {
                 var o = obstacles[i];
                 // An end point inside a circle (the spot it walks to / from) doesn't block that circle.
-                if ((a - o.Center).magnitude < o.Radius - RouteMargin || (b - o.Center).magnitude < o.Radius - RouteMargin) continue;
+                // The margin band (R..R+margin) counts as inside, otherwise the way back out of it keeps hitting the same circle.
+                if ((a - o.Center).magnitude < o.Radius || (b - o.Center).magnitude < o.Radius) continue;
                 float t = len2 > 0.0001f ? Mathf.Clamp01(Vector2.Dot(o.Center - a, ab) / len2) : 0f;
                 if ((a + ab * t - o.Center).magnitude >= o.Radius) continue;
                 if (t < hitT)

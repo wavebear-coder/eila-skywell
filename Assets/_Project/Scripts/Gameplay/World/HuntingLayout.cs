@@ -254,6 +254,7 @@ namespace ProjectJ.Gameplay
             var bounds = zone.Bounds;
             for (int i = 0; i < count; i++)
             {
+                p[i] = zone.Center;
                 for (int tries = 0; tries < 200; tries++)
                 {
                     var c = new Vector2(Mathf.Lerp(bounds.xMin, bounds.xMax, (float)rng.NextDouble()),
@@ -394,6 +395,7 @@ namespace ProjectJ.Gameplay
             var target = zoneSpots[Mathf.Clamp(level - shape.FirstLevel, 0, zoneSpots.Length - 1)];
             Vector2 best = target.Position + Vector2.left * (target.Radius + townRadius + TownClearance);
             float bestScore = float.MaxValue;
+            bool found = false;
             for (float dist = target.Radius + townRadius + TownClearance; dist <= target.Radius + townRadius + 260f; dist += 8f)
                 for (int a = 0; a < 72; a++)
                 {
@@ -413,7 +415,10 @@ namespace ProjectJ.Gameplay
                     if (score >= bestScore) continue;
                     bestScore = score;
                     best = c;
+                    found = true;
                 }
+            if (!found)
+                Debug.LogWarning($"[HuntingLayout] zone {zone + 1} Lv.{level}: no free town position, using the unchecked fallback");
             var gate = target.Position - best;
             return new LayoutTown(zone, level, best, gate.sqrMagnitude > 0.01f ? gate.normalized : Vector2.right);
         }

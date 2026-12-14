@@ -386,5 +386,19 @@ namespace ProjectJ.Tests.EditMode
                     Assert.Greater(CombatantRegistry.FlatDistance(Vector3.Lerp(points[i - 1], points[i], t), town),
                         HuntingGrounds.TownRadius, "around the town");
         }
+
+        [Test]
+        public void Route_FromSpotMarginBand_HasFewWaypoints()
+        {
+            // Standing just outside a spot's circle (inside the route margin band) must not zigzag around it.
+            for (int level = 1; level <= 90; level += 7)
+            {
+                float r = HuntingGrounds.RadiusOf(level);
+                var from = HuntingGrounds.PositionOf(level) + new Vector3(0f, 0f, r + 3f);
+                var to = HuntingGrounds.PositionOf(level < 90 ? level + 1 : level - 1);
+                var route = HuntingGrounds.Route(from, to);
+                Assert.LessOrEqual(route.Count, 8, $"Lv.{level} waypoints");
+            }
+        }
     }
 }
