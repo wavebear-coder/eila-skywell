@@ -220,9 +220,19 @@ namespace ProjectJ.UI
                 _labelBox.Add(new Vector2(a.Name.Length * size * 0.75f + 10f, size * 1.3f)); // on-screen size (the label is counter-scaled)
                 ranks.Add(a.Safe ? 0 : a.Radius <= 0f ? 1 : 2);
             }
+            // Name labels (rank 1) were added region names first, zone names last: zone names win an overlap, else a region
+            // name near a zone's top edge hid the zone name (2구역 missing on the whole map).
             for (int rank = 0; rank <= 2; rank++)
-                for (int i = 0; i < ranks.Count; i++)
-                    if (ranks[i] == rank) _labelOrder.Add(i);
+                if (rank == 1)
+                {
+                    for (int i = ranks.Count - 1; i >= 0; i--)
+                        if (ranks[i] == rank) _labelOrder.Add(i);
+                }
+                else
+                {
+                    for (int i = 0; i < ranks.Count; i++)
+                        if (ranks[i] == rank) _labelOrder.Add(i);
+                }
             _built = true;
         }
 
