@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using ProjectJ.Gameplay;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using static ProjectJ.UI.HudKit;
 
@@ -30,8 +31,10 @@ namespace ProjectJ.UI
         public RectTransform Root { get; }
         /// <summary>North stays up instead of turning with the camera (the world map: the whole continent fits better).</summary>
         public bool NorthUp;
-        /// <summary>UI units per metre.</summary>
+        /// <summary>UI units per metre the layer was built at.</summary>
         public float Scale => _scale;
+        /// <summary>Magnification of the built layer (1 = as built); dots, labels and the player arrow are counter-scaled.</summary>
+        public float Zoom = 1f;
 
         public MapView(Transform parent, string name, Vector2 size, float scale, float dotSize)
         {
@@ -65,7 +68,7 @@ namespace ProjectJ.UI
 
         public bool IsBuilt => _built;
 
-        /// <summary>The next <see cref="Build"/> call is wanted again (the scale is about to change).</summary>
+        /// <summary>The next <see cref="Build"/> call is wanted again (the areas may have changed).</summary>
         public void Invalidate() => _built = false;
 
         private Image _highlight;
@@ -74,20 +77,28 @@ namespace ProjectJ.UI
         private System.Action _popupAction, _instantAction;
         private GameObject _instantButton;
         private RectTransform _moveRect;
+        private MapArea _popupArea;
+        private IReadOnlyList<MapArea> _areas = new List<MapArea>();
         private const float PopupWidth = 520f, PopupHeight = 160f;
 
+        /// <summary>Areas drawn by the last <see cref="Build"/> (the world map's tap targets).</summary>
+        public IReadOnlyList<MapArea> Areas => _areas;
+
         /// <summary>
-        /// Small panel standing just above <paramref name="area"/> on screen (kept upright like the labels) with
-        /// <paramref name="text"/>, a "걸어서 이동" button (<paramref name="onMove"/>) and — when <paramref name="onInstant"/>
+        /// Small panel beside <paramref name="area"/> (kept fully inside the viewport, under the area near the top edge)
+        /// with <paramref name="text"/>, a "걸어서 이동" button (<paramref name="onMove"/>) and — when <paramref name="onInstant"/>
         /// is given — a "즉시 이동" button labelled <paramref name="instantLabel"/>.
         /// </summary>
-        public void ShowPopup(MapArea area, string text, System.Action onMove, System.Action onInstant = null, string instantLabel = null)
+        public void ShowPopup(MapArea area, string text, MapViewport view, System.Action onMove, System.Action onInstant = null, string instantLabel = null)
         {
             if (_popup == null)
             {
-                var bg = NewImage("Popup", _content, new Color(0.08f, 0.09f, 0.12f, 0.94f));
+                var bg = NewImage("Popup", Root, new Color(0.08f, 0.09f, 0.12f, 0.94f));
+                var block = bg.gameObject.AddComponent<Button>(); // swallows presses: the map underneath isn't tapped or dragged
+                block.transition = Selectable.Transition.None;
                 _popup = bg.rectTransform;
                 _popup.anchorMin = _popup.anchorMax = new Vector2(0.5f, 0.5f);
+                _popup.pivot = Vector2.zero;
                 _popup.sizeDelta = new Vector2(PopupWidth, PopupHeight);
                 _popupText = NewText("Text", _popup, 26, TextAnchor.MiddleCenter);
                 _popupText.rectTransform.anchorMin = new Vector2(0f, 0.5f);
@@ -109,8 +120,8 @@ namespace ProjectJ.UI
                 instant.label.supportRichText = true;
                 _instantLabel = instant.label;
                 _instantButton = instant.background.gameObject;
-                _labels.Add(_popup);
             }
+            _popupArea = area;
             _popupAction = onMove;
             _instantAction = onInstant;
             _popupText.text = text;
@@ -118,12 +129,18 @@ namespace ProjectJ.UI
             _instantButton.SetActive(instantOn);
             if (instantOn) _instantLabel.text = instantLabel ?? "즉시 이동";
             _moveRect.anchoredPosition = new Vector2(instantOn ? -115f : 0f, 12f);
-            // Pivot below the panel so it floats over the area's top edge whatever the map rotation.
-            _popup.pivot = new Vector2(0.5f, -(area.Radius * _scale * 0.6f + 6f) / PopupHeight);
-            _popup.anchoredPosition = new Vector2(area.Center.x, area.Center.z) * _scale;
-            _popup.localRotation = Quaternion.Euler(0f, 0f, -_rotor.localEulerAngles.z);
             _popup.gameObject.SetActive(true);
             _popup.SetAsLastSibling();
+            RefreshPopup(view);
+        }
+
+        /// <summary>Re-places the popup after a pan / zoom so it follows its area and stays fully on screen.</summary>
+        public void RefreshPopup(MapViewport view)
+        {
+            if (_popup == null || !_popup.gameObject.activeSelf) return;
+            Vector2 centre = view.ToView(new Vector2(_popupArea.Center.x, _popupArea.Center.z));
+            _popup.anchoredPosition = MapViewport.PlacePopup(centre, _popupArea.Radius * view.Scale,
+                new Vector2(PopupWidth, PopupHeight), view.Size);
         }
 
         public void HidePopup()
@@ -133,14 +150,12 @@ namespace ProjectJ.UI
             _instantAction = null;
         }
 
-        /// <summary>Draws the static layer once the bootstrap (and its areas) exist. With <paramref name="onAreaTap"/>, areas
-        /// that have a <see cref="MapArea.Detail"/> become tappable.</summary>
-        public void Build(PrototypeBootstrap boot, float? fitScale = null, System.Action<MapArea> onAreaTap = null)
+        /// <summary>Draws the static layer once the bootstrap (and its areas) exist.</summary>
+        public void Build(PrototypeBootstrap boot, float? fitScale = null)
         {
             if (fitScale.HasValue) _scale = fitScale.Value;
             foreach (Transform child in _static) Object.Destroy(child.gameObject);
             _labels.Clear();
-            if (_popup != null) _labels.Add(_popup);
 
             var w = boot.WorldRect;
             // The world layout isn't a rectangle (zone 1's square + the strip of zones 2~4).
@@ -153,6 +168,7 @@ namespace ProjectJ.UI
             }
 
             var areas = boot.MapAreas();
+            _areas = areas;
             // Rings first, each "cut" with ground colour, so smaller areas drawn later stay visible on top.
             foreach (var a in areas)
             {
@@ -163,20 +179,14 @@ namespace ProjectJ.UI
             foreach (var a in areas)
             {
                 if (a.InnerRadius > 0f) continue;
-                var disc = Circle(a.Center, a.Radius, Fade(a.Color, a.Safe ? 0.45f : 0.3f), PlaceholderSprites.Disc);
+                Circle(a.Center, a.Radius, Fade(a.Color, a.Safe ? 0.45f : 0.3f), PlaceholderSprites.Disc);
                 if (a.Safe) Circle(a.Center, a.Radius, a.Color, PlaceholderSprites.Ring);
-                if (onAreaTap == null || a.Detail == null) continue;
-                disc.raycastTarget = true;
-                var area = a;
-                var button = disc.gameObject.AddComponent<Button>();
-                button.transition = Selectable.Transition.None;
-                button.onClick.AddListener(() => onAreaTap(area));
             }
             foreach (var a in areas)
             {
                 // Ring labels sit on the band (east side); disc labels in the middle.
                 Vector3 at = a.InnerRadius > 0f ? a.Center + new Vector3((a.Radius + a.InnerRadius) * 0.5f, 0f, 0f) : a.Center;
-                // Spot labels shrink with the map so 90 of them stay readable; towns and region names stay larger.
+                // Labels are counter-scaled against the zoom, so they keep this one size at every zoom level.
                 int size = a.Safe ? Mathf.RoundToInt(_dotSize * 1.6f)
                     : a.Radius > 0f ? Mathf.Clamp(Mathf.RoundToInt(a.Radius * _scale * 0.95f), 12, Mathf.RoundToInt(_dotSize * 1.7f))
                     : Mathf.RoundToInt(_dotSize * 1.5f);
@@ -222,16 +232,31 @@ namespace ProjectJ.UI
             rt.sizeDelta = sizeMetres * _scale;
         }
 
-        /// <summary>Centres the map on <paramref name="focus"/> and refreshes dots and the player arrow.</summary>
-        public void Tick(Vector3 focus, PlayerController player, Combatant boss)
+        /// <summary>Centres the map on <paramref name="focus"/> at <see cref="Zoom"/>; labels keep their on-screen size.</summary>
+        public void ApplyView(Vector3 focus)
         {
             var cam = CameraFacing.Main;
             float yaw = cam != null && !NorthUp ? cam.transform.eulerAngles.y : 0f;
             _rotor.localRotation = Quaternion.Euler(0f, 0f, yaw);
-            _content.anchoredPosition = -new Vector2(focus.x, focus.z) * _scale;
+            float zoom = Mathf.Max(0.0001f, Zoom);
+            _content.localScale = Vector3.one * zoom;
+            _content.anchoredPosition = -new Vector2(focus.x, focus.z) * (_scale * zoom);
             var upright = Quaternion.Euler(0f, 0f, -yaw);
-            foreach (var l in _labels) l.localRotation = upright;
+            var inverse = Vector3.one / zoom;
+            foreach (var l in _labels)
+            {
+                l.localRotation = upright;
+                l.localScale = inverse;
+            }
             _north.rectTransform.localRotation = upright;
+            _player.rectTransform.sizeDelta = Vector2.one * (_dotSize * 2.4f / zoom);
+        }
+
+        /// <summary>Centres the map on <paramref name="focus"/> and refreshes dots and the player arrow.</summary>
+        public void Tick(Vector3 focus, PlayerController player, Combatant boss)
+        {
+            ApplyView(focus);
+            float zoom = Mathf.Max(0.0001f, Zoom);
 
             int used = 0;
             var all = CombatantRegistry.Combatants;
@@ -244,7 +269,7 @@ namespace ProjectJ.UI
                 bool isBoss = c == boss;
                 dot.color = c.Team == Team.Player ? AllyColor : c.Team == Team.Rival ? RivalColor : isBoss ? BossColor : MonsterColor;
                 var rt = dot.rectTransform;
-                rt.sizeDelta = Vector2.one * (isBoss ? _dotSize * 2.2f : _dotSize);
+                rt.sizeDelta = Vector2.one * ((isBoss ? _dotSize * 2.2f : _dotSize) / zoom);
                 Vector3 p = c.transform.position;
                 rt.anchoredPosition = new Vector2(p.x, p.z) * _scale;
                 if (!dot.enabled) dot.enabled = true;
@@ -273,18 +298,140 @@ namespace ProjectJ.UI
     }
 
     /// <summary>
-    /// Top-right minimap (follows the player, ~35 m radius). Tap it for the world map (whole field, legend).
-    /// Hidden during raids (the arena is a single room and the abandon button lives there).
+    /// Touch / mouse gestures of the world map: one finger or the left button drags (pan), two fingers pinch (zoom), the mouse
+    /// wheel zooms; a press that never moves past the slop is a tap. All points are reported relative to the viewport centre.
+    /// </summary>
+    internal sealed class MapGestures : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IDragHandler, IScrollHandler
+    {
+        private readonly Dictionary<int, Vector2> _pointers = new Dictionary<int, Vector2>();
+        private RectTransform _area;
+        private Vector2 _start, _last;
+        private bool _moved, _pinched;
+        private float _prevDistance;
+        private Vector2 _prevMid;
+
+        public System.Action<Vector2> Pan;           // viewport delta
+        public System.Action<Vector2, float> Zoom;   // viewport point, scale factor
+        public System.Action<Vector2> Tap;           // viewport point
+
+        /// <summary>Screen pixels a press may wander and still be a tap (at least Unity's own drag threshold).</summary>
+        public static float Slop => Mathf.Max(EventSystem.current != null ? EventSystem.current.pixelDragThreshold : 10f,
+            Mathf.Min(Screen.width, Screen.height) * 0.015f);
+
+        public void Init(RectTransform area) => _area = area;
+
+        // The map closed mid-press: no pointer-up arrives, so drop the stale state.
+        private void OnDisable()
+        {
+            _pointers.Clear();
+            _moved = _pinched = false;
+            _prevDistance = 0f;
+        }
+
+        private Vector2 Local(Vector2 screen, Camera cam)
+        {
+            RectTransformUtility.ScreenPointToLocalPointInRectangle(_area, screen, cam, out var local);
+            return local;
+        }
+
+        public void OnPointerDown(PointerEventData e)
+        {
+            if (_pointers.Count == 0)
+            {
+                _start = _last = e.position;
+                _moved = _pinched = false;
+            }
+            _pointers[e.pointerId] = e.position;
+            if (_pointers.Count == 2)
+            {
+                _pinched = true;
+                _prevDistance = 0f;
+            }
+        }
+
+        public void OnDrag(PointerEventData e)
+        {
+            if (!_pointers.ContainsKey(e.pointerId)) return; // a drag that started on the popup etc.
+            _pointers[e.pointerId] = e.position;
+            var cam = e.pressEventCamera;
+            if (_pointers.Count >= 2)
+            {
+                Pinch(cam);
+                return;
+            }
+            if (!_moved)
+            {
+                if (MapViewport.IsTap(_start, e.position, Slop)) return;
+                _moved = true; // from here it is a drag, never a tap
+            }
+            Pan?.Invoke(Local(e.position, cam) - Local(_last, cam));
+            _last = e.position;
+        }
+
+        private void Pinch(Camera cam)
+        {
+            Vector2 a = default, b = default;
+            int n = 0;
+            foreach (var p in _pointers.Values)
+            {
+                if (n == 0) a = p; else if (n == 1) b = p;
+                n++;
+            }
+            float distance = Vector2.Distance(a, b);
+            Vector2 mid = (a + b) * 0.5f;
+            if (_prevDistance > 1f && distance > 1f)
+            {
+                Vector2 midLocal = Local(mid, cam);
+                Zoom?.Invoke(midLocal, distance / _prevDistance);
+                Pan?.Invoke(midLocal - Local(_prevMid, cam));
+            }
+            _prevDistance = distance;
+            _prevMid = mid;
+        }
+
+        public void OnPointerUp(PointerEventData e)
+        {
+            if (!_pointers.Remove(e.pointerId)) return;
+            if (_pointers.Count == 0)
+            {
+                if (!_pinched && !_moved && MapViewport.IsTap(_start, e.position, Slop)) Tap?.Invoke(Local(e.position, e.pressEventCamera));
+                return;
+            }
+            // Pinch ended with one finger left: it keeps panning from where it is, and the gesture can no longer be a tap.
+            _moved = true;
+            _prevDistance = 0f;
+            foreach (var p in _pointers.Values) _last = p;
+        }
+
+        public void OnScroll(PointerEventData e)
+        {
+            float y = e.scrollDelta.y;
+            if (Mathf.Approximately(y, 0f)) return;
+            float notches = Mathf.Abs(y) >= 10f ? y / 120f : y * 0.25f; // wheel notches (legacy ±1, new input system ±120) or a trackpad
+            Zoom?.Invoke(Local(e.position, e.enterEventCamera), Mathf.Pow(1.25f, Mathf.Clamp(notches, -3f, 3f)));
+        }
+    }
+
+    /// <summary>
+    /// Top-right minimap (follows the player, ~35 m radius). Tap it for the world map: drag to pan, pinch / wheel to zoom,
+    /// tap a spot for its info and the move buttons. Hidden during raids (the arena is a single room).
     /// </summary>
     internal sealed class MiniMap
     {
         private const float MiniSize = HudTop.MapFrame - 6f;
         private const float MiniScale = 4.2f; // UI units per metre → ±36 m visible
-        private static readonly Vector2 WorldMapSize = new Vector2(1400f, 820f);
+        private static readonly Vector2 WorldMapSize = new Vector2(1400f, 800f);
+        /// <summary>The world map is drawn once at this UI-units-per-metre and then magnified (at most ~1.9x at the maximum zoom).</summary>
+        private const float WorldBuildScale = 6f;
+        /// <summary>Zoom when the map opens (UI units per metre): a few spots around the player.</summary>
+        private const float OpenScale = 2.4f;
+        private const string Hint = "끌어서 이동 · 두 손가락/휠로 확대 · 사냥터를 누르면 정보와 이동 버튼";
 
         private readonly MapView _mini, _world;
         private readonly GameObject _miniRoot, _worldRoot;
         private readonly Text _coords, _spotInfo;
+        private MapViewport _view;
+        private PlayerController _player;
 
         public bool IsWorldMapOpen => _worldRoot.activeSelf;
 
@@ -312,53 +459,123 @@ namespace ProjectJ.UI
             hint.color = new Color(1f, 1f, 1f, 0.7f);
             AddOutline(hint);
 
-            // World map overlay.
-            var dim = NewImage("WorldMap", canvas, new Color(0f, 0f, 0f, 0.6f));
+            // World map overlay: header row above the map, the map itself, legend row below — nothing covers the map.
+            var dim = NewImage("WorldMap", canvas, new Color(0f, 0f, 0f, 0.82f));
             Stretch(dim.rectTransform);
             _worldRoot = dim.gameObject;
             var closeAll = dim.gameObject.AddComponent<Button>();
             closeAll.targetGraphic = dim;
             closeAll.onClick.AddListener(() => SetWorldMapOpen(false));
 
-            _world = new MapView(dim.transform, "Map", WorldMapSize, 4f, 14f) { NorthUp = true };
+            const float mapY = -15f;
+            float top = mapY + WorldMapSize.y * 0.5f, bottom = mapY - WorldMapSize.y * 0.5f, half = WorldMapSize.x * 0.5f;
+            _world = new MapView(dim.transform, "Map", WorldMapSize, WorldBuildScale, 14f) { NorthUp = true };
             _world.Root.anchorMin = _world.Root.anchorMax = new Vector2(0.5f, 0.5f);
-            _world.Root.anchoredPosition = new Vector2(0f, -10f);
+            _world.Root.anchoredPosition = new Vector2(0f, mapY);
+            var gestures = _world.Root.gameObject.AddComponent<MapGestures>();
+            gestures.Init(_world.Root);
+            gestures.Pan = OnPan;
+            gestures.Zoom = OnZoom;
+            gestures.Tap = OnTap;
 
+            float headerY = top + 38f;
             var title = NewText("Title", dim.transform, 40, TextAnchor.MiddleLeft);
-            Anchor(title.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(-WorldMapSize.x * 0.5f + 180f, WorldMapSize.y * 0.5f - 45f),
-                new Vector2(300f, 60f)); // inside the map's top-left corner
+            Anchor(title.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(-half + 90f, headerY), new Vector2(180f, 60f));
             title.text = "지도";
             AddOutline(title);
-            var close = NewButton(dim.transform, "WorldMapClose", "닫기", 30, new Color(0.5f, 0.3f, 0.3f), () => SetWorldMapOpen(false));
-            Anchor(close.background.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(WorldMapSize.x * 0.5f - 90f, WorldMapSize.y * 0.5f - 45f),
-                new Vector2(140f, 56f));
 
-            var zoom = NewButton(dim.transform, "WorldMapZoom", "전체", 28, new Color(0.25f, 0.4f, 0.6f), ToggleZoom);
-            Anchor(zoom.background.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(WorldMapSize.x * 0.5f - 250f, WorldMapSize.y * 0.5f - 45f),
-                new Vector2(140f, 56f));
-            _zoomLabel = zoom.label;
+            _spotInfo = NewText("SpotInfo", dim.transform, 28, TextAnchor.MiddleCenter);
+            Anchor(_spotInfo.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(-170f, headerY), new Vector2(800f, 64f));
+            _spotInfo.horizontalOverflow = HorizontalWrapMode.Wrap;
+            _spotInfo.verticalOverflow = VerticalWrapMode.Truncate;
+            _spotInfo.resizeTextForBestFit = true;
+            _spotInfo.resizeTextMinSize = 14;
+            _spotInfo.resizeTextMaxSize = _spotInfo.fontSize;
+            _spotInfo.color = new Color(1f, 0.92f, 0.65f);
+            AddOutline(_spotInfo);
+
+            var close = NewButton(dim.transform, "WorldMapClose", "닫기", 30, new Color(0.5f, 0.3f, 0.3f), () => SetWorldMapOpen(false));
+            Anchor(close.background.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(half - 70f, headerY), new Vector2(140f, 56f));
+            var all = NewButton(dim.transform, "WorldMapAll", "전체", 28, new Color(0.25f, 0.4f, 0.6f), ShowAll);
+            Anchor(all.background.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(half - 230f, headerY), new Vector2(140f, 56f));
+            var mine = NewButton(dim.transform, "WorldMapMine", "내 위치", 28, new Color(0.25f, 0.5f, 0.35f), RecenterOnPlayer);
+            Anchor(mine.background.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(half - 390f, headerY), new Vector2(150f, 56f));
 
             var legend = NewText("Legend", dim.transform, 24, TextAnchor.MiddleLeft);
-            Anchor(legend.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -WorldMapSize.y * 0.5f - 30f), new Vector2(WorldMapSize.x, 40f));
+            Anchor(legend.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(-170f, bottom - 32f), new Vector2(WorldMapSize.x - 340f, 40f));
             legend.supportRichText = true;
             legend.text = "<color=#FFFFFF>▲ 나</color>    <color=#FF5A4D>● 몬스터</color>    <color=#66BFFF>● 동료</color>    " +
                           "<color=#FFD166>◎ 마을(안전 지대)</color>    색 영역 = 사냥터(위험 지대)";
             AddOutline(legend);
             _coords = NewText("Coords", dim.transform, 24, TextAnchor.MiddleRight);
-            Anchor(_coords.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(WorldMapSize.x * 0.5f - 160f, -WorldMapSize.y * 0.5f - 30f),
-                new Vector2(320f, 40f));
+            Anchor(_coords.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(half - 160f, bottom - 32f), new Vector2(320f, 40f));
             AddOutline(_coords);
 
-            _spotInfo = NewText("SpotInfo", dim.transform, 30, TextAnchor.MiddleCenter);
-            Anchor(_spotInfo.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, WorldMapSize.y * 0.5f - 45f), new Vector2(900f, 56f));
-            _spotInfo.color = new Color(1f, 0.92f, 0.65f);
-            AddOutline(_spotInfo);
-
+            _spotInfo.text = Hint;
             _worldRoot.SetActive(false);
         }
 
         /// <summary>Text currently shown for the tapped spot (empty when none).</summary>
         public string SpotInfo => _spotInfo.text;
+
+        // ---- gestures --------------------------------------------------------------------------------------------
+
+        private void ApplyView()
+        {
+            if (_view == null || !_world.IsBuilt) return;
+            _world.Zoom = _view.Scale / WorldBuildScale;
+            _world.ApplyView(new Vector3(_view.Focus.x, 0f, _view.Focus.y));
+            _world.RefreshPopup(_view);
+        }
+
+        private void OnPan(Vector2 delta)
+        {
+            if (_view == null) return;
+            _view.Pan(delta);
+            ApplyView();
+        }
+
+        private void OnZoom(Vector2 at, float factor)
+        {
+            if (_view == null) return;
+            _view.ZoomByAt(at, factor);
+            ApplyView();
+        }
+
+        /// <summary>A real tap (not a drag): the spot under it gets its info + popup, empty ground clears them.</summary>
+        private void OnTap(Vector2 at)
+        {
+            if (_view == null) return;
+            int hit = _view.HitTest(_world.Areas, _view.ToWorld(at));
+            if (hit >= 0) ShowSpot(_world.Areas[hit]);
+            else ClearSpot();
+        }
+
+        private void ClearSpot()
+        {
+            _spotInfo.text = Hint;
+            _world.Highlight(null);
+            _world.HidePopup();
+        }
+
+        /// <summary>Back to the player, zoom kept.</summary>
+        public void RecenterOnPlayer()
+        {
+            if (_view == null || _player == null) return;
+            var p = _player.transform.position;
+            _view.CenterOn(new Vector2(p.x, p.z));
+            ApplyView();
+        }
+
+        /// <summary>Whole zone 1 on one screen.</summary>
+        public void ShowAll()
+        {
+            if (_view == null) return;
+            _view.ShowAll();
+            ApplyView();
+        }
+
+        // ---- spots -----------------------------------------------------------------------------------------------
 
         private void ShowSpot(MapArea area)
         {
@@ -367,7 +584,7 @@ namespace ProjectJ.UI
             var boot = PrototypeBootstrap.Instance;
             Vector3 destination = boot != null ? Destination(boot, area) : area.Center;
             int cost = boot != null ? boot.InstantTravelCost(destination) : 0;
-            _world.ShowPopup(area, area.Detail.Replace(" — ", "\n"), () => TravelTo(area), () => InstantTo(area),
+            _world.ShowPopup(area, area.Detail.Replace(" — ", "\n"), _view, () => TravelTo(area), () => InstantTo(area),
                 $"즉시 이동\n<size=18><color=#FFE9A8>{cost:N0} 골드</color></size>");
         }
 
@@ -401,42 +618,37 @@ namespace ProjectJ.UI
             _toast?.Invoke(message, ok ? new Color(0.6f, 0.9f, 1f) : new Color(1f, 0.5f, 0.4f));
         }
 
-
-        /// <summary>True = the map is enlarged around the player (zone 1 is 1500 m across); false = the whole continent.</summary>
-        public bool IsWorldMapZoomed { get; private set; }
-
-        private readonly Text _zoomLabel;
-
-        public void ToggleZoom() => SetZoom(!IsWorldMapZoomed);
-
-        private void SetZoom(bool zoomed)
-        {
-            IsWorldMapZoomed = zoomed;
-            _zoomLabel.text = zoomed ? "전체" : "확대";
-            _world.Invalidate();
-            _world.Highlight(null);
-            _world.HidePopup();
-            _nextTick = 0f;
-        }
+        // ---- open / tick -----------------------------------------------------------------------------------------
 
         public void SetWorldMapOpen(bool open)
         {
-            if (open) SetZoom(true);
+            _view = null; // next tick builds a viewport centred on the player
+            _world.Invalidate();
             _nextTick = 0f; // draw immediately
             _worldRoot.SetActive(open);
-            _spotInfo.text = "사냥터나 마을을 누르면 정보와 이동 · 즉시 이동 버튼이 나옵니다";
-            _world.Highlight(null);
-            _world.HidePopup();
+            ClearSpot();
             if (open) _worldRoot.transform.SetAsLastSibling();
+        }
+
+        private MapViewport NewViewport(PrototypeBootstrap boot, Vector3 player)
+        {
+            var world = boot.WorldRect;
+            var fit = world == HuntingGrounds.WorldRect ? HuntingGrounds.Zone1Rect : world;
+            float radius = 0f;
+            foreach (var a in boot.MapAreas()) if (!a.Safe && a.InnerRadius <= 0f) radius = Mathf.Max(radius, a.Radius);
+            var view = new MapViewport(world, fit, WorldMapSize, radius > 0f ? radius : HuntingGrounds.Zone1SpotRadius);
+            view.CenterOn(new Vector2(player.x, player.z), OpenScale);
+            return view;
         }
 
         private float _nextTick;
 
-        /// <summary>Refreshes at 10 Hz (dots don't need 60 fps; this keeps canvas rebuilds cheap).</summary>
+        /// <summary>Refreshes at 10 Hz (dots don't need 60 fps; this keeps canvas rebuilds cheap). Pan / zoom apply at once.</summary>
         public void Tick(PlayerController player)
         {
             if (Time.unscaledTime < _nextTick) return;
             _nextTick = Time.unscaledTime + 0.1f;
+            _player = player;
             var boot = PrototypeBootstrap.Instance;
             bool raid = boot != null && boot.InInstance;
             bool show = boot != null && player != null && !raid;
@@ -451,27 +663,13 @@ namespace ProjectJ.UI
             _mini.Tick(player.transform.position, player, null);
 
             if (!IsWorldMapOpen) return;
-            var w = boot.WorldRect;
             var p = player.transform.position;
-            bool zoneOne = HuntingGrounds.ZoneAt(p) == 0;
-            // 확대: zone 1 across the panel; the narrow zones 2~4 a bit closer still.
-            float scale = !IsWorldMapZoomed ? FitScale(w)
-                : Mathf.Max(FitScale(w), zoneOne ? WorldMapSize.x / HuntingGrounds.Zone1Size * 0.97f : 1.5f);
-            if (!_world.IsBuilt || !Mathf.Approximately(_world.Scale, scale)) _world.Build(boot, scale, ShowSpot);
-            _world.Tick(IsWorldMapZoomed ? Focus(w, p, scale) : new Vector3(w.center.x, 0f, w.center.y), player, null);
+            if (_view == null || _view.World != boot.WorldRect) _view = NewViewport(boot, p);
+            if (!_world.IsBuilt) _world.Build(boot, WorldBuildScale);
+            _world.Zoom = _view.Scale / WorldBuildScale;
+            _world.Tick(new Vector3(_view.Focus.x, 0f, _view.Focus.y), player, null);
+            _world.RefreshPopup(_view);
             _coords.text = $"현재 위치  {boot.DescribeLocation(p, out _)}";
         }
-
-        /// <summary>The player, kept far enough inside the world that the panel isn't half empty.</summary>
-        private static Vector3 Focus(Rect world, Vector3 p, float scale)
-        {
-            float hx = WorldMapSize.x * 0.5f / scale, hz = (WorldMapSize.y - 90f) * 0.5f / scale;
-            float x = world.width <= hx * 2f ? world.center.x : Mathf.Clamp(p.x, world.xMin + hx, world.xMax - hx);
-            float z = world.height <= hz * 2f ? world.center.y : Mathf.Clamp(p.z, world.yMin + hz, world.yMax - hz);
-            return new Vector3(x, 0f, z);
-        }
-
-        /// <summary>Scale at which the whole (north-up) world rectangle fits the map panel.</summary>
-        private static float FitScale(Rect world) => Mathf.Min(WorldMapSize.x / world.width, (WorldMapSize.y - 90f) / world.height) * 0.97f;
     }
 }

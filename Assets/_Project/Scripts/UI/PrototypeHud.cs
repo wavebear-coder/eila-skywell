@@ -624,7 +624,7 @@ namespace ProjectJ.UI
             UpdateHurtVignette();
             _miniMap.Tick(_controller);
             var detectBoot = PrototypeBootstrap.Instance;
-            bool sidePanels = detectBoot != null && !detectBoot.InInstance;
+            bool sidePanels = detectBoot != null && !detectBoot.InInstance && !_miniMap.IsWorldMapOpen; // the world map covers them
             int sideTab = GameSettings.HudSideTab;
             _detection.Tick(_controller, sidePanels && sideTab == 2);
             _missionTracker.Tick(sidePanels && sideTab == 1);
