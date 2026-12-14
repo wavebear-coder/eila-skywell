@@ -26,6 +26,10 @@ namespace ProjectJ.UI
         private readonly List<Image> _dotPool = new List<Image>();
         private readonly List<RectTransform> _labels = new List<RectTransform>();
         private readonly List<bool> _labelEast = new List<bool>();
+        private readonly List<Vector2> _labelPos = new List<Vector2>(), _labelBox = new List<Vector2>();
+        /// <summary>Label indices, most important first (towns, then names, then spots): they win an overlap.</summary>
+        private readonly List<int> _labelOrder = new List<int>();
+        private readonly List<Rect> _placed = new List<Rect>();
         /// <summary>Labels of zones 2~4 (tiny spots, dense) appear only from this on-screen scale (UI units per metre).</summary>
         private const float EastLabelScale = 1.3f;
         private float _scale;
@@ -160,6 +164,10 @@ namespace ProjectJ.UI
             foreach (Transform child in _static) Object.Destroy(child.gameObject);
             _labels.Clear();
             _labelEast.Clear();
+            _labelPos.Clear();
+            _labelBox.Clear();
+            _labelOrder.Clear();
+            var ranks = new List<int>();
 
             var w = boot.WorldRect;
             // The world layout isn't a rectangle (zone 1's square + the strip of zones 2~4).
@@ -202,7 +210,13 @@ namespace ProjectJ.UI
                 label.rectTransform.anchoredPosition = new Vector2(at.x, at.z) * _scale;
                 _labels.Add(label.rectTransform);
                 _labelEast.Add(w == HuntingGrounds.WorldRect && a.Center.x > HuntingGrounds.Zone1East);
+                _labelPos.Add(label.rectTransform.anchoredPosition);
+                _labelBox.Add(new Vector2(a.Name.Length * size * 0.75f + 10f, size * 1.3f)); // on-screen size (the label is counter-scaled)
+                ranks.Add(a.Safe ? 0 : a.Radius <= 0f ? 1 : 2);
             }
+            for (int rank = 0; rank <= 2; rank++)
+                for (int i = 0; i < ranks.Count; i++)
+                    if (ranks[i] == rank) _labelOrder.Add(i);
             _built = true;
         }
 
@@ -249,10 +263,29 @@ namespace ProjectJ.UI
             var upright = Quaternion.Euler(0f, 0f, -yaw);
             var inverse = Vector3.one / zoom;
             bool far = _scale * zoom < EastLabelScale;
-            for (int i = 0; i < _labels.Count; i++)
+            Vector2 half = Root.rect.size * 0.5f, content = _content.anchoredPosition;
+            _placed.Clear();
+            for (int n = 0; n < _labels.Count; n++)
             {
+                int i = _labelOrder.Count == _labels.Count ? _labelOrder[n] : n;
                 var l = _labels[i];
                 bool on = !(far && _labelEast[i]);
+                l.anchoredPosition = _labelPos[i];
+                if (on && NorthUp)
+                {
+                    // Screen position of the label; one that is on the map but cut by its edge is nudged inside, and one that
+                    // would sit on a more important label is hidden.
+                    Vector2 box = _labelBox[i], s = content + _labelPos[i] * zoom;
+                    if (Mathf.Abs(s.x) <= half.x && Mathf.Abs(s.y) <= half.y)
+                    {
+                        s.x = Mathf.Clamp(s.x, Mathf.Min(0f, -half.x + box.x * 0.5f), Mathf.Max(0f, half.x - box.x * 0.5f));
+                        s.y = Mathf.Clamp(s.y, Mathf.Min(0f, -half.y + box.y * 0.5f), Mathf.Max(0f, half.y - box.y * 0.5f));
+                        var r = new Rect(s - box * 0.5f, box);
+                        for (int k = 0; k < _placed.Count && on; k++) on = !r.Overlaps(_placed[k]);
+                        if (on) _placed.Add(r);
+                    }
+                    if (on) l.anchoredPosition = (s - content) / zoom;
+                }
                 if (l.gameObject.activeSelf != on) l.gameObject.SetActive(on);
                 l.localRotation = upright;
                 l.localScale = inverse;
@@ -432,7 +465,9 @@ namespace ProjectJ.UI
     {
         private const float MiniSize = HudTop.MapFrame - 6f;
         private const float MiniScale = 4.2f; // UI units per metre → ±36 m visible
-        private static readonly Vector2 WorldMapSize = new Vector2(1400f, 800f);
+        /// <summary>Nominal map size before the first layout (the real size is the map rect: the whole screen minus the bars).</summary>
+        private static readonly Vector2 WorldMapSize = new Vector2(2380f, 940f);
+        private const float Margin = 8f, HeaderHeight = 72f, FooterHeight = 48f;
         /// <summary>The world map is drawn once at this UI-units-per-metre and then magnified (at most ~1.9x at the maximum zoom).</summary>
         private const float WorldBuildScale = 6f;
         /// <summary>Zoom when the map opens (UI units per metre): a few spots around the player.</summary>
@@ -479,25 +514,31 @@ namespace ProjectJ.UI
             closeAll.targetGraphic = dim;
             closeAll.onClick.AddListener(() => SetWorldMapOpen(false));
 
-            const float mapY = -15f;
-            float top = mapY + WorldMapSize.y * 0.5f, bottom = mapY - WorldMapSize.y * 0.5f, half = WorldMapSize.x * 0.5f;
+            // Full-screen popup: a thin header (top) and legend row (bottom); the map takes everything else.
             _world = new MapView(dim.transform, "Map", WorldMapSize, WorldBuildScale, 14f) { NorthUp = true };
-            _world.Root.anchorMin = _world.Root.anchorMax = new Vector2(0.5f, 0.5f);
-            _world.Root.anchoredPosition = new Vector2(0f, mapY);
+            _world.Root.anchorMin = Vector2.zero;
+            _world.Root.anchorMax = Vector2.one;
+            _world.Root.offsetMin = new Vector2(Margin, FooterHeight);
+            _world.Root.offsetMax = new Vector2(-Margin, -HeaderHeight);
             var gestures = _world.Root.gameObject.AddComponent<MapGestures>();
             gestures.Init(_world.Root);
             gestures.Pan = OnPan;
             gestures.Zoom = OnZoom;
             gestures.Tap = OnTap;
 
-            float headerY = top + 38f;
+            var topLeft = new Vector2(0f, 1f);
+            var topRight = new Vector2(1f, 1f);
+            var topMid = new Vector2(0.5f, 1f);
+            var bottomLeft = new Vector2(0f, 0f);
+            var bottomRight = new Vector2(1f, 0f);
+            float headerY = -HeaderHeight * 0.5f, footerY = FooterHeight * 0.5f;
             var title = NewText("Title", dim.transform, 40, TextAnchor.MiddleLeft);
-            Anchor(title.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(-half + 90f, headerY), new Vector2(180f, 60f));
+            Anchor(title.rectTransform, topLeft, new Vector2(Margin + 90f, headerY), new Vector2(180f, 60f));
             title.text = "지도";
             AddOutline(title);
 
             _spotInfo = NewText("SpotInfo", dim.transform, 28, TextAnchor.MiddleCenter);
-            Anchor(_spotInfo.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(-170f, headerY), new Vector2(800f, 64f));
+            Anchor(_spotInfo.rectTransform, topMid, new Vector2(-170f, headerY), new Vector2(1000f, 64f));
             _spotInfo.horizontalOverflow = HorizontalWrapMode.Wrap;
             _spotInfo.verticalOverflow = VerticalWrapMode.Truncate;
             _spotInfo.resizeTextForBestFit = true;
@@ -507,20 +548,20 @@ namespace ProjectJ.UI
             AddOutline(_spotInfo);
 
             var close = NewButton(dim.transform, "WorldMapClose", "닫기", 30, new Color(0.5f, 0.3f, 0.3f), () => SetWorldMapOpen(false));
-            Anchor(close.background.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(half - 70f, headerY), new Vector2(140f, 56f));
+            Anchor(close.background.rectTransform, topRight, new Vector2(-Margin - 70f, headerY), new Vector2(140f, 56f));
             var all = NewButton(dim.transform, "WorldMapAll", "전체", 28, new Color(0.25f, 0.4f, 0.6f), ShowAll);
-            Anchor(all.background.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(half - 230f, headerY), new Vector2(140f, 56f));
+            Anchor(all.background.rectTransform, topRight, new Vector2(-Margin - 230f, headerY), new Vector2(140f, 56f));
             var mine = NewButton(dim.transform, "WorldMapMine", "내 위치", 28, new Color(0.25f, 0.5f, 0.35f), RecenterOnPlayer);
-            Anchor(mine.background.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(half - 390f, headerY), new Vector2(150f, 56f));
+            Anchor(mine.background.rectTransform, topRight, new Vector2(-Margin - 390f, headerY), new Vector2(150f, 56f));
 
             var legend = NewText("Legend", dim.transform, 24, TextAnchor.MiddleLeft);
-            Anchor(legend.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(-170f, bottom - 32f), new Vector2(WorldMapSize.x - 340f, 40f));
+            Anchor(legend.rectTransform, bottomLeft, new Vector2(Margin + 650f, footerY), new Vector2(1300f, 40f));
             legend.supportRichText = true;
             legend.text = "<color=#FFFFFF>▲ 나</color>    <color=#FF5A4D>● 몬스터</color>    <color=#66BFFF>● 동료</color>    " +
                           "<color=#FFD166>◎ 마을(안전 지대)</color>    색 영역 = 사냥터(위험 지대)";
             AddOutline(legend);
             _coords = NewText("Coords", dim.transform, 24, TextAnchor.MiddleRight);
-            Anchor(_coords.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(half - 160f, bottom - 32f), new Vector2(320f, 40f));
+            Anchor(_coords.rectTransform, bottomRight, new Vector2(-Margin - 320f, footerY), new Vector2(640f, 40f));
             AddOutline(_coords);
 
             _spotInfo.text = Hint;
@@ -648,7 +689,9 @@ namespace ProjectJ.UI
             var fit = world == HuntingGrounds.WorldRect ? HuntingGrounds.Zone1Rect : world;
             float radius = 0f;
             foreach (var a in boot.MapAreas()) if (!a.Safe && a.InnerRadius <= 0f) radius = Mathf.Max(radius, a.Radius);
-            var view = new MapViewport(world, fit, WorldMapSize, radius > 0f ? radius : HuntingGrounds.Zone1SpotRadius);
+            var size = _world.Root.rect.size;
+            if (size.x < 100f || size.y < 100f) size = WorldMapSize;
+            var view = new MapViewport(world, fit, size, radius > 0f ? radius : HuntingGrounds.Zone1SpotRadius);
             view.CenterOn(new Vector2(player.x, player.z), OpenScale);
             return view;
         }
@@ -676,7 +719,9 @@ namespace ProjectJ.UI
 
             if (!IsWorldMapOpen) return;
             var p = player.transform.position;
-            if (_view == null || _view.World != boot.WorldRect) _view = NewViewport(boot, p);
+            var mapSize = _world.Root.rect.size;
+            if (_view == null || _view.World != boot.WorldRect || (mapSize.x > 100f && (_view.Size - mapSize).sqrMagnitude > 1f))
+                _view = NewViewport(boot, p); // also when the screen was resized / rotated
             if (!_world.IsBuilt) _world.Build(boot, WorldBuildScale);
             _world.Zoom = _view.Scale / WorldBuildScale;
             _world.Tick(new Vector3(_view.Focus.x, 0f, _view.Focus.y), player, null);

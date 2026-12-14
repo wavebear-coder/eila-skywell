@@ -88,6 +88,33 @@ namespace ProjectJ.Tests.PlayMode
             title.GetWorldCorners(titleCorners);
             Assert.GreaterOrEqual(titleCorners[0].y, mapCorners[1].y - 0.5f);
 
+            // Full-screen popup: the map itself takes nearly the whole canvas (thin margins + header / legend rows only).
+            var canvasCorners = new Vector3[4];
+            canvas.GetWorldCorners(canvasCorners);
+            Assert.GreaterOrEqual((mapCorners[2].x - mapCorners[0].x) / (canvasCorners[2].x - canvasCorners[0].x), 0.96f, "map width share");
+            Assert.GreaterOrEqual((mapCorners[2].y - mapCorners[0].y) / (canvasCorners[2].y - canvasCorners[0].y), 0.85f, "map height share");
+
+            // Whole zone on screen: visible labels never overlap each other and none is cut by the map edge.
+            GameObject.Find("WorldMapAll").GetComponent<Button>().onClick.Invoke();
+            yield return new WaitForSecondsRealtime(0.25f);
+            var rects = new List<Rect>();
+            foreach (var text in map.GetComponentsInChildren<Text>(false))
+            {
+                if (text.name != "Label") continue;
+                var centre = text.rectTransform.TransformPoint(text.rectTransform.rect.center);
+                var size = new Vector2(text.preferredWidth * text.rectTransform.lossyScale.x, text.preferredHeight * text.rectTransform.lossyScale.y);
+                var r = new Rect((Vector2)centre - size * 0.5f, size);
+                if (mapCorners[0].x > r.xMin || mapCorners[2].x < r.xMax || mapCorners[0].y > r.yMin || mapCorners[2].y < r.yMax)
+                {
+                    // allowed only when the label's centre is itself outside the map (it is clipped there, not cut)
+                    Assert.IsFalse(map.rect.Contains(map.InverseTransformPoint(centre)), $"label '{text.text}' is cut by the map edge");
+                    continue;
+                }
+                foreach (var other in rects) Assert.IsFalse(r.Overlaps(other), $"label '{text.text}' overlaps another label");
+                rects.Add(r);
+            }
+            Assert.Greater(rects.Count, 0);
+
             // Closing brings the lists back.
             GameObject.Find("WorldMapClose").GetComponent<Button>().onClick.Invoke();
             yield return new WaitForSecondsRealtime(0.15f);
