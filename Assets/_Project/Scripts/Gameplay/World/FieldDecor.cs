@@ -50,12 +50,10 @@ namespace ProjectJ.Gameplay
         /// <summary>True if a prop may stand at <paramref name="p"/>: on the ground, off the spots, towns and roads.</summary>
         public static bool Allowed(Vector3 p)
         {
-            if (!HuntingGrounds.OnLand(p, 4f) || HuntingGrounds.OnLane(p, 3f)) return false;
+            if (!HuntingGrounds.OnLand(p, 4f)) return false;
             var spot = HuntingGrounds.NearestSpot(p);
-            // Zone 1 also keeps the 휴식 ring outside the circle clear.
-            float clear = HuntingGrounds.ZoneOf(spot.Level) == 0
-                ? HuntingGrounds.Zone1SpotRadius + HuntingGrounds.Zone1RestMargin + 2f
-                : HuntingGrounds.SpotRadius + 1.5f;
+            // The 휴식 ring outside the circle stays clear too.
+            float clear = HuntingGrounds.RadiusOf(spot.Level) + HuntingGrounds.RestMargin + 2f;
             if (CombatantRegistry.FlatDistance(p, spot.Position) < clear) return false;
             var towns = HuntingGrounds.Towns;
             for (int i = 0; i < towns.Count; i++)

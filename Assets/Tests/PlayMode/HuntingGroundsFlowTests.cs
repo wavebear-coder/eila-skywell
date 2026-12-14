@@ -57,7 +57,7 @@ namespace ProjectJ.Tests.PlayMode
             {
                 var spawner = _boot.SpotSpawners[i];
                 int level = i + 1;
-                Assert.AreEqual(level <= 30 ? 12 : 2, spawner.Units.Count, $"Lv.{level}: 1구역은 6무리");
+                Assert.AreEqual(12, spawner.Units.Count, $"Lv.{level}: every spot has 6 packs");
                 foreach (var (unit, _) in spawner.Units)
                 {
                     Assert.AreEqual(level, unit.Data.Level);
@@ -111,8 +111,8 @@ namespace ProjectJ.Tests.PlayMode
             _boot.FieldSpecies = DefaultContent.CreateFieldSpecies();
             _boot.MonstersPerSpot = 0; // nothing to fight on the way
             _boot.TownRadius = 12f;
-            _boot.TownCenter = new Vector3(0f, 0f, 52f);
-            _boot.PlayerSpawn = new Vector3(0f, 0f, 48f);
+            _boot.TownCenter = HuntingGrounds.Towns[0].Position; // the start town, a short walk from the Lv.1 spot
+            _boot.PlayerSpawn = _boot.TownCenter + new Vector3(0f, 0f, 4f);
             yield return null;
             var player = PrototypeBootstrap.Player;
             bool? ended = null;
@@ -124,7 +124,7 @@ namespace ProjectJ.Tests.PlayMode
             Assert.IsTrue(player.IsTraveling);
             Assert.AreEqual(target.z, player.TravelDestination.z, 0.01f);
             Time.timeScale = 4f;
-            float until = Time.time + 90f; // ~300 m of lanes on the 1500 m zone
+            float until = Time.time + 90f; // ~80 m from the start town to the Lv.1 spot
             while (ended == null && Time.time < until) yield return null;
             Time.timeScale = 1f;
             Assert.AreEqual(true, ended, "arrived");
@@ -192,15 +192,25 @@ namespace ProjectJ.Tests.PlayMode
         {
             yield return Boot(activeRange: 30f);
             yield return new WaitForSeconds(0.7f);
-            var far = _boot.SpotSpawners[28]; // Lv.29, ~130 m south
+            // The spot of zone 1 farthest from where the player starts, and the one nearest to it.
+            int farLevel = 1, nearLevel = 1;
+            float farDistance = 0f, nearDistance = float.MaxValue;
+            for (int lv = 1; lv <= 30; lv++)
+            {
+                float d = CombatantRegistry.FlatDistance(HuntingGrounds.PositionOf(lv), _boot.PlayerSpawn);
+                if (d > farDistance) { farDistance = d; farLevel = lv; }
+                if (d < nearDistance) { nearDistance = d; nearLevel = lv; }
+            }
+            var far = _boot.SpotSpawners[farLevel - 1];
             Assert.IsFalse(far.IsAwake);
             foreach (var (unit, _) in far.Units) Assert.IsFalse(unit.gameObject.activeSelf);
 
-            PrototypeBootstrap.Player.Teleport(HuntingGrounds.PositionOf(29) + new Vector3(0f, 0f, HuntingGrounds.SpotRadius + 2f));
+            PrototypeBootstrap.Player.Teleport(HuntingGrounds.PositionOf(farLevel) + new Vector3(0f, 0f, HuntingGrounds.RadiusOf(farLevel) * 0.5f)); // arrival point inside the spot
             yield return new WaitForSeconds(0.7f);
             Assert.IsTrue(far.IsAwake);
             foreach (var (unit, _) in far.Units) Assert.IsTrue(unit.gameObject.activeSelf);
-            Assert.IsFalse(_boot.SpotSpawners[0].IsAwake, "Lv.1 now sleeps");
+            yield return new WaitForSeconds(1.5f); // a spot falls asleep a little after the player left
+            Assert.IsFalse(_boot.SpotSpawners[nearLevel - 1].IsAwake, $"Lv.{nearLevel} now sleeps");
         }
     }
 }

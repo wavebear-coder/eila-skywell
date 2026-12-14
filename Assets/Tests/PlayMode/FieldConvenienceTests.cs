@@ -146,7 +146,7 @@ namespace ProjectJ.Tests.PlayMode
         {
             yield return Boot();
             GameSettings.AutoRecallWhenOutOfPotions = true;
-            Player.Teleport(new Vector3(HuntingGrounds.LaneX, 0f, HuntingGrounds.LaneZNorthOf(1))); // field, between spots
+            Player.Teleport(HuntingGrounds.PositionOf(1) + new Vector3(0f, 0f, 60f)); // field, between spots
             yield return null;
             _boot.Bag.AddConsumable(ConsumableCatalog.HpPotion, 1);
             Player.Self.ReceiveDamage(new DamageResult(Mathf.RoundToInt(Player.Self.Stats.MaxHealth * 0.5f), false), null);
@@ -315,7 +315,7 @@ namespace ProjectJ.Tests.PlayMode
         public IEnumerator OutOfCombat_HpComesBack_AfterAFewSecondsWithoutHits()
         {
             yield return Boot();
-            Player.Teleport(new Vector3(HuntingGrounds.LaneX, 0f, HuntingGrounds.LaneZNorthOf(1))); // field, no monsters near
+            Player.Teleport(HuntingGrounds.PositionOf(1) + new Vector3(0f, 0f, 60f)); // field, no monsters near
             yield return null;
             Player.Self.ReceiveDamage(new DamageResult(Mathf.RoundToInt(Player.Self.Stats.MaxHealth * 0.5f), false), null);
             float hurt = Player.Self.Health;
@@ -392,7 +392,7 @@ namespace ProjectJ.Tests.PlayMode
             Player.Teleport(HuntingGrounds.PositionOf(5));
             yield return new WaitForSeconds(0.7f);
             Assert.AreEqual(5, _boot.LastHuntingSpot);
-            Player.Teleport(new Vector3(HuntingGrounds.LaneX, 0f, HuntingGrounds.LaneZNorthOf(5))); // field, no monsters
+            Player.Teleport(HuntingGrounds.PositionOf(5) + new Vector3(0f, 0f, 60f)); // field, no monsters
             _boot.Bag.AddCurrency(5000, 0);
             var keep = ItemGenerator.Generate(ItemCatalog.FindTemplate("rng_ember_ring"), ItemGrade.Normal, 1, new SystemRandomSource(9)); // ▲ for an empty ring slot
             _boot.Bag.TryAdd(keep);
@@ -428,7 +428,7 @@ namespace ProjectJ.Tests.PlayMode
         {
             yield return Boot();
             GameSettings.SetBuffAutoKeep(ConsumableKind.Strength, true);
-            Player.Teleport(new Vector3(HuntingGrounds.LaneX, 0f, HuntingGrounds.LaneZNorthOf(1)));
+            Player.Teleport(HuntingGrounds.PositionOf(1) + new Vector3(0f, 0f, 60f));
             string id = ConsumableCatalog.BuffId(ConsumableKind.Strength, 5);
             _boot.Bag.AddConsumable(id, 1);
             yield return new WaitForSeconds(0.7f);
@@ -453,7 +453,7 @@ namespace ProjectJ.Tests.PlayMode
             _boot.RecallTime = 0.5f;
             Player.Teleport(HuntingGrounds.PositionOf(4));
             yield return new WaitForSeconds(0.7f);
-            Player.Teleport(new Vector3(HuntingGrounds.LaneX, 0f, HuntingGrounds.LaneZNorthOf(4)));
+            Player.Teleport(HuntingGrounds.PositionOf(4) + new Vector3(0f, 0f, 60f));
             _boot.Bag.AddCurrency(5000, 0);
             var keep = ItemGenerator.Generate(ItemCatalog.FindTemplate("rng_ember_ring"), ItemGrade.Normal, 1, new SystemRandomSource(9)); // ▲
             var locked = ItemGenerator.Generate(ItemCatalog.FindTemplate("wpn_star_rod"), ItemGrade.Rare, 1, new SystemRandomSource(8));

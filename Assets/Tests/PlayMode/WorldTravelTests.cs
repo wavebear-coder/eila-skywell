@@ -133,9 +133,9 @@ namespace ProjectJ.Tests.PlayMode
         public IEnumerator Recall_GoesToTheNearestTown_AndDeathRespawnsInTheLastTownEntered()
         {
             yield return Boot();
-            // Field next to 늪지기 마을 (zone 2, between its regions), on the zone lane.
+            // Open ground next to 늪지기 마을 (zone 2, between its regions).
             var swamp = _boot.Towns[4];
-            Player.Teleport(swamp.Center + new Vector3(HuntingGrounds.LaneOffsetX - HuntingGrounds.TownOffsetX, 0f, 0f));
+            Player.Teleport(swamp.Center + new Vector3(0f, 0f, -30f));
             Assert.IsNull(_boot.TownAt(Player.transform.position));
             Assert.IsTrue(_boot.BeginRecall());
             yield return new WaitForSeconds(0.5f);

@@ -693,16 +693,15 @@ namespace ProjectJ.Tests.PlayMode
                 Assert.IsFalse(HuntingGrounds.InPvpArea(spot + dir * (reach + 0.1f)), $"{dir} 바깥");
             }
 
-            // Empty ground of the Lv.30 row and the south highway.
-            Assert.IsFalse(HuntingGrounds.InPvpArea(new Vector3(60f, 0f, spot.z)), "Lv.30 줄의 빈 칸");
-            Assert.IsFalse(HuntingGrounds.InPvpArea(new Vector3(spot.x, 0f, HuntingGrounds.LaneZNorthOf(first))), "Lv.30 북쪽 길");
-            Assert.IsFalse(HuntingGrounds.InPvpArea(new Vector3(60f, 0f, HuntingGrounds.SouthHighwayZ)), "남쪽 큰길 동쪽");
+            // Empty ground beside the Lv.30 spot.
+            Assert.IsFalse(HuntingGrounds.InPvpArea(spot + new Vector3(0f, 0f, reach + 60f)), "Lv.30 북쪽 빈 땅");
+            Assert.IsFalse(HuntingGrounds.InPvpArea(spot + new Vector3(-reach - 60f, 0f, 0f)), "Lv.30 서쪽 빈 땅");
 
-            // The gap between 1구역 and 2구역 (Lv.14 eastwards).
+            // The gap between 1구역 and 2구역: PvP starts at the middle of the gap's far side (the 2구역 square's west edge − half a gap).
             float z = HuntingGrounds.PositionOf(14).z;
             float from = HuntingGrounds.PvpZonesFromX;
-            Assert.AreEqual(111f, from, 1e-3f);
-            foreach (float x in new[] { 70f, 89f, 91f, from - 0.1f })
+            Assert.AreEqual(HuntingGrounds.Zone1East + HuntingGrounds.ZoneGap * 0.5f, from, 1e-3f);
+            foreach (float x in new[] { HuntingGrounds.Zone1East - 20f, HuntingGrounds.Zone1East + 1f, from - 0.1f })
                 Assert.IsFalse(HuntingGrounds.InPvpArea(new Vector3(x, 0f, z)), $"사이 빈 땅 x={x}");
             Assert.IsTrue(HuntingGrounds.InPvpArea(new Vector3(from + 0.1f, 0f, z)), "2구역");
         }
@@ -760,13 +759,13 @@ namespace ProjectJ.Tests.PlayMode
         [Test]
         public void LaterZones_AllowPvpOnEmptyGroundAndRoads()
         {
-            float x = HuntingGrounds.Zones[1].X;
+            var c = HuntingGrounds.Zones[1].Center;
             foreach (var p in new[]
             {
-                new Vector3(x, 0f, HuntingGrounds.NorthHighwayZ),
-                new Vector3(x, 0f, HuntingGrounds.SouthHighwayZ),
-                new Vector3(HuntingGrounds.LaneXOf(1), 0f, 0f),
-                new Vector3(x + HuntingGrounds.ZoneSpacing * 0.5f, 0f, 0f),
+                new Vector3(c.x, 0f, c.y),
+                new Vector3(c.x + 700f, 0f, c.y + 650f),
+                new Vector3(HuntingGrounds.PvpZonesFromX + 1f, 0f, c.y),
+                new Vector3(HuntingGrounds.Zones[2].X, 0f, c.y),
             })
                 Assert.IsTrue(HuntingGrounds.InPvpArea(p), p.ToString());
         }

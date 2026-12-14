@@ -14,6 +14,7 @@ namespace ProjectJ.UI
     internal sealed class MapView
     {
         private static readonly Color GroundColor = new Color(0.32f, 0.4f, 0.26f, 0.95f);
+        private static readonly Color WildColor = new Color(0.21f, 0.25f, 0.2f, 0.95f);
         private static readonly Color MonsterColor = new Color(1f, 0.35f, 0.3f);
         private static readonly Color BossColor = new Color(1f, 0.2f, 0.6f);
         private static readonly Color AllyColor = new Color(0.4f, 0.75f, 1f);
@@ -25,13 +26,10 @@ namespace ProjectJ.UI
         private readonly float _dotSize;
         private readonly List<Image> _dotPool = new List<Image>();
         private readonly List<RectTransform> _labels = new List<RectTransform>();
-        private readonly List<bool> _labelEast = new List<bool>();
         private readonly List<Vector2> _labelPos = new List<Vector2>(), _labelBox = new List<Vector2>();
         /// <summary>Label indices, most important first (towns, then names, then spots): they win an overlap.</summary>
         private readonly List<int> _labelOrder = new List<int>();
         private readonly List<Rect> _placed = new List<Rect>();
-        /// <summary>Labels of zones 2~4 (tiny spots, dense) appear only from this on-screen scale (UI units per metre).</summary>
-        private const float EastLabelScale = 1.3f;
         private float _scale;
         private bool _built;
 
@@ -163,21 +161,30 @@ namespace ProjectJ.UI
             if (fitScale.HasValue) _scale = fitScale.Value;
             foreach (Transform child in _static) Object.Destroy(child.gameObject);
             _labels.Clear();
-            _labelEast.Clear();
             _labelPos.Clear();
             _labelBox.Clear();
             _labelOrder.Clear();
             var ranks = new List<int>();
 
             var w = boot.WorldRect;
-            // The world layout isn't a rectangle (zone 1's square + the strip of zones 2~4).
-            var lands = w == HuntingGrounds.WorldRect ? new[] { HuntingGrounds.Zone1Rect, HuntingGrounds.EastLand } : new[] { w };
-            foreach (var land in lands)
-            {
-                var ground = NewImage("Ground", _static, GroundColor);
-                ground.raycastTarget = false;
-                Place(ground.rectTransform, new Vector3(land.center.x, 0f, land.center.y), new Vector2(land.width, land.height));
-            }
+            bool world = w == HuntingGrounds.WorldRect;
+            // Wild ground under everything; in the world layout each zone is an irregular area on top of it.
+            var wild = NewImage("Ground", _static, world ? WildColor : GroundColor);
+            wild.raycastTarget = false;
+            Place(wild.rectTransform, new Vector3(w.center.x, 0f, w.center.y), new Vector2(w.width, w.height));
+            if (world)
+                for (int z = 0; z < HuntingGrounds.Zones.Length; z++)
+                {
+                    var bounds = HuntingGrounds.ZoneBounds(z);
+                    var polygon = NewRect("Zone", _static).gameObject.AddComponent<PolygonGraphic>();
+                    polygon.raycastTarget = false;
+                    polygon.color = GroundColor;
+                    Place(polygon.rectTransform, new Vector3(bounds.center.x, 0f, bounds.center.y), bounds.size);
+                    var outline = HuntingGrounds.ZoneOutline(z);
+                    var points = new Vector2[outline.Length];
+                    for (int i = 0; i < points.Length; i++) points[i] = (outline[i] - bounds.center) * _scale;
+                    polygon.Set(points, (HuntingGrounds.Zones[z].Center - bounds.center) * _scale);
+                }
 
             var areas = boot.MapAreas();
             _areas = areas;
@@ -209,7 +216,6 @@ namespace ProjectJ.UI
                 label.rectTransform.sizeDelta = new Vector2(300f, 40f);
                 label.rectTransform.anchoredPosition = new Vector2(at.x, at.z) * _scale;
                 _labels.Add(label.rectTransform);
-                _labelEast.Add(w == HuntingGrounds.WorldRect && a.Center.x > HuntingGrounds.Zone1East);
                 _labelPos.Add(label.rectTransform.anchoredPosition);
                 _labelBox.Add(new Vector2(a.Name.Length * size * 0.75f + 10f, size * 1.3f)); // on-screen size (the label is counter-scaled)
                 ranks.Add(a.Safe ? 0 : a.Radius <= 0f ? 1 : 2);
@@ -262,14 +268,13 @@ namespace ProjectJ.UI
             _content.anchoredPosition = -new Vector2(focus.x, focus.z) * (_scale * zoom);
             var upright = Quaternion.Euler(0f, 0f, -yaw);
             var inverse = Vector3.one / zoom;
-            bool far = _scale * zoom < EastLabelScale;
             Vector2 half = Root.rect.size * 0.5f, content = _content.anchoredPosition;
             _placed.Clear();
             for (int n = 0; n < _labels.Count; n++)
             {
                 int i = _labelOrder.Count == _labels.Count ? _labelOrder[n] : n;
                 var l = _labels[i];
-                bool on = !(far && _labelEast[i]);
+                bool on = true;
                 l.anchoredPosition = _labelPos[i];
                 if (on && NorthUp)
                 {
@@ -337,6 +342,29 @@ namespace ProjectJ.UI
             img.rectTransform.anchorMin = img.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
             _dotPool.Add(img);
             return img;
+        }
+    }
+
+    /// <summary>A filled star-shaped polygon (triangle fan from its centre): a zone's irregular ground on the map.</summary>
+    internal sealed class PolygonGraphic : MaskableGraphic
+    {
+        private Vector2[] _points = new Vector2[0];
+        private Vector2 _centre;
+
+        public void Set(Vector2[] points, Vector2 centre)
+        {
+            _points = points;
+            _centre = centre;
+            SetVerticesDirty();
+        }
+
+        protected override void OnPopulateMesh(VertexHelper vh)
+        {
+            vh.Clear();
+            if (_points.Length < 3) return;
+            vh.AddVert(_centre, color, Vector2.zero);
+            for (int i = 0; i < _points.Length; i++) vh.AddVert(_points[i], color, Vector2.zero);
+            for (int i = 0; i < _points.Length; i++) vh.AddTriangle(0, (i + 1) % _points.Length + 1, i + 1);
         }
     }
 
@@ -687,12 +715,12 @@ namespace ProjectJ.UI
         private MapViewport NewViewport(PrototypeBootstrap boot, Vector3 player)
         {
             var world = boot.WorldRect;
-            var fit = world == HuntingGrounds.WorldRect ? HuntingGrounds.Zone1Rect : world;
+            var fit = world; // the minimum zoom shows the whole continent
             float radius = 0f;
             foreach (var a in boot.MapAreas()) if (!a.Safe && a.InnerRadius <= 0f) radius = Mathf.Max(radius, a.Radius);
             var size = _world.Root.rect.size;
             if (size.x < 100f || size.y < 100f) size = WorldMapSize; // same "real size" test as Tick
-            var view = new MapViewport(world, fit, size, radius > 0f ? radius : HuntingGrounds.Zone1SpotRadius);
+            var view = new MapViewport(world, fit, size, radius > 0f ? radius : HuntingGrounds.SpotRadius);
             view.CenterOn(new Vector2(player.x, player.z), OpenScale);
             return view;
         }

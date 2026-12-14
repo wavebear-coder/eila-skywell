@@ -31,6 +31,7 @@ namespace ProjectJ.Tests.PlayMode
         private const float GlobalCooldown = 0.4f; // PrototypeSceneBuilder value
 
         private HashSet<GameObject> _preexisting;
+        private bool _gridBefore;
         private AutoCombatMode _modeBefore;
         private bool _potionBefore;
         private int _potionHpBefore, _chaseBefore, _vSyncBefore, _frameRateBefore;
@@ -52,6 +53,8 @@ namespace ProjectJ.Tests.PlayMode
             _potionHpBefore = GameSettings.AutoPotionHpPercent;
             _chaseBefore = GameSettings.AutoChaseRange;
             _randomBefore = CombatService.Random;
+            _gridBefore = HuntingGrounds.GridLayout;
+            HuntingGrounds.GridLayout = Env("CHP_GRID", "0") == "1"; // 1 = the old grid layout (baseline)
             _vSyncBefore = QualitySettings.vSyncCount;
             _frameRateBefore = Application.targetFrameRate;
         }
@@ -67,6 +70,7 @@ namespace ProjectJ.Tests.PlayMode
             GameSettings.AutoPotionHpPercent = _potionHpBefore;
             GameSettings.AutoChaseRange = _chaseBefore;
             CombatService.Random = _randomBefore;
+            HuntingGrounds.GridLayout = _gridBefore;
             Clear();
         }
 

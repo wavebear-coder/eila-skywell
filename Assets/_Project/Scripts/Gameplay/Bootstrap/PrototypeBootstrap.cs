@@ -474,8 +474,7 @@ namespace ProjectJ.Gameplay
                 message = "돌아갈 사냥터 기록이 없습니다";
                 return false;
             }
-            var to = HuntingGrounds.PositionOf(level) + new Vector3(0f, 0f, HuntingGrounds.SpotRadius * 0.5f);
-            return BeginTravel(to, HuntingGrounds.SpotName(level), out message);
+            return BeginTravel(HuntingGrounds.ArrivalOf(level), HuntingGrounds.SpotName(level), out message);
         }
 
         /// <summary>Something worth saving changed; written after <see cref="AutosaveDelay"/> (batched).</summary>
@@ -747,7 +746,7 @@ namespace ProjectJ.Gameplay
                 spawner.Packs = packs;
                 spawner.Count = MonstersPerSpot * packs.Length;
                 spawner.MinRadius = 1.5f;
-                spawner.MaxRadius = HuntingGrounds.SpotRadius - 1f; // per pack, the same size in every zone
+                spawner.MaxRadius = HuntingGrounds.PackRadius; // per pack, the same size in every spot
                 spawner.Seed = 100 + spot.Level;
                 // A wider spot wakes from farther, so the same stretch in front of its edge is alive.
                 spawner.ActiveRange = SpotActiveRange > 0f
@@ -883,8 +882,7 @@ namespace ProjectJ.Gameplay
         }
 
         /// <summary>Where map travel / 즉시 이동 lands for a hunting spot: inside it, half-way from the centre to its north edge.</summary>
-        public static Vector3 SpotArrivalPoint(int level) =>
-            HuntingGrounds.PositionOf(level) + new Vector3(0f, 0f, HuntingGrounds.SpotRadius * 0.5f);
+        public static Vector3 SpotArrivalPoint(int level) => HuntingGrounds.ArrivalOf(level);
 
         /// <summary>
         /// Teleporter targets: every other town and the entrance (lane beside the first spot) of each hunting region —
@@ -910,8 +908,7 @@ namespace ProjectJ.Gameplay
                 for (int r = 0; r < HuntingGrounds.Regions.Length; r++)
                 {
                     var region = HuntingGrounds.Regions[r];
-                    var first = HuntingGrounds.PositionOf(region.MinLevel);
-                    var to = new Vector3(first.x, 0f, HuntingGrounds.LaneZNorthOf(region.MinLevel));
+                    var to = HuntingGrounds.EntranceOf(region.MinLevel);
                     list.Add(new TeleportDestination(HuntingGrounds.RegionLabel(r), to, InstantTravelCost(to), region.MinLevel));
                 }
             }
@@ -976,16 +973,12 @@ namespace ProjectJ.Gameplay
                 for (int r = 0; r < HuntingGrounds.Regions.Length; r++)
                 {
                     var region = HuntingGrounds.Regions[r];
-                    HuntingGrounds.RegionBounds(r, out float north, out _);
-                    var at = region.Zone == 0
-                        ? HuntingGrounds.PositionOf(region.MinLevel) + new Vector3(0f, 0f, HuntingGrounds.Zone1SpotRadius + 40f)
-                        : new Vector3(HuntingGrounds.Zones[region.Zone].X + 30f, 0f, north + 6f);
-                    list.Add(new MapArea(HuntingGrounds.RegionLabel(r), at, 0f, 0f, region.Color, false));
+                    list.Add(new MapArea(HuntingGrounds.RegionLabel(r), HuntingGrounds.RegionLabelPoint(r), 0f, 0f, region.Color, false));
                 }
                 if (UseWorldTowns)
                     for (int z = 0; z < HuntingGrounds.Zones.Length; z++)
                         list.Add(new MapArea($"{z + 1}구역 {HuntingGrounds.Zones[z].Name}",
-                            new Vector3(HuntingGrounds.Zones[z].X, 0f, HuntingGrounds.NorthHighwayZ + 10f), 0f, 0f, new Color(1f, 0.95f, 0.8f), false));
+                            new Vector3(HuntingGrounds.Zones[z].X, 0f, HuntingGrounds.ZoneBounds(z).yMax - 30f), 0f, 0f, new Color(1f, 0.95f, 0.8f), false));
             }
             if (Spawner != null && MonsterCount > 0)
                 list.Add(new MapArea(AreaName(MonsterData, "이끼 들판"), FieldCenter, 15f, 0f, new Color(0.45f, 0.85f, 0.4f), false));

@@ -11,18 +11,20 @@ namespace ProjectJ.Tests.EditMode
         private static readonly Vector2 Size = new Vector2(1400f, 800f);
 
         private static MapViewport NewView() =>
-            new MapViewport(HuntingGrounds.WorldRect, HuntingGrounds.Zone1Rect, Size, HuntingGrounds.Zone1SpotRadius);
+            new MapViewport(HuntingGrounds.WorldRect, HuntingGrounds.ZoneBounds(0), Size, HuntingGrounds.SpotRadius);
 
         [Test]
         public void MinZoom_ShowsAllOfZoneOne_MaxZoom_OneSpotFillsTheView()
         {
             var v = NewView();
-            Assert.AreEqual(Size.y / HuntingGrounds.Zone1Size, v.MinScale, 1e-4f);
-            Assert.AreEqual(Size.y * MapViewport.SpotFill / (2f * HuntingGrounds.Zone1SpotRadius), v.MaxScale, 1e-3f);
+            var zone = HuntingGrounds.ZoneBounds(0);
+            Assert.AreEqual(Mathf.Min(Size.x / zone.width, Size.y / zone.height), v.MinScale, 1e-4f);
+            Assert.AreEqual(Size.y * MapViewport.SpotFill / (2f * HuntingGrounds.SpotRadius), v.MaxScale, 1e-3f);
             v.ShowAll();
-            // Zone 1 (square) fits the viewport height: its whole span is on screen.
-            Assert.LessOrEqual(HuntingGrounds.Zone1Size * v.Scale, Size.y + 0.01f);
-            Assert.AreEqual(HuntingGrounds.Zone1Rect.center.y, v.Focus.y, 0.01f);
+            // All of zone 1 is on screen at the minimum zoom.
+            Assert.LessOrEqual(zone.height * v.Scale, Size.y + 0.01f);
+            Assert.LessOrEqual(zone.width * v.Scale, Size.x + 0.01f);
+            Assert.AreEqual(HuntingGrounds.ZoneBounds(0).center.y, v.Focus.y, 0.01f);
             // Zooming past the limits clamps.
             v.ZoomAt(Vector2.zero, 1000f);
             Assert.AreEqual(v.MaxScale, v.Scale, 1e-4f);
@@ -34,7 +36,7 @@ namespace ProjectJ.Tests.EditMode
         public void Pan_StaysInsideTheWorld_OnEveryEdge()
         {
             var v = NewView();
-            v.CenterOn(HuntingGrounds.Zone1Rect.center, v.MaxScale);
+            v.CenterOn(HuntingGrounds.ZoneBounds(0).center, v.MaxScale);
             float hx = Size.x * 0.5f / v.Scale, hz = Size.y * 0.5f / v.Scale;
             var w = HuntingGrounds.WorldRect;
             foreach (var d in new[] { new Vector2(1e6f, 0f), new Vector2(-1e6f, 0f), new Vector2(0f, 1e6f), new Vector2(0f, -1e6f) })
@@ -51,7 +53,7 @@ namespace ProjectJ.Tests.EditMode
         public void ZoomAt_KeepsThePointUnderTheFingerStill()
         {
             var v = NewView();
-            v.CenterOn(HuntingGrounds.Zone1Rect.center, 2f);
+            v.CenterOn(HuntingGrounds.ZoneBounds(0).center, 2f);
             var finger = new Vector2(300f, -120f);
             Vector2 before = v.ToWorld(finger);
             v.ZoomAt(finger, 4f);
@@ -63,14 +65,14 @@ namespace ProjectJ.Tests.EditMode
         public void CenterOn_CentresInTheMiddle_KeepsPlayerOnScreenAtEdges()
         {
             var v = NewView();
-            var p = new Vector2(HuntingGrounds.Zone1West + 40f, HuntingGrounds.Zone1North - 40f); // north-west corner area
+            var p = new Vector2(HuntingGrounds.WorldRect.xMin + 40f, HuntingGrounds.WorldRect.yMax - 40f); // north-west corner area
             v.CenterOn(p, 2.4f);
             // Near a world edge the view is held inside the world: the player is on screen but not necessarily dead centre.
             Vector2 onScreen = v.ToView(p);
             Assert.LessOrEqual(Mathf.Abs(onScreen.x), Size.x * 0.5f);
             Assert.LessOrEqual(Mathf.Abs(onScreen.y), Size.y * 0.5f);
             // In the middle of the zone it is exactly centred.
-            var mid = HuntingGrounds.Zone1Rect.center;
+            var mid = HuntingGrounds.ZoneBounds(0).center;
             v.CenterOn(mid);
             Assert.AreEqual(0f, v.ToView(mid).magnitude, 0.01f);
         }

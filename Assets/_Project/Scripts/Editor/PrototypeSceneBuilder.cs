@@ -110,9 +110,9 @@ namespace ProjectJ.EditorTools
             // Field: one continent of four zones (GDD §6), ground sized to the layout.
             var env = new GameObject("Environment").transform;
             var world = HuntingGrounds.WorldRect;
-            // Zone 1's square and the strip of zones 2~4: one plane each, walled along their joint outline.
-            BuildGround(env, "Ground", HuntingGrounds.Zone1Rect, groundMat);
-            BuildGround(env, "Ground East", HuntingGrounds.EastLand, groundMat);
+            // One plane of wild ground under the whole world (walled along its rectangle); each zone's irregular area on top of it.
+            BuildGround(env, "Ground", world, LoadOrCreateMaterial("WildGround", new Color(0.36f, 0.4f, 0.3f)));
+            for (int z = 0; z < HuntingGrounds.Zones.Length; z++) BuildZoneGround(env, z, groundMat);
             BuildBoundary(env);
             BuildHuntingGrounds(env);
             var decor = new GameObject("Decor").AddComponent<FieldDecor>(); // rocks / shards, built around the player
@@ -265,29 +265,20 @@ namespace ProjectJ.EditorTools
         {
             var root = new GameObject("HuntingGrounds").transform;
             root.SetParent(parent, false);
-            void Band(int r, Vector3 center, float width, float depth)
-            {
-                var region = HuntingGrounds.Regions[r];
-                var band = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                band.name = $"Region {region.Name}";
-                band.transform.SetParent(root, false);
-                band.transform.localPosition = new Vector3(center.x, 0.004f, center.z);
-                band.transform.localScale = new Vector3(width, 0.002f, depth);
-                Object.DestroyImmediate(band.GetComponent<Collider>());
-                band.GetComponent<MeshRenderer>().sharedMaterial =
-                    LoadOrCreateMaterial($"Region{r + 1}", Color.Lerp(new Color(0.46f, 0.55f, 0.36f), region.Color, 0.22f));
-                band.isStatic = true;
-            }
-            for (int r = 0; r < HuntingGrounds.Regions.Length; r++)
-            {
-                if (HuntingGrounds.Regions[r].Zone == 0) continue;
-                HuntingGrounds.RegionBounds(r, out float north, out float south);
-                HuntingGrounds.RegionSides(r, out float west, out float east);
-                Band(r, new Vector3((west + east) * 0.5f, 0f, (north + south) * 0.5f), east - west, north - south);
-            }
+            // A soft tinted patch around each spot (wider than the spot itself): the spots of one region read as one tinted area.
             foreach (var spot in HuntingGrounds.Spots)
-                if (HuntingGrounds.ZoneOf(spot.Level) == 0)
-                    Band(spot.Region, spot.Position, HuntingGrounds.Zone1ColumnSpacing, HuntingGrounds.Zone1RowSpacing);
+            {
+                var patch = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                patch.name = $"Region patch Lv.{spot.Level}";
+                patch.transform.SetParent(root, false);
+                patch.transform.localPosition = spot.Position + new Vector3(0f, 0.004f, 0f);
+                float diameter = HuntingGrounds.RadiusOf(spot.Level) * 3.4f;
+                patch.transform.localScale = new Vector3(diameter, 0.001f, diameter);
+                Object.DestroyImmediate(patch.GetComponent<Collider>());
+                patch.GetComponent<MeshRenderer>().sharedMaterial = LoadOrCreateMaterial($"Region{spot.Region + 1}",
+                    Color.Lerp(new Color(0.46f, 0.55f, 0.36f), HuntingGrounds.Regions[spot.Region].Color, 0.22f));
+                patch.isStatic = true;
+            }
 
             var spotMats = new Material[HuntingGrounds.Regions.Length];
             for (int r = 0; r < spotMats.Length; r++)
@@ -333,35 +324,23 @@ namespace ProjectJ.EditorTools
                 go.transform.SetParent(root, false);
                 Vector3 mid = (a + b) * 0.5f;
                 float length = Vector3.Distance(a, b) + width;
-                bool alongX = Mathf.Abs(b.x - a.x) > Mathf.Abs(b.z - a.z);
                 go.transform.localPosition = new Vector3(mid.x, 0.008f, mid.z);
-                go.transform.localScale = alongX ? new Vector3(length, 0.002f, width) : new Vector3(width, 0.002f, length);
+                go.transform.localRotation = Quaternion.LookRotation(b - a == Vector3.zero ? Vector3.forward : b - a);
+                go.transform.localScale = new Vector3(width, 0.002f, length);
                 Object.DestroyImmediate(go.GetComponent<Collider>());
                 go.GetComponent<MeshRenderer>().sharedMaterial = road;
                 go.isStatic = true;
             }
-            float north = HuntingGrounds.NorthHighwayZ, south = HuntingGrounds.SouthHighwayZ;
-            float west = HuntingGrounds.LaneXOf(0), east = HuntingGrounds.LaneXOf(HuntingGrounds.Zones.Length - 1);
-            Strip("North Highway", new Vector3(west, 0f, north), new Vector3(east, 0f, north), 4f);
-            Strip("South Highway", new Vector3(west, 0f, south), new Vector3(east, 0f, south), 4f);
-            for (int z = 1; z < HuntingGrounds.Zones.Length; z++)
-            {
-                float x = HuntingGrounds.LaneXOf(z);
-                Strip($"Zone {z + 1} Lane", new Vector3(x, 0f, north), new Vector3(x, 0f, south), 3f);
-            }
-            float bottom = HuntingGrounds.Zone1RowZ(HuntingGrounds.Zone1Rows - 1) + HuntingGrounds.Zone1RowLane;
-            foreach (float x in HuntingGrounds.Zone1Lanes)
-                Strip("Zone 1 Lane", new Vector3(x, 0f, north), new Vector3(x, 0f, bottom), 3f);
-            for (int row = 0; row < HuntingGrounds.Zone1Rows; row++)
-            {
-                float z = HuntingGrounds.Zone1RowZ(row) + HuntingGrounds.Zone1RowLane;
-                Strip("Zone 1 Row Lane", new Vector3(HuntingGrounds.Zone1ColumnX(0), 0f, z),
-                    new Vector3(HuntingGrounds.Zone1EastLaneX, 0f, z), 3f);
-            }
+            // No lanes any more: only the short path from each town's gate to the edge of the spot it serves.
             foreach (var town in HuntingGrounds.Towns)
             {
                 var gate = HuntingGrounds.GateOf(town.Position, HuntingGrounds.TownRadius);
-                Strip($"Path {town.Name}", gate, new Vector3(HuntingGrounds.TownLaneX(town.Position), 0f, gate.z), 3f);
+                var layoutTown = HuntingGrounds.Layout.Towns[System.Array.FindIndex(HuntingGrounds.Layout.Towns,
+                    t => Mathf.Abs(t.Position.x - town.Position.x) < 0.5f && Mathf.Abs(t.Position.y - town.Position.z) < 0.5f)];
+                var spot = HuntingGrounds.Layout.Spots[layoutTown.TargetLevel - 1];
+                var spotCentre = new Vector3(spot.Position.x, 0f, spot.Position.y);
+                var edge = spotCentre - (spotCentre - gate).normalized * spot.Radius;
+                Strip($"Path {town.Name}", gate, edge, 3f);
             }
         }
 
@@ -379,15 +358,45 @@ namespace ProjectJ.EditorTools
                 go.isStatic = true;
                 go.AddComponent<BoxCollider>().size = new Vector3(Mathf.Max(thickness, x2 - x1), height, Mathf.Max(thickness, z2 - z1));
             }
-            Rect west = HuntingGrounds.Zone1Rect, east = HuntingGrounds.EastLand;
+            Rect world = HuntingGrounds.WorldRect;
             const float half = thickness * 0.5f;
-            float top = west.yMax + half;
-            Wall("North", west.xMin - thickness, east.xMax + thickness, top, top);
-            Wall("West", west.xMin - half, west.xMin - half, west.yMin, west.yMax);
-            Wall("South", west.xMin - thickness, west.xMax + thickness, west.yMin - half, west.yMin - half);
-            Wall("Zone 1 East", west.xMax + half, west.xMax + half, west.yMin, east.yMin);
-            Wall("South East", east.xMin + thickness, east.xMax + thickness, east.yMin - half, east.yMin - half);
-            Wall("East", east.xMax + half, east.xMax + half, east.yMin, east.yMax);
+            Wall("North", world.xMin - thickness, world.xMax + thickness, world.yMax + half, world.yMax + half);
+            Wall("South", world.xMin - thickness, world.xMax + thickness, world.yMin - half, world.yMin - half);
+            Wall("West", world.xMin - half, world.xMin - half, world.yMin, world.yMax);
+            Wall("East", world.xMax + half, world.xMax + half, world.yMin, world.yMax);
+        }
+
+        /// <summary>
+        /// The ground of one zone: a flat mesh over its irregular outline (triangle fan) just above the wild ground plane, so
+        /// the outline reads on the screen. The mesh is saved next to the other generated assets.
+        /// </summary>
+        private static void BuildZoneGround(Transform parent, int zone, Material mat)
+        {
+            var outline = HuntingGrounds.ZoneOutline(zone);
+            var centre = HuntingGrounds.Zones[zone].Center;
+            var vertices = new Vector3[outline.Length + 1];
+            vertices[0] = new Vector3(centre.x, 0.002f, centre.y);
+            for (int i = 0; i < outline.Length; i++) vertices[i + 1] = new Vector3(outline[i].x, 0.002f, outline[i].y);
+            var triangles = new int[outline.Length * 3];
+            for (int i = 0; i < outline.Length; i++)
+            {
+                // Clockwise seen from above (Unity's front face): centre, next, this.
+                triangles[i * 3] = 0;
+                triangles[i * 3 + 1] = (i + 1) % outline.Length + 1;
+                triangles[i * 3 + 2] = i + 1;
+            }
+            var mesh = new Mesh { name = $"ZoneGround{zone + 1}", vertices = vertices, triangles = triangles };
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            string path = $"Assets/_Project/Generated/ZoneGround{zone + 1}.asset";
+            System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path));
+            AssetDatabase.DeleteAsset(path);
+            AssetDatabase.CreateAsset(mesh, path);
+            var go = new GameObject($"Zone {zone + 1} Ground");
+            go.transform.SetParent(parent, false);
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            go.AddComponent<MeshRenderer>().sharedMaterial = mat;
+            go.isStatic = true;
         }
 
         /// <summary>
