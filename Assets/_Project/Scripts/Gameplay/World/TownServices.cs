@@ -53,6 +53,58 @@ namespace ProjectJ.Gameplay
             : skill.UnlockLevel <= 15 ? 5000 : skill.UnlockLevel <= 20 ? 10000 : skill.UnlockLevel <= 40 ? 50000
             : skill.UnlockLevel <= 60 ? 500000 : 10000000;
 
+        /// <summary>순례 단련: buys the next 단계 for the current character.</summary>
+        public static bool BuyTraining(PrototypeBootstrap boot, out string message)
+        {
+            var player = PrototypeBootstrap.Player;
+            var progression = player != null ? player.GetComponent<PlayerProgression>() : null;
+            if (boot == null || progression == null)
+            {
+                message = "단련할 수 없습니다";
+                return false;
+            }
+            int next = progression.Progress.Training + 1;
+            var result = progression.Train(boot.Bag);
+            switch (result)
+            {
+                case Core.Growth.TrainResult.Trained:
+                    message = $"순례 단련 {next}단계 (-{Core.Growth.PilgrimTraining.PriceOf(next):N0} 골드)";
+                    return true;
+                case Core.Growth.TrainResult.MaxReached:
+                    message = "단련이 최대 단계입니다";
+                    return false;
+                case Core.Growth.TrainResult.LevelTooLow:
+                    message = $"Lv.{Core.Growth.PilgrimTraining.RequiredLevel(next)}부터 단련할 수 있습니다";
+                    return false;
+                default:
+                    message = $"골드가 부족합니다 ({Core.Growth.PilgrimTraining.PriceOf(next):N0} 필요)";
+                    return false;
+            }
+        }
+
+        /// <summary>펫 경험치 결정 구매 (하루 5개, 계정 합산).</summary>
+        public static bool BuyPetExp(PrototypeBootstrap boot, Core.Cosmetics.PetExpItem item, out string message)
+        {
+            if (boot == null || boot.PetSale == null)
+            {
+                message = "구매할 수 없습니다";
+                return false;
+            }
+            int price = Core.Cosmetics.PetExpSaleRules.PriceOf(item);
+            switch (Core.Cosmetics.PetExpSaleRules.TryBuy(boot.Bag, boot.Cosmetics, boot.PetSale, item))
+            {
+                case Core.Cosmetics.PetSaleResult.Ok:
+                    message = $"{Core.Cosmetics.PetDungeonRules.NameOf(item)} 구매 (-{price:N0} 골드)";
+                    return true;
+                case Core.Cosmetics.PetSaleResult.DailyLimit:
+                    message = $"오늘은 더 살 수 없습니다 (하루 {Core.Cosmetics.PetExpSaleRules.DailyLimit}개)";
+                    return false;
+                default:
+                    message = $"골드가 부족합니다 ({price:N0} 필요)";
+                    return false;
+            }
+        }
+
         public static bool BuyConsumable(PrototypeBootstrap boot, string id, int count, out string message)
         {
             var def = ConsumableCatalog.Find(id);

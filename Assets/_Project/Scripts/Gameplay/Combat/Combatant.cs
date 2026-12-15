@@ -1,5 +1,6 @@
 using System;
 using ProjectJ.Core.Combat;
+using ProjectJ.Core.Growth;
 using UnityEngine;
 
 namespace ProjectJ.Gameplay
@@ -94,6 +95,18 @@ namespace ProjectJ.Gameplay
         private float _pvpSustain = 1f;
         private float _pvpDamage = 1f;
         private float _pvpUntil;
+        private float _trainBonus;
+        private float _trainHpScale = 1f;
+
+        /// <summary>순례 단련 bonus (0.1 = +10%) to 공격력 and 방어력 — field monsters only (see <see cref="PilgrimTraining"/>).</summary>
+        public float TrainBonus => _trainBonus;
+
+        /// <summary>Characters only: 순례 단련 <paramref name="steps"/>. Applies to non-boss monsters, never to bosses, 레이드 or PvP.</summary>
+        public void SetFieldTraining(int steps)
+        {
+            _trainBonus = PilgrimTraining.Bonus(steps);
+            _trainHpScale = PilgrimTraining.HpDamageScale(steps);
+        }
 
         /// <summary>Characters only: sets the <see cref="ClassBalance"/> multipliers for this class and level.</summary>
         public void SetClassBalance(ClassId cls, int level)
@@ -183,6 +196,8 @@ namespace ProjectJ.Gameplay
                 incoming = Mathf.RoundToInt(incoming * (IsBoss ? source._bossClassDamage : source._monsterDamage));
             else if (reducible && IsCharacter && source != null && source.IsCharacter && IsEnemyOf(source) && source._pvpDamage != 1f && incoming > 0)
                 incoming = Mathf.Max(1, Mathf.RoundToInt(incoming * source._pvpDamage));
+            else if (reducible && IsCharacter && source != null && !source.IsCharacter && !source.IsBoss && _trainHpScale < 1f && incoming > 0)
+                incoming = Mathf.Max(1, Mathf.RoundToInt(incoming * _trainHpScale)); // 순례 단련 최대 HP: field monsters only
             float down = reducible ? Status.Magnitude(StatusKind.DamageDown, now) : 0f;
             if (reducible && Awakening != null) down = 1f - (1f - down) * (1f - Awakening.IncomingReduction());
             if (down > 0f && incoming > 0) incoming = Mathf.Max(1, Mathf.RoundToInt(incoming * (1f - Mathf.Min(0.9f, down))));

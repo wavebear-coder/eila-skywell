@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using ProjectJ.Core.Cosmetics;
+using ProjectJ.Core.Growth;
 using ProjectJ.Core.Items;
 using ProjectJ.Gameplay;
 using UnityEngine;
@@ -189,10 +191,11 @@ namespace ProjectJ.UI
     internal sealed class ShopPanel : TownWindow
     {
         private readonly ScrollList _list;
-        private readonly Image _buyTab, _sellTab;
+        private readonly Image _buyTab, _sellTab, _petTab, _trainTab;
         private readonly GameObject _bulkButton;
         private readonly BulkActionPopup _bulk;
         private bool _selling;
+        private bool _pet, _train;
 
         public bool IsSelling => IsOpen && _selling;
 
@@ -205,6 +208,12 @@ namespace ProjectJ.UI
             var sell = NewButton(Frame, "SellTab", "판매", 28, Color.white, () => SetSelling(true));
             Anchor(sell.background.rectTransform, new Vector2(0f, 1f), new Vector2(345f, -130f), new Vector2(200f, 60f));
             _sellTab = sell.background;
+            var pet = NewButton(Frame, "PetTab", "펫 결정", 28, Color.white, () => SetTab(false, true, false));
+            Anchor(pet.background.rectTransform, new Vector2(0f, 1f), new Vector2(560f, -130f), new Vector2(200f, 60f));
+            _petTab = pet.background;
+            var train = NewButton(Frame, "TrainTab", "순례 단련", 28, Color.white, () => SetTab(false, false, true));
+            Anchor(train.background.rectTransform, new Vector2(0f, 1f), new Vector2(775f, -130f), new Vector2(200f, 60f));
+            _trainTab = train.background;
             var bulk = NewButton(Frame, "BulkSell", "일괄 판매", 28, new Color(0.85f, 0.55f, 0.2f), OpenBulkSell);
             Anchor(bulk.background.rectTransform, new Vector2(1f, 1f), new Vector2(-150f, -130f), new Vector2(220f, 60f));
             _bulkButton = bulk.background.gameObject;
@@ -212,9 +221,13 @@ namespace ProjectJ.UI
             _bulk.Message += (m, c) => Say(true, m);
         }
 
-        public void SetSelling(bool selling)
+        public void SetSelling(bool selling) => SetTab(selling, false, false);
+
+        private void SetTab(bool selling, bool pet, bool train)
         {
             _selling = selling;
+            _pet = pet;
+            _train = train;
             _bulk.Close();
             Refresh();
         }
@@ -223,10 +236,24 @@ namespace ProjectJ.UI
         {
             _list.Clear();
             var bag = Boot.Bag;
-            _buyTab.color = !_selling ? new Color(0.25f, 0.55f, 0.95f) : new Color(0.22f, 0.24f, 0.3f);
-            _sellTab.color = _selling ? new Color(0.85f, 0.55f, 0.2f) : new Color(0.22f, 0.24f, 0.3f);
+            var idle = new Color(0.22f, 0.24f, 0.3f);
+            bool buying = !_selling && !_pet && !_train;
+            _buyTab.color = buying ? new Color(0.25f, 0.55f, 0.95f) : idle;
+            _sellTab.color = _selling ? new Color(0.85f, 0.55f, 0.2f) : idle;
+            _petTab.color = _pet ? new Color(0.3f, 0.65f, 0.45f) : idle;
+            _trainTab.color = _train ? new Color(0.65f, 0.45f, 0.85f) : idle;
             _bulkButton.SetActive(_selling);
             _list.HoldHint();
+            if (_pet)
+            {
+                RebuildPet(bag);
+                return;
+            }
+            if (_train)
+            {
+                RebuildTrain(bag);
+                return;
+            }
             if (_selling)
             {
                 RebuildSell(bag);
@@ -253,6 +280,63 @@ namespace ProjectJ.UI
         private void Buy(string id, int count)
         {
             bool ok = TownServices.BuyConsumable(Boot, id, count, out var msg);
+            Say(ok, msg);
+        }
+
+        /// <summary>펫 결정 tab: 소 · 중 · 대 for gold, 하루 5개 (계정 합산).</summary>
+        private void RebuildPet(Inventory bag)
+        {
+            int left = Boot.PetSale != null ? Boot.PetSale.Remaining : 0;
+            var info = _list.AddRow(44f, new Color(0f, 0f, 0f, 0f));
+            ScrollList.Label(info, $"<color=#8CD8FF>펫 경험치 결정 판매 — 오늘 남은 구매 {left}/{PetExpSaleRules.DailyLimit}개 (계정 합산, 0시 초기화)</color>", 12f, 1100f, 22);
+            for (int i = 0; i < 3; i++)
+            {
+                var item = (PetExpItem)i;
+                var row = _list.AddRow(100f);
+                int price = PetExpSaleRules.PriceOf(item);
+                ScrollList.Label(row, $"{PetDungeonRules.NameOf(item)}\n<size=20><color=#AAAAAA>펫 경험치 +{PetDungeonRules.ExpOf(item):N0}</color></size>", 20f, 520f, 28);
+                ScrollList.Label(row, $"<color=#FFD25A>{price:N0}</color> 골드", 560f, 260f, 26);
+                ScrollList.Label(row, $"<color=#AAAAAA>보유</color> {Boot.Cosmetics.PetExpItemCount(item)}", 840f, 120f, 24);
+                ScrollList.Button(row, "구매", 14f, 140f, BuyColor, () => BuyPet(item), left > 0 && bag.Gold >= price);
+            }
+        }
+
+        private void BuyPet(PetExpItem item)
+        {
+            bool ok = TownServices.BuyPetExp(Boot, item, out var msg);
+            Say(ok, msg);
+        }
+
+        /// <summary>순례 단련 tab: the current character's 단계, next price, and 필드 한정 효과.</summary>
+        private void RebuildTrain(Inventory bag)
+        {
+            var player = PrototypeBootstrap.Player;
+            var progression = player != null ? player.GetComponent<PlayerProgression>() : null;
+            if (progression == null) return;
+            var p = progression.Progress;
+            int steps = p.Training;
+            float bonus = PilgrimTraining.Bonus(steps) * 100f;
+            var info = _list.AddRow(150f, new Color(0f, 0f, 0f, 0f));
+            ScrollList.Label(info,
+                $"<color=#E0B8FF>순례 단련 {steps}/{PilgrimTraining.MaxSteps}단계</color>  <color=#AAAAAA>공격력 · 방어력 · 최대 HP 각 +{bonus:0.0}%</color>\n" +
+                "<size=20><color=#AAAAAA>필드 몬스터 상대로만 적용 (보스 · 레이드 · PvP 제외). 캐릭터별 단련.</color></size>", 12f, 1100f, 26);
+            var row = _list.AddRow(100f);
+            if (steps >= PilgrimTraining.MaxSteps)
+            {
+                ScrollList.Label(row, "<color=#8CFFA0>최대 단계입니다</color>", 20f, 800f, 28);
+                return;
+            }
+            int next = steps + 1;
+            int price = PilgrimTraining.PriceOf(next);
+            bool levelOk = p.Level >= PilgrimTraining.RequiredLevel(next);
+            ScrollList.Label(row, $"{next}단계" + (levelOk ? "" : $"\n<size=18><color=#FF8C78>Lv.{PilgrimTraining.RequiredLevel(next)}부터</color></size>"), 20f, 360f, 28);
+            ScrollList.Label(row, $"<color=#FFD25A>{price:N0}</color> 골드", 400f, 320f, 26);
+            ScrollList.Button(row, "단련", 14f, 140f, BuyColor, BuyTrain, levelOk && bag.Gold >= price);
+        }
+
+        private void BuyTrain()
+        {
+            bool ok = TownServices.BuyTraining(Boot, out var msg);
             Say(ok, msg);
         }
 

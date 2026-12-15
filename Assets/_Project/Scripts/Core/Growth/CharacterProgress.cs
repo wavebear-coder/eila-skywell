@@ -23,6 +23,8 @@ namespace ProjectJ.Core.Growth
         public List<string> LevelExempt = new List<string>();
         /// <summary>각성 단계 (0 = 없음, 1 = 1차 Lv.30, 2 = 2차 Lv.50). 각성 스킬은 이 단계 이상에서만 쓴다. 획득 경로는 각성 퀘스트(④).</summary>
         public int Awakening;
+        /// <summary>순례 단련 단계 (0~100, v7). 필드 몬스터 대상 공격력 · 방어력 · 최대 HP +0.1%/단계. See <see cref="PilgrimTraining"/>.</summary>
+        public int Training;
 
         public const int MaxAwakening = 2;
 

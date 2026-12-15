@@ -36,6 +36,7 @@ namespace ProjectJ.Core.Save
                 data.Bag.HonorLog = new List<Combat.HonorAward>();
             }
             // v5 → v6: 골드 int → long. JSON 숫자는 그대로 읽히므로 변환 없음(음수는 Sanitize가 0으로).
+            // v6 → v7: 순례 단련 단계와 펫 결정 판매 한도는 새 필드 — 없으면 0 / 빈 값으로 읽혀 변환 불필요(범위는 Sanitize).
             data.Version = SaveData.CurrentVersion;
             return SaveCheck.Ok;
         }
@@ -156,6 +157,8 @@ namespace ProjectJ.Core.Save
                     if (learned.Contains(id) && !exempt.Contains(id)) exempt.Add(id);
                 p.LevelExempt = exempt;
                 p.Awakening = Math.Max(0, Math.Min(CharacterProgress.MaxAwakening, p.Awakening));
+                p.Training = PilgrimTraining.Clamp(p.Training);
+                data.PetSaleCount = Math.Max(0, data.PetSaleCount);
 
                 var slots = new HashSet<int>();
                 var kept = new List<EquippedItem>();

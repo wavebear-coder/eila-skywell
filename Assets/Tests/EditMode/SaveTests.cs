@@ -184,7 +184,6 @@ namespace ProjectJ.Tests.EditMode
             Assert.AreEqual(SaveCheck.Ok, SaveRules.Migrate(old));
             SaveRules.Sanitize(old);
             Assert.AreEqual(SaveData.CurrentVersion, old.Version);
-            Assert.AreEqual(6, SaveData.CurrentVersion);
             Assert.AreEqual((long)int.MaxValue, old.Bag.Gold);
             Assert.AreEqual(3, old.Bag.Shards);
         }

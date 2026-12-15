@@ -96,6 +96,17 @@ namespace ProjectJ.Gameplay
             return true;
         }
 
+        /// <summary>순례 단련: buys the next 단계 with <paramref name="bag"/> gold (field-only bonus, see <see cref="PilgrimTraining"/>).</summary>
+        public TrainResult Train(Inventory bag)
+        {
+            if (Class == null) return TrainResult.LevelTooLow;
+            var result = PilgrimTraining.TryTrain(Progress, bag);
+            if (result != TrainResult.Trained) return result;
+            _self.SetFieldTraining(Progress.Training);
+            Changed?.Invoke();
+            return result;
+        }
+
         private void OnEnable() => Combatant.AnyDied += OnAnyDied;
         private void OnDisable() => Combatant.AnyDied -= OnAnyDied;
 
@@ -278,6 +289,7 @@ namespace ProjectJ.Gameplay
             AwakeningCatalog.ApplyStats(ref stats, Class.Id, Progress.Awakening);
             _self.SetStats(stats);
             _self.SetClassBalance(Class.Id, Progress.Level);
+            _self.SetFieldTraining(Progress.Training);
             if (_awakening != null) _awakening.Apply(Class.Id, Progress.Awakening);
             _self.HealPower = StatFormula.HealPower(Profile, Progress.Level, bonus);
             MaxMana = StatFormula.MaxMana(Profile, Progress.Level, bonus);

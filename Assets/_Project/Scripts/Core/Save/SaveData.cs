@@ -14,8 +14,9 @@ namespace ProjectJ.Core.Save
     [Serializable]
     public sealed class SaveData
     {
-        /// <summary>v2: consumables in the bag, storage (창고), learned skill books. v5: 명예 and 복수 목록. v6: 골드 int → long (JSON 숫자 호환, 변환 없음).</summary>
-        public const int CurrentVersion = 6;
+        /// <summary>v2: consumables in the bag, storage (창고), learned skill books. v5: 명예 and 복수 목록. v6: 골드 int → long (JSON 숫자 호환, 변환 없음).
+        /// v7: 순례 단련 단계 (<see cref="CharacterProgress.Training"/>) and 펫 경험치 결정 판매 daily limit — both start at 0.</summary>
+        public const int CurrentVersion = 7;
 
         public int Version = CurrentVersion;
         public string SavedAtUtc = "";
@@ -29,6 +30,9 @@ namespace ProjectJ.Core.Save
         /// <summary>펫 경험치 던전 daily limit (day key yyyyMMdd + rewarded clears that day).</summary>
         public string PetDungeonDayKey = "";
         public int PetDungeonClears;
+        /// <summary>펫 경험치 결정 골드 판매 daily limit (account-wide; v7): day key yyyyMMdd + bought that day.</summary>
+        public string PetSaleDayKey = "";
+        public int PetSaleCount;
         public Storage Storage = new Storage();
         /// <summary>
         /// Skill books arrived in v2. Characters that already reached a skill's level before that keep it
@@ -111,6 +115,39 @@ namespace ProjectJ.Core.Save
             set
             {
                 _data.PetDungeonClears = value;
+                _changed?.Invoke();
+            }
+        }
+    }
+
+    /// <summary>펫 경험치 결정 판매 daily limit backed by the save data (day key + count).</summary>
+    public sealed class SavePetSaleStore : ILockoutStore
+    {
+        private readonly SaveData _data;
+        private readonly Action _changed;
+
+        public SavePetSaleStore(SaveData data, Action changed)
+        {
+            _data = data ?? throw new ArgumentNullException(nameof(data));
+            _changed = changed;
+        }
+
+        public string WeekKey
+        {
+            get => _data.PetSaleDayKey ?? "";
+            set
+            {
+                _data.PetSaleDayKey = value;
+                _changed?.Invoke();
+            }
+        }
+
+        public int Clears
+        {
+            get => _data.PetSaleCount;
+            set
+            {
+                _data.PetSaleCount = value;
                 _changed?.Invoke();
             }
         }

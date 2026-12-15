@@ -107,6 +107,9 @@ namespace ProjectJ.Core.Account
         public int ScrollCrafted;
         public string PetDungeonDayKey = "";
         public int PetDungeonClears;
+        /// <summary>펫 경험치 결정 골드 판매 (하루 5개, 계정 합산).</summary>
+        public string PetSaleDayKey = "";
+        public int PetSaleCount;
     }
 
     public enum NameCheck

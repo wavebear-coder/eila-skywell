@@ -111,6 +111,8 @@ namespace ProjectJ.Gameplay
         public RaidController Raid { get; private set; }
         /// <summary>펫 경험치 던전 (daily, instance corridor).</summary>
         public PetDungeonController PetDungeon { get; private set; }
+        /// <summary>펫 경험치 결정 골드 판매 daily limit (account-wide, 하루 5개).</summary>
+        public DailyLockout PetSale { get; private set; }
         /// <summary>In a raid or the pet dungeon: no travel, recall, class switch or town services.</summary>
         public bool InInstance => (Raid != null && Raid.IsActive) || (PetDungeon != null && PetDungeon.IsActive) ||
                                   (AwakeningTrial != null && AwakeningTrial.IsActive);
@@ -530,6 +532,8 @@ namespace ProjectJ.Gameplay
             GameSession.Daily.ScrollCrafted = Bag.ScrollDailyCrafted;
             GameSession.Daily.PetDungeonDayKey = SaveState.PetDungeonDayKey;
             GameSession.Daily.PetDungeonClears = SaveState.PetDungeonClears;
+            GameSession.Daily.PetSaleDayKey = SaveState.PetSaleDayKey;
+            GameSession.Daily.PetSaleCount = SaveState.PetSaleCount;
             GameSession.SaveAccount();
         }
 
@@ -580,6 +584,8 @@ namespace ProjectJ.Gameplay
                 SaveState.Bag.ScrollDailyCrafted = GameSession.Daily.ScrollCrafted;
                 SaveState.PetDungeonDayKey = GameSession.Daily.PetDungeonDayKey ?? "";
                 SaveState.PetDungeonClears = GameSession.Daily.PetDungeonClears;
+                SaveState.PetSaleDayKey = GameSession.Daily.PetSaleDayKey ?? "";
+                SaveState.PetSaleCount = GameSession.Daily.PetSaleCount;
                 SaveState.LastClass = GameSession.Entry.ClassId;
                 SaveState.LastItemUid = Math.Max(SaveState.LastItemUid, account.LastItemUid);
                 SaveState.Classes.RemoveAll(c => c.ClassId != GameSession.Entry.ClassId);
@@ -701,6 +707,7 @@ namespace ProjectJ.Gameplay
             PetDungeon = gameObject.AddComponent<PetDungeonController>();
             PetDungeon.GroundMaterial = RaidArenaMaterial;
             PetDungeon.Setup(this, new SavePetDungeonStore(SaveState, MarkDirty));
+            PetSale = new DailyLockout(new SavePetSaleStore(SaveState, MarkDirty), () => DateTime.Now, PetExpSaleRules.DailyLimit);
             AwakeningTrial = gameObject.AddComponent<AwakeningTrialController>();
             AwakeningTrial.GroundMaterial = RaidArenaMaterial;
             AwakeningTrial.Setup(this);
