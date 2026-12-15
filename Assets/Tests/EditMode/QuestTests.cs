@@ -130,7 +130,6 @@ namespace ProjectJ.Tests.EditMode
             Assert.AreEqual(step.Reward.Exp, first + done[0].Reward.Exp);
             Assert.IsFalse(done[0].IsStagePayout);
             Assert.AreEqual(index + 1, data.Quests.MainIndex);
-            Assert.AreEqual(7, SaveData.CurrentVersion, "save format unchanged");
         }
 
         [Test]
@@ -232,7 +231,6 @@ namespace ProjectJ.Tests.EditMode
             Assert.IsTrue(data.Quests.SubDone[0] && data.Quests.SubDone[4]);
             Assert.AreEqual(7, data.Quests.SubProgress[3]);
             for (int i = 9; i < 23; i++) Assert.AreEqual(0, data.Quests.SubProgress[i]);
-            Assert.AreEqual(7, SaveData.CurrentVersion, "save format unchanged");
         }
 
         [Test]

@@ -41,6 +41,7 @@ namespace ProjectJ.Tests.PlayMode
             go.transform.position = new Vector3(HuntingGrounds.PvpZonesFromX + 10f, 0f, z);
             var c = go.AddComponent<Combatant>();
             c.Initialize(null, team);
+            c.IsFieldMonster = team == Team.Monster;
             c.SetStats(new CombatStats
             {
                 MaxHealth = 1_000_000f, Attack = attack, Defense = defense, CritMultiplier = 1.5f, MoveSpeed = 4f, AttackRange = 2f, AttackInterval = 1f,
@@ -96,6 +97,24 @@ namespace ProjectJ.Tests.PlayMode
             Assert.Greater(trained, baseMonster * 0.7f, "과도한 감소 방지");
             Assert.AreEqual(baseBoss, Dealt(boss, me), "보스 제외");
             Assert.AreEqual(baseRival, Dealt(rival, me), "PvP 제외");
+        }
+
+        [UnityTest]
+        public IEnumerator Training_DoesNotApplyToInstanceMonsters_RaidAddsAndDungeon()
+        {
+            yield return null;
+            var me = Make(Team.Player, 0f, 1000f, 200f);
+            var field = Make(Team.Monster, 1f, 1000f, 0f);
+            var instance = Make(Team.Monster, 2f, 1000f, 0f);
+            instance.IsFieldMonster = false; // 레이드 쫄 · 펫 던전 일반 몬스터와 같은 상태
+
+            int atkField = Dealt(me, field), atkInstance = Dealt(me, instance);
+            int defField = Dealt(field, me), defInstance = Dealt(instance, me);
+            me.SetFieldTraining(100);
+            Assert.Greater(Dealt(me, field), atkField, "필드 몬스터는 강화");
+            Assert.AreEqual(atkInstance, Dealt(me, instance), "인스턴스 몬스터 공격 보정 제외");
+            Assert.Less(Dealt(field, me), defField, "필드 몬스터 피해는 감소");
+            Assert.AreEqual(defInstance, Dealt(instance, me), "인스턴스 몬스터 피해 보정 제외");
         }
 
         [UnityTest]

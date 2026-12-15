@@ -59,6 +59,8 @@ namespace ProjectJ.Gameplay
         public float HazardDamageScale { get; set; } = 1f;
         /// <summary>Raid boss (보스 피해 증가 applies).</summary>
         public bool IsBoss { get; set; }
+        /// <summary>Spawned by the field MonsterSpawner (not raid/dungeon/trial instances): only these receive 순례 단련 effects.</summary>
+        public bool IsFieldMonster { get; set; }
 
         /// <summary>World-space facing on the XZ plane. Set by controllers, read by views.</summary>
         public Vector3 Facing { get; set; } = Vector3.back;
@@ -196,7 +198,7 @@ namespace ProjectJ.Gameplay
                 incoming = Mathf.RoundToInt(incoming * (IsBoss ? source._bossClassDamage : source._monsterDamage));
             else if (reducible && IsCharacter && source != null && source.IsCharacter && IsEnemyOf(source) && source._pvpDamage != 1f && incoming > 0)
                 incoming = Mathf.Max(1, Mathf.RoundToInt(incoming * source._pvpDamage));
-            else if (reducible && IsCharacter && source != null && !source.IsCharacter && !source.IsBoss && _trainHpScale < 1f && incoming > 0)
+            else if (reducible && IsCharacter && source != null && !source.IsCharacter && source.IsFieldMonster && !source.IsBoss && _trainHpScale < 1f && incoming > 0)
                 incoming = Mathf.Max(1, Mathf.RoundToInt(incoming * _trainHpScale)); // 순례 단련 최대 HP: field monsters only
             float down = reducible ? Status.Magnitude(StatusKind.DamageDown, now) : 0f;
             if (reducible && Awakening != null) down = 1f - (1f - down) * (1f - Awakening.IncomingReduction());

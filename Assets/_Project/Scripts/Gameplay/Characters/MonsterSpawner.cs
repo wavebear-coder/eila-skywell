@@ -79,6 +79,7 @@ namespace ProjectJ.Gameplay
         public Combatant SpawnAt(Vector3 position)
         {
             var unit = CharacterFactory.Create(Monster, Team.Monster, position, $"{(Monster != null ? Monster.DisplayName : "Monster")} {_units.Count + 1}");
+            unit.IsFieldMonster = true;
             unit.transform.SetParent(transform, true);
             var ai = unit.gameObject.AddComponent<MonsterController>();
             ai.Home = position;

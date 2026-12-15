@@ -53,10 +53,10 @@ namespace ProjectJ.Gameplay
             }
 
             var atk = attacker != null ? EffectiveAttack(attacker, defender) : CombatStats.Default;
-            // 순례 단련: 공격력 · 방어력 +x% against non-boss monsters only (never bosses, 레이드, PvP).
-            if (attacker != null && attacker.IsCharacter && !defender.IsCharacter && !defender.IsBoss && attacker.TrainBonus > 0f)
+            // 순례 단련: 공격력 · 방어력 +x% against field monsters only (never bosses, 레이드/던전 instances, PvP).
+            if (attacker != null && attacker.IsCharacter && !defender.IsCharacter && defender.IsFieldMonster && !defender.IsBoss && attacker.TrainBonus > 0f)
                 atk.Attack *= 1f + attacker.TrainBonus;
-            if (attacker != null && !attacker.IsCharacter && !attacker.IsBoss && defender.IsCharacter && defender.TrainBonus > 0f)
+            if (attacker != null && !attacker.IsCharacter && attacker.IsFieldMonster && !attacker.IsBoss && defender.IsCharacter && defender.TrainBonus > 0f)
                 def.Defense *= 1f + defender.TrainBonus;
             atk.Attack = Mathf.Max(0f, (atk.Attack + (basic ? atk.BasicAttackPower : atk.SkillAttackPower)) * (1f + (basic ? atk.BasicPowerBonus : atk.SkillPowerBonus)) * (1f - def.AttackIgnore)
                                        - (basic ? def.BasicAttackIgnore : def.SkillAttackIgnore));

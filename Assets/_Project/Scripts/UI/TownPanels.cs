@@ -319,7 +319,7 @@ namespace ProjectJ.UI
             var info = _list.AddRow(150f, new Color(0f, 0f, 0f, 0f));
             ScrollList.Label(info,
                 $"<color=#E0B8FF>순례 단련 {steps}/{PilgrimTraining.MaxSteps}단계</color>  <color=#AAAAAA>공격력 · 방어력 · 최대 HP 각 +{bonus:0.0}%</color>\n" +
-                "<size=20><color=#AAAAAA>필드 몬스터 상대로만 적용 (보스 · 레이드 · PvP 제외). 캐릭터별 단련.</color></size>", 12f, 1100f, 26);
+                "<size=20><color=#AAAAAA>필드 몬스터 상대로만 적용 (보스 · 레이드 · 던전 · PvP 제외). 캐릭터별 단련.</color></size>", 12f, 1100f, 26);
             var row = _list.AddRow(100f);
             if (steps >= PilgrimTraining.MaxSteps)
             {

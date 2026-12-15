@@ -251,7 +251,7 @@ namespace ProjectJ.Tests.EditMode
             return h.MaxHealth * (1f + b) / Mathf.Max(1f, GearBalance.ExpectedHit(attacker, h, true));
         }
 
-        [Test]
+        [Test, Explicit("Writes Logs/training-measure.md; run on demand")]
         public void Measure_TrainingEffectOnHuntingSpeed_WritesReport()
         {
             var sb = new StringBuilder();

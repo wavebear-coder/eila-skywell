@@ -134,6 +134,7 @@ namespace ProjectJ.Core.Save
             bag.Items = CleanItems(bag.Items, seen, ref maxUid);
             bag.Consumables = CleanConsumables(bag.Consumables);
 
+            data.PetSaleCount = Math.Max(0, data.PetSaleCount);
             if (data.Revenge == null) data.Revenge = new Combat.RevengeList();
             data.Revenge.Sanitize();
 
@@ -158,7 +159,6 @@ namespace ProjectJ.Core.Save
                 p.LevelExempt = exempt;
                 p.Awakening = Math.Max(0, Math.Min(CharacterProgress.MaxAwakening, p.Awakening));
                 p.Training = PilgrimTraining.Clamp(p.Training);
-                data.PetSaleCount = Math.Max(0, data.PetSaleCount);
 
                 var slots = new HashSet<int>();
                 var kept = new List<EquippedItem>();
