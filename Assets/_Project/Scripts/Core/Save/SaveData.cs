@@ -14,8 +14,8 @@ namespace ProjectJ.Core.Save
     [Serializable]
     public sealed class SaveData
     {
-        /// <summary>v2: consumables in the bag, storage (창고), learned skill books. v5: 명예 and 복수 목록.</summary>
-        public const int CurrentVersion = 5;
+        /// <summary>v2: consumables in the bag, storage (창고), learned skill books. v5: 명예 and 복수 목록. v6: 골드 int → long (JSON 숫자 호환, 변환 없음).</summary>
+        public const int CurrentVersion = 6;
 
         public int Version = CurrentVersion;
         public string SavedAtUtc = "";

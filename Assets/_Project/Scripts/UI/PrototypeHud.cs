@@ -1271,13 +1271,15 @@ namespace ProjectJ.UI
             _powerText.text = $"전투력 <color=#FFD25A>{power:N0}</color>";
         }
 
-        private int _shownGems = -1, _shownGold = -1;
+        private int _shownGems = -1;
+        private long _shownGold = -1;
 
         private void UpdateCurrency()
         {
             var boot = PrototypeBootstrap.Instance;
             if (boot == null || _gemText == null) return;
-            int gems = boot.Cosmetics.Crystals, gold = boot.Bag.Gold;
+            int gems = boot.Cosmetics.Crystals;
+            long gold = boot.Bag.Gold;
             if (gems != _shownGems)
             {
                 _shownGems = gems;

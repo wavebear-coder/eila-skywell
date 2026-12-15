@@ -102,6 +102,83 @@ namespace ProjectJ.Tests.EditMode
             Assert.AreEqual(SaveData.CurrentVersion, old.Version);
         }
 
+        // ---------- 골드 long (feat/gold-long) ----------
+
+        [Test]
+        public void AddCurrency_NearIntMax_DoesNotWrapToZero()
+        {
+            var bag = new Inventory { Gold = int.MaxValue - 10 };
+            bag.AddCurrency(100, 0);
+            Assert.AreEqual((long)int.MaxValue + 90, bag.Gold);
+            bag.AddCurrency(int.MaxValue, 0);
+            Assert.AreEqual((long)int.MaxValue * 2 + 90, bag.Gold);
+        }
+
+        [Test]
+        public void AddCurrency_SaturatesAtLongMax_AndNeverGoesNegative()
+        {
+            var bag = new Inventory { Gold = long.MaxValue - 5 };
+            bag.AddCurrency(100, 0);
+            Assert.AreEqual(long.MaxValue, bag.Gold);
+            bag.Gold = 50;
+            bag.AddCurrency(-1000, 0);
+            Assert.AreEqual(0, bag.Gold);
+        }
+
+        [Test]
+        public void SpendAndTrySpend_WorkAboveIntRange()
+        {
+            long big = 5_000_000_000L;
+            var bag = new Inventory { Gold = big };
+            Assert.IsTrue(bag.TrySpendGold(3_000_000_000L));
+            Assert.AreEqual(2_000_000_000L, bag.Gold);
+            Assert.IsFalse(bag.TrySpendGold(2_000_000_001L));
+            bag.Spend(1_999_999_999L, 0, 0);
+            Assert.AreEqual(1, bag.Gold);
+            bag.Spend(long.MaxValue, 0, 0);
+            Assert.AreEqual(0, bag.Gold);
+        }
+
+        [Test]
+        public void Sell_NearLongMax_Saturates()
+        {
+            var bag = new Inventory { Gold = long.MaxValue - 1 };
+            bag.Items.Add(Item(1));
+            Assert.IsTrue(bag.Sell(1));
+            Assert.AreEqual(long.MaxValue, bag.Gold);
+        }
+
+        [Test]
+        public void Json_GoldAboveIntMax_RoundTrips()
+        {
+            var data = new SaveData();
+            data.Bag.Gold = 9_876_543_210L;
+            var back = JsonUtility.FromJson<SaveData>(JsonUtility.ToJson(data));
+            Assert.AreEqual(9_876_543_210L, back.Bag.Gold);
+        }
+
+        [Test]
+        public void Migrate_V5IntGoldSave_LoadsAndBumpsVersion()
+        {
+            // v5 저장: 골드가 int 범위 숫자로 저장됨.
+            var old = JsonUtility.FromJson<SaveData>("{\"Version\":5,\"Bag\":{\"Gold\":2147483647,\"Shards\":3}}");
+            Assert.AreEqual(SaveCheck.Ok, SaveRules.Migrate(old));
+            SaveRules.Sanitize(old);
+            Assert.AreEqual(SaveData.CurrentVersion, old.Version);
+            Assert.AreEqual(6, SaveData.CurrentVersion);
+            Assert.AreEqual((long)int.MaxValue, old.Bag.Gold);
+            Assert.AreEqual(3, old.Bag.Shards);
+        }
+
+        [Test]
+        public void Sanitize_NegativeGold_BecomesZero()
+        {
+            var data = new SaveData();
+            data.Bag.Gold = -5;
+            SaveRules.Sanitize(data);
+            Assert.AreEqual(0, data.Bag.Gold);
+        }
+
         [Test]
         public void LockoutStore_WritesThroughAndMarksDirty()
         {

@@ -35,6 +35,7 @@ namespace ProjectJ.Core.Save
                 data.Bag.Honor = 0;
                 data.Bag.HonorLog = new List<Combat.HonorAward>();
             }
+            // v5 → v6: 골드 int → long. JSON 숫자는 그대로 읽히므로 변환 없음(음수는 Sanitize가 0으로).
             data.Version = SaveData.CurrentVersion;
             return SaveCheck.Ok;
         }

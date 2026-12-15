@@ -298,7 +298,7 @@ namespace ProjectJ.UI
             _bulk.Open("일괄 판매", "판매", grades =>
             {
                 var list = bag.BulkCandidates(grades, keep);
-                int gold = 0;
+                long gold = 0;
                 foreach (var i in list) gold += i.SellPrice;
                 return (list.Count, $"<color=#FFD25A>골드 +{gold:N0}</color>");
             }, grades =>

@@ -375,7 +375,7 @@ namespace ProjectJ.UI
             return sb.ToString();
         }
 
-        private static string CostLine(string name, int need, int have, string note = "")
+        private static string CostLine(string name, long need, long have, string note = "")
         {
             string color = have >= need ? "#FFFFFF" : "#FF8C78";
             return $"<color={color}>{name} {need:N0}</color>  <color=#AAAAAA>(보유 {have:N0}) {note}</color>\n";

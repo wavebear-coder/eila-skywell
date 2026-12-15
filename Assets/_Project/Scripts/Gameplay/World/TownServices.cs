@@ -112,7 +112,7 @@ namespace ProjectJ.Gameplay
             int need = GameSettings.AutoSupplyPotions - bag.CountOf(ConsumableCatalog.HpPotion);
             if (hp != null && need > 0)
             {
-                int afford = hp.Price > 0 ? bag.Gold / hp.Price : need;
+                int afford = hp.Price > 0 ? (int)System.Math.Min(need, bag.Gold / hp.Price) : need;
                 int buy = Mathf.Min(need, afford);
                 if (buy > 0 && BuyConsumable(boot, hp.Id, buy, out _)) parts.Add($"HP 물약 {buy}개 구매 -{buy * hp.Price:N0}골드");
                 if (buy < need) parts.Add("<color=#FF8C78>골드 부족</color>");

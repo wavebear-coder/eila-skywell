@@ -102,7 +102,7 @@ namespace ProjectJ.Tests.PlayMode
             foreach (int grade in new[] { 2, 1 })
             {
                 string id = ConsumableCatalog.BuffId(ConsumableKind.Strength, grade);
-                int gold = _boot.Bag.Gold;
+                long gold = _boot.Bag.Gold;
                 Assert.IsFalse(TownServices.BuyConsumable(_boot, id, 1, out msg));
                 StringAssert.Contains("판매하지 않는", msg);
                 Assert.AreEqual(gold, _boot.Bag.Gold);

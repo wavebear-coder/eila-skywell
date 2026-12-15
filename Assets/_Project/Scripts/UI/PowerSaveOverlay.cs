@@ -20,7 +20,8 @@ namespace ProjectJ.UI
         private readonly Text _clock, _summary;
         private Camera _camera;
         private int _frameRateBefore;
-        private int _goldAtStart, _expLevelAtStart, _itemsAtStart;
+        private long _goldAtStart;
+        private int _expLevelAtStart, _itemsAtStart;
         private float _expAtStart, _startedAt, _nextRefresh;
 
         public bool IsOn => _root.activeSelf;

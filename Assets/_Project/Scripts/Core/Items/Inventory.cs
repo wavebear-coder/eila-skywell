@@ -16,7 +16,8 @@ namespace ProjectJ.Core.Items
 
         public int Capacity = DefaultCapacity;
         public List<ItemInstance> Items = new List<ItemInstance>();
-        public int Gold;
+        /// <summary>골드 보유량. long (int 상한 21억 초과 대비). 가산은 <see cref="SaturatingAdd"/>로 포화 처리.</summary>
+        public long Gold;
         /// <summary>명예 (PvP currency, kept with 골드).</summary>
         public int Honor;
         /// <summary>Recent paid kills, for the hourly limit per opponent.</summary>
@@ -80,10 +81,18 @@ namespace ProjectJ.Core.Items
             return true;
         }
 
-        public void AddCurrency(int gold, int shards, int cores = 0)
+        /// <summary>a + b, clamped to [0, long.MaxValue] — never wraps around.</summary>
+        public static long SaturatingAdd(long a, long b)
+        {
+            if (b > 0 && a > long.MaxValue - b) return long.MaxValue;
+            if (b == long.MinValue) return 0L;
+            return Math.Max(0L, a + b);
+        }
+
+        public void AddCurrency(long gold, int shards, int cores = 0)
         {
             if (gold == 0 && shards == 0 && cores == 0) return;
-            Gold = Math.Max(0, Gold + gold);
+            Gold = SaturatingAdd(Gold, gold);
             Shards = Math.Max(0, Shards + shards);
             RiftCores = Math.Max(0, RiftCores + cores);
             Changed?.Invoke();
@@ -104,9 +113,9 @@ namespace ProjectJ.Core.Items
         }
 
         /// <summary>Removes currencies (callers check affordability first). Clamped at zero.</summary>
-        public void Spend(int gold, int shards, int cores)
+        public void Spend(long gold, int shards, int cores)
         {
-            Gold = Math.Max(0, Gold - gold);
+            Gold = SaturatingAdd(Gold, gold == long.MinValue ? 0 : -gold);
             Shards = Math.Max(0, Shards - shards);
             RiftCores = Math.Max(0, RiftCores - cores);
             Changed?.Invoke();
@@ -118,7 +127,7 @@ namespace ProjectJ.Core.Items
             var item = Find(uid);
             if (item == null || item.Locked) return false;
             Items.Remove(item);
-            Gold += item.SellPrice;
+            Gold = SaturatingAdd(Gold, item.SellPrice);
             Changed?.Invoke();
             return true;
         }
@@ -161,16 +170,16 @@ namespace ProjectJ.Core.Items
         }
 
         /// <summary>일괄 판매: sells every candidate (see <see cref="BulkCandidates"/>). Returns (count, gold).</summary>
-        public (int count, int gold) SellAll(bool[] grades, Predicate<ItemInstance> keep = null)
+        public (int count, long gold) SellAll(bool[] grades, Predicate<ItemInstance> keep = null)
         {
             var list = BulkCandidates(grades, keep);
-            int gold = 0;
+            long gold = 0;
             foreach (var item in list)
             {
                 Items.Remove(item);
                 gold += item.SellPrice;
             }
-            Gold += gold;
+            Gold = SaturatingAdd(Gold, gold);
             if (list.Count > 0) Changed?.Invoke();
             return (list.Count, gold);
         }
@@ -245,7 +254,7 @@ namespace ProjectJ.Core.Items
         }
 
         /// <summary>Pays <paramref name="gold"/> if affordable.</summary>
-        public bool TrySpendGold(int gold)
+        public bool TrySpendGold(long gold)
         {
             if (gold < 0 || Gold < gold) return false;
             Gold -= gold;

@@ -367,7 +367,7 @@ namespace ProjectJ.Tests.PlayMode
             for (int lv = 1; lv < 30; lv++) need += LevelCurve.ExpToNext(lv);
             progression.GainExp(need);
 
-            int gold = _boot.Bag.Gold;
+            long gold = _boot.Bag.Gold;
             for (int i = 0; i < 3; i++) ProjectJ.Core.Missions.MissionEvents.Report(ProjectJ.Core.Missions.MissionGoal.Enhance);
             Assert.IsTrue(_boot.Quests.SubDone[enhance]);
             Assert.AreEqual(gold + book.Sub[enhance].Reward.Gold, _boot.Bag.Gold);

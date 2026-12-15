@@ -264,7 +264,8 @@ namespace ProjectJ.Tests.PlayMode
             long exp = prog.Progress.Exp;
             int level = prog.Progress.Level;
             _boot.Bag.AddCurrency(500, 0);
-            int gold = _boot.Bag.Gold, items = _boot.Bag.Items.Count;
+            long gold = _boot.Bag.Gold;
+            int items = _boot.Bag.Items.Count;
             player.Self.ReceiveDamage(new ProjectJ.Core.Combat.DamageResult(1_000_000, false), hostile);
             yield return null;
             Assert.AreEqual(gold, _boot.Bag.Gold, "골드 손실 없음");
