@@ -1,5 +1,6 @@
 using NUnit.Framework;
 using ProjectJ.Core.Combat;
+using ProjectJ.Core.Save;
 
 namespace ProjectJ.Tests.EditMode
 {
