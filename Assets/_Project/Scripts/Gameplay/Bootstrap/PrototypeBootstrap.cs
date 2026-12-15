@@ -957,6 +957,23 @@ namespace ProjectJ.Gameplay
             return Player.BeginRecall(TownArrivalPoint(Town), RecallTime, breaksOnDamage); // the nearest town
         }
 
+        /// <summary>
+        /// Where the map writes a zone's name: along its top edge, slid sideways to the first spot clear of every town name
+        /// (a town name outranks it and would hide it, as the 2구역 name was hidden by its town).
+        /// </summary>
+        private Vector3 ZoneNamePoint(int zone)
+        {
+            float z = HuntingGrounds.ZoneBounds(zone).yMax - 30f, x0 = HuntingGrounds.Zones[zone].X;
+            foreach (float dx in new[] { 0f, -300f, 300f, -550f, 550f, -750f, 750f })
+            {
+                bool clear = true;
+                foreach (var t in _towns)
+                    if (Mathf.Abs(t.Center.x - (x0 + dx)) < 360f && Mathf.Abs(t.Center.z - z) < 80f) { clear = false; break; }
+                if (clear) return new Vector3(x0 + dx, 0f, z);
+            }
+            return new Vector3(x0, 0f, z);
+        }
+
         /// <summary>Named circles for the map: the town plus each active hunting ground (ring = inner radius > 0).</summary>
         public List<MapArea> MapAreas()
         {
@@ -978,7 +995,7 @@ namespace ProjectJ.Gameplay
                 if (UseWorldTowns)
                     for (int z = 0; z < HuntingGrounds.Zones.Length; z++)
                         list.Add(new MapArea($"{z + 1}구역 {HuntingGrounds.Zones[z].Name}",
-                            new Vector3(HuntingGrounds.Zones[z].X, 0f, HuntingGrounds.ZoneBounds(z).yMax - 30f), 0f, 0f, new Color(1f, 0.95f, 0.8f), false, null, true));
+                            ZoneNamePoint(z), 0f, 0f, new Color(1f, 0.95f, 0.8f), false, null, true));
             }
             if (Spawner != null && MonsterCount > 0)
                 list.Add(new MapArea(AreaName(MonsterData, "이끼 들판"), FieldCenter, 15f, 0f, new Color(0.45f, 0.85f, 0.4f), false));

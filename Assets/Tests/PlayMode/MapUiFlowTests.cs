@@ -46,6 +46,19 @@ namespace ProjectJ.Tests.PlayMode
             var start = HuntingGrounds.Towns[0].Position;
             boot.PlayerSpawn = start + HuntingGrounds.GateDirection(start) * 4f;
             yield return null;
+
+            // A town name outranks a zone name in a label overlap, so no zone name may sit on a town name (that hid 2구역).
+            int zoneCount = 0;
+            foreach (var area in boot.MapAreas())
+            {
+                if (!area.IsZoneName) continue;
+                zoneCount++;
+                foreach (var town in boot.Towns)
+                    Assert.IsFalse(Mathf.Abs(town.Center.x - area.Center.x) < 360f && Mathf.Abs(town.Center.z - area.Center.z) < 80f,
+                        $"zone name '{area.Name}' sits on the town '{town.DisplayName}'");
+            }
+            Assert.AreEqual(HuntingGrounds.Zones.Length, zoneCount);
+
             new GameObject("HUD").AddComponent<ProjectJ.UI.PrototypeHud>();
             for (int i = 0; i < 3; i++) yield return null;
 
