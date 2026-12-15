@@ -272,7 +272,7 @@ namespace ProjectJ.EditorTools
                 patch.name = $"Region patch Lv.{spot.Level}";
                 patch.transform.SetParent(root, false);
                 patch.transform.localPosition = spot.Position + new Vector3(0f, 0.004f, 0f);
-                float diameter = HuntingGrounds.RadiusOf(spot.Level) * 3.4f;
+                float diameter = HuntingGrounds.ShapeOf(spot.Level).AreaRadius * 3.4f;
                 patch.transform.localScale = new Vector3(diameter, 0.001f, diameter);
                 Object.DestroyImmediate(patch.GetComponent<Collider>());
                 patch.GetComponent<MeshRenderer>().sharedMaterial = LoadOrCreateMaterial($"Region{spot.Region + 1}",
@@ -286,16 +286,32 @@ namespace ProjectJ.EditorTools
                     Color.Lerp(new Color(0.42f, 0.5f, 0.33f), HuntingGrounds.Regions[r].Color, 0.4f));
             foreach (var spot in HuntingGrounds.Spots)
             {
-                var disc = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                disc.name = $"Spot Lv.{spot.Level}";
+                // The spot's irregular ground: a flat fan over its outline.
+                var disc = new GameObject($"Spot Lv.{spot.Level}");
                 disc.transform.SetParent(root, false);
                 disc.transform.localPosition = spot.Position + new Vector3(0f, 0.006f, 0f);
-                float diameter = HuntingGrounds.RadiusOf(spot.Level) * 2f;
-                disc.transform.localScale = new Vector3(diameter, 0.002f, diameter);
-                Object.DestroyImmediate(disc.GetComponent<Collider>());
-                disc.GetComponent<MeshRenderer>().sharedMaterial = spotMats[spot.Region];
+                disc.AddComponent<MeshFilter>().sharedMesh = SpotMesh(HuntingGrounds.ShapeOf(spot.Level), $"Spot Lv.{spot.Level}");
+                disc.AddComponent<MeshRenderer>().sharedMaterial = spotMats[spot.Region];
                 disc.isStatic = true;
             }
+        }
+
+        private static Mesh SpotMesh(SpotShape shape, string name)
+        {
+            var outline = shape.Vertices();
+            var vertices = new Vector3[outline.Length + 1];
+            var triangles = new int[outline.Length * 3];
+            for (int i = 0; i < outline.Length; i++)
+            {
+                vertices[i + 1] = new Vector3(outline[i].x, 0f, outline[i].y);
+                triangles[i * 3] = 0;
+                triangles[i * 3 + 1] = (i + 1) % outline.Length + 1; // clockwise seen from above (Unity's front face)
+                triangles[i * 3 + 2] = i + 1;
+            }
+            var mesh = new Mesh { name = name, vertices = vertices, triangles = triangles };
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            return mesh;
         }
 
         private static void BuildGround(Transform parent, string name, Rect land, Material mat)
@@ -339,7 +355,8 @@ namespace ProjectJ.EditorTools
                     t => Mathf.Abs(t.Position.x - town.Position.x) < 0.5f && Mathf.Abs(t.Position.y - town.Position.z) < 0.5f)];
                 var spot = HuntingGrounds.Layout.Spots[layoutTown.TargetLevel - 1];
                 var spotCentre = new Vector3(spot.Position.x, 0f, spot.Position.y);
-                var edge = spotCentre - (spotCentre - gate).normalized * spot.Radius;
+                var toGate = (gate - spotCentre).normalized;
+                var edge = spotCentre + toGate * spot.Shape.RadiusToward(new Vector2(toGate.x, toGate.z));
                 Strip($"Path {town.Name}", gate, edge, 3f);
             }
         }

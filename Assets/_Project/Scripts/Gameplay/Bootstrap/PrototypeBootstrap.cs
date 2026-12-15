@@ -744,6 +744,7 @@ namespace ProjectJ.Gameplay
                 spawner.transform.position = spot.Position;
                 spawner.Monster = data;
                 spawner.Packs = packs;
+                spawner.Shape = HuntingGrounds.ShapeOf(spot.Level);
                 spawner.Count = MonstersPerSpot * packs.Length;
                 spawner.MinRadius = 1.5f;
                 spawner.MaxRadius = HuntingGrounds.PackRadius; // per pack, the same size in every spot
@@ -989,7 +990,7 @@ namespace ProjectJ.Gameplay
             {
                 foreach (var spot in HuntingGrounds.Spots)
                     list.Add(new MapArea($"Lv.{spot.Level}", spot.Position, HuntingGrounds.RadiusOf(spot.Level), 0f,
-                        HuntingGrounds.Regions[spot.Region].Color, false, SpotDetail(spot.Level)));
+                        HuntingGrounds.Regions[spot.Region].Color, false, SpotDetail(spot.Level), false, HuntingGrounds.OutlineOf(spot.Level)));
                 // Region names (label only): zone 1 above the region's first spot, the others above their first row.
                 for (int r = 0; r < HuntingGrounds.Regions.Length; r++)
                 {

@@ -22,6 +22,9 @@ namespace ProjectJ.Gameplay
         public bool Passive = true;
         /// <summary>Pack centres relative to the spawner (null = one pack at the spawner). Radii apply around each.</summary>
         public Vector3[] Packs;
+        /// <summary>Ground outline (relative to the spawner): a monster that would stand outside it is pulled back in. Null = no limit.</summary>
+        public SpotShape Shape;
+        private const float ShapeMargin = 2f;
 
         private const float ActiveCheckInterval = 0.5f;
         private float _nextActiveCheck;
@@ -63,7 +66,13 @@ namespace ProjectJ.Gameplay
                 float radius = Mathf.Lerp(MinRadius, MaxRadius, (float)rng.NextDouble());
                 Vector3 centre = transform.position;
                 if (Packs != null && Packs.Length > 0) centre += Packs[Mathf.Min(i / perPack, Packs.Length - 1)];
-                SpawnAt(centre + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * radius);
+                var at = centre + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * radius;
+                if (Shape != null)
+                {
+                    var inside = Shape.Clamp(new Vector2(at.x - transform.position.x, at.z - transform.position.z), ShapeMargin);
+                    at = new Vector3(transform.position.x + inside.x, at.y, transform.position.z + inside.y);
+                }
+                SpawnAt(at);
             }
         }
 

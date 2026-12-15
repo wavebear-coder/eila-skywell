@@ -117,7 +117,7 @@ namespace ProjectJ.UI
         {
             var boot = PrototypeBootstrap.Instance;
             if (boot == null) return;
-            var to = HuntingGrounds.PositionOf(_level) + new Vector3(0f, 0f, HuntingGrounds.SpotRadius * 0.5f);
+            var to = HuntingGrounds.ArrivalOf(_level);
             boot.BeginTravel(to, HuntingGrounds.SpotName(_level), out string message);
             if (!string.IsNullOrEmpty(message)) Message?.Invoke(message, new Color(0.6f, 0.9f, 1f));
             Hide();

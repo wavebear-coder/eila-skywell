@@ -195,9 +195,25 @@ namespace ProjectJ.UI
                 Circle(a.Center, a.Radius, Fade(a.Color, 0.28f), PlaceholderSprites.Disc);
                 Circle(a.Center, a.InnerRadius, GroundColor, PlaceholderSprites.Disc);
             }
+            PolygonSetGraphic spotLayer = null;
             foreach (var a in areas)
             {
                 if (a.InnerRadius > 0f) continue;
+                if (a.Outline != null)
+                {
+                    if (spotLayer == null)
+                    {
+                        spotLayer = NewRect("Spots", _static).gameObject.AddComponent<PolygonSetGraphic>();
+                        spotLayer.raycastTarget = false;
+                        spotLayer.rectTransform.anchorMin = spotLayer.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+                        spotLayer.rectTransform.anchoredPosition = Vector2.zero; // local (0, 0) = world origin
+                        spotLayer.rectTransform.sizeDelta = new Vector2(w.width, w.height) * _scale;
+                    }
+                    var spotPoints = new Vector2[a.Outline.Length];
+                    for (int i = 0; i < spotPoints.Length; i++) spotPoints[i] = a.Outline[i] * _scale;
+                    spotLayer.Add(spotPoints, new Vector2(a.Center.x, a.Center.z) * _scale, Fade(a.Color, 0.3f));
+                    continue;
+                }
                 Circle(a.Center, a.Radius, Fade(a.Color, a.Safe ? 0.45f : 0.3f), PlaceholderSprites.Disc);
                 if (a.Safe) Circle(a.Center, a.Radius, a.Color, PlaceholderSprites.Ring);
             }
@@ -237,10 +253,36 @@ namespace ProjectJ.UI
                 _highlight = NewImage("Highlight", _content, Color.white, PlaceholderSprites.Ring);
                 _highlight.raycastTarget = false;
             }
-            _highlight.enabled = area.HasValue;
+            bool irregular = area.HasValue && area.Value.Outline != null;
+            _highlight.enabled = area.HasValue && !irregular;
+            if (_highlightPoly != null) _highlightPoly.enabled = irregular; // kept (never destroyed) so the clip registry stays valid
             if (!area.HasValue) return;
+            if (irregular)
+            {
+                // The tapped spot's own outline, lit up (a circle would not match the lumpy ground).
+                _highlightPoly = Polygon(area.Value, new Color(1f, 1f, 1f, 0.4f), 1.08f, _content, _highlightPoly);
+                _highlightPoly.enabled = true;
+                _highlightPoly.transform.SetSiblingIndex(_dots.GetSiblingIndex()); // above areas, below dots
+                return;
+            }
             Place(_highlight.rectTransform, area.Value.Center, Vector2.one * (area.Value.Radius * 2f + 3f));
             _highlight.transform.SetSiblingIndex(_dots.GetSiblingIndex()); // above areas, below dots
+        }
+
+        private PolygonGraphic _highlightPoly;
+
+        /// <summary>An area's irregular outline as a filled polygon, grown about its centre by <paramref name="grow"/>.</summary>
+        private PolygonGraphic Polygon(MapArea a, Color color, float grow, Transform parent = null, PolygonGraphic reuse = null)
+        {
+            var polygon = reuse != null ? reuse : NewRect("Area", parent != null ? parent : _static).gameObject.AddComponent<PolygonGraphic>();
+            polygon.raycastTarget = false;
+            polygon.color = color;
+            Place(polygon.rectTransform, a.Center, Vector2.one * a.Radius * 2f * grow);
+            var points = new Vector2[a.Outline.Length];
+            var c = new Vector2(a.Center.x, a.Center.z);
+            for (int i = 0; i < points.Length; i++) points[i] = (a.Outline[i] - c) * (_scale * grow);
+            polygon.Set(points, Vector2.zero);
+            return polygon;
         }
 
         private Image Circle(Vector3 center, float radius, Color color, Sprite sprite)
@@ -346,7 +388,35 @@ namespace ProjectJ.UI
         }
     }
 
+    /// <summary>Many filled star-shaped polygons (one triangle fan each, own colour) in one graphic: the hunting spots' outlines on the map.</summary>
+    [RequireComponent(typeof(CanvasRenderer))]
+    internal sealed class PolygonSetGraphic : MaskableGraphic
+    {
+        private readonly List<(Vector2[] points, Vector2 centre, Color color)> _shapes = new List<(Vector2[], Vector2, Color)>();
+
+        public void Add(Vector2[] points, Vector2 centre, Color shapeColor)
+        {
+            _shapes.Add((points, centre, shapeColor));
+            SetVerticesDirty();
+        }
+
+        protected override void OnPopulateMesh(VertexHelper vh)
+        {
+            vh.Clear();
+            int vertex = 0;
+            foreach (var (points, centre, shapeColor) in _shapes)
+            {
+                if (points.Length < 3) continue;
+                vh.AddVert(centre, shapeColor, Vector2.zero);
+                for (int i = 0; i < points.Length; i++) vh.AddVert(points[i], shapeColor, Vector2.zero);
+                for (int i = 0; i < points.Length; i++) vh.AddTriangle(vertex, vertex + (i + 1) % points.Length + 1, vertex + i + 1);
+                vertex += points.Length + 1;
+            }
+        }
+    }
+
     /// <summary>A filled star-shaped polygon (triangle fan from its centre): a zone's irregular ground on the map.</summary>
+    [RequireComponent(typeof(CanvasRenderer))]
     internal sealed class PolygonGraphic : MaskableGraphic
     {
         private Vector2[] _points = new Vector2[0];

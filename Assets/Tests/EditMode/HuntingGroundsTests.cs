@@ -244,6 +244,98 @@ namespace ProjectJ.Tests.EditMode
             }
         }
 
+        // ---- irregular spot shapes (GDD §6.2) -----------------------------------------------------------------
+
+        [Test]
+        public void SpotShapes_AreLumpy_DifferPerSpot_AndKeepTheCircleArea()
+        {
+            var signatures = new HashSet<string>();
+            float areaSum = 0f, circleSum = 0f;
+            for (int lv = 1; lv <= 90; lv++)
+            {
+                var shape = HuntingGrounds.ShapeOf(lv);
+                float circle = Mathf.PI * shape.AreaRadius * shape.AreaRadius;
+                Assert.AreEqual(circle, shape.Area, circle * 0.01f, $"Lv.{lv} area = circle of {shape.AreaRadius:0.0} m");
+                Assert.That(shape.AreaRadius, Is.InRange(HuntingGrounds.SpotRadius * 0.9f - 0.01f, HuntingGrounds.SpotRadius * 1.12f + 0.01f), $"Lv.{lv} base radius as before");
+                Assert.GreaterOrEqual(shape.MinRadius, 20f, $"Lv.{lv}: narrow enough to still hold the packs");
+                Assert.GreaterOrEqual(shape.MaxRadius / shape.MinRadius, 1.15f, $"Lv.{lv} is not a circle");
+                Assert.AreEqual(shape.MaxRadius, HuntingGrounds.RadiusOf(lv), 0.001f, "bounding radius");
+                signatures.Add($"{shape.MinRadius:0.0}/{shape.MaxRadius:0.0}/{shape.RadiusAt(0f):0.0}/{shape.RadiusAt(2f):0.0}");
+                areaSum += shape.Area;
+                circleSum += circle;
+            }
+            Assert.AreEqual(90, signatures.Count, "every spot has its own shape");
+            Assert.AreEqual(circleSum, areaSum, circleSum * 0.005f, "total hunting ground area unchanged");
+            Debug.Log($"[SpotShape] mean area {areaSum / 90f:0} m² (circle {circleSum / 90f:0})");
+        }
+
+        [Test]
+        public void SpotShapes_NeverOverlap_KeepTheirGap_StayInZones_AndAwayFromTowns()
+        {
+            var spots = HuntingGrounds.Spots;
+            var outlines = new Vector2[spots.Count][];
+            for (int i = 0; i < spots.Count; i++) outlines[i] = HuntingGrounds.OutlineOf(spots[i].Level);
+            for (int i = 0; i < spots.Count; i++)
+            {
+                var a = HuntingGrounds.ShapeOf(spots[i].Level);
+                var ca = new Vector2(spots[i].Position.x, spots[i].Position.z);
+                foreach (var v in outlines[i])
+                    Assert.IsTrue(HuntingGrounds.Layout.Zones[HuntingGrounds.ZoneOf(spots[i].Level)].Contains(v), $"Lv.{spots[i].Level} outline inside its zone");
+                for (int j = i + 1; j < spots.Count; j++)
+                {
+                    var b = HuntingGrounds.ShapeOf(spots[j].Level);
+                    var cb = new Vector2(spots[j].Position.x, spots[j].Position.z);
+                    float gap = float.MaxValue;
+                    foreach (var v in outlines[j]) gap = Mathf.Min(gap, a.SignedDistance(v - ca));
+                    foreach (var v in outlines[i]) gap = Mathf.Min(gap, b.SignedDistance(v - cb));
+                    Assert.GreaterOrEqual(gap, 40f, $"Lv.{spots[i].Level} vs Lv.{spots[j].Level} (outline gap)");
+                }
+                foreach (var t in HuntingGrounds.Towns)
+                {
+                    float edge = a.SignedDistance(new Vector2(t.Position.x, t.Position.z) - ca) - HuntingGrounds.TownRadius;
+                    Assert.GreaterOrEqual(edge, 39.5f, $"{t.Name} vs Lv.{spots[i].Level}: town edge ≥ 40 m from the spot's edge");
+                }
+            }
+        }
+
+        [Test]
+        public void SpotShapes_HoldPacksAndMonsters_AndAreaQueriesFollowTheOutline()
+        {
+            for (int lv = 1; lv <= 90; lv++)
+            {
+                var shape = HuntingGrounds.ShapeOf(lv);
+                foreach (var pack in HuntingGrounds.PackOffsets(lv))
+                    Assert.IsTrue(shape.Contains(new Vector2(pack.x, pack.z), 2f), $"Lv.{lv} pack centre inside");
+                var rng = new System.Random(lv);
+                for (int k = 0; k < 40; k++) // spawn points around any pack are pulled back inside
+                {
+                    var wild = new Vector2((float)rng.NextDouble() - 0.5f, (float)rng.NextDouble() - 0.5f) * 100f;
+                    Assert.IsTrue(shape.Contains(shape.Clamp(wild, 2f), 1.99f), $"Lv.{lv} clamp {wild}");
+                }
+                var c = HuntingGrounds.PositionOf(lv);
+                // Every direction: just inside the edge is the spot, just outside is not; 휴식 ring follows the edge.
+                for (int a = 0; a < 360; a += 15)
+                {
+                    float angle = a * Mathf.Deg2Rad, edge = shape.RadiusAt(angle);
+                    var dir = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
+                    Assert.IsTrue(HuntingGrounds.TryFindSpot(c + dir * (edge - 1f), out var inside) && inside.Level == lv, $"Lv.{lv} {a}° just inside");
+                    Assert.IsFalse(HuntingGrounds.TryFindSpot(c + dir * (edge + 3f), out _), $"Lv.{lv} {a}° just outside");
+                    var rest = HuntingGrounds.RestPointNear(c + dir * 2f);
+                    Assert.AreEqual(edge + HuntingGrounds.RestMargin, CombatantRegistry.FlatDistance(rest, c), 1.5f, $"Lv.{lv} {a}° rest ring follows the outline");
+                }
+            }
+            int pvp = ProjectJ.Core.Combat.PvpRules.MinHostileLevel;
+            var pc = HuntingGrounds.PositionOf(pvp);
+            var ps = HuntingGrounds.ShapeOf(pvp);
+            for (int a = 0; a < 360; a += 30)
+            {
+                float angle = a * Mathf.Deg2Rad, edge = ps.RadiusAt(angle);
+                var dir = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
+                Assert.IsTrue(HuntingGrounds.InPvpArea(pc + dir * (edge + HuntingGrounds.PvpSpotMargin - 0.5f)), $"PvP {a}° inside");
+                Assert.IsFalse(HuntingGrounds.InPvpArea(pc + dir * (edge + HuntingGrounds.PvpSpotMargin + 1.5f)), $"PvP {a}° outside");
+            }
+        }
+
         [Test]
         public void InstantTravel_CostsOneGoldPerMetre()
         {
@@ -367,7 +459,7 @@ namespace ProjectJ.Tests.EditMode
             {
                 var rest = HuntingGrounds.RestPointNear(spot.Position + new Vector3(1f, 0f, 1f));
                 foreach (var other in HuntingGrounds.Spots)
-                    Assert.Greater(CombatantRegistry.FlatDistance(rest, other.Position), HuntingGrounds.RadiusOf(other.Level) + 2.9f,
+                    Assert.Greater(HuntingGrounds.EdgeOvershoot(rest, other.Level), 2.9f,
                         $"rest near Lv.{spot.Level} vs Lv.{other.Level}");
                 foreach (var town in HuntingGrounds.Towns)
                     Assert.Greater(CombatantRegistry.FlatDistance(rest, town.Position), HuntingGrounds.TownRadius, $"rest near Lv.{spot.Level} is inside {town.Name}");

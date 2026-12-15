@@ -363,7 +363,7 @@ namespace ProjectJ.Tests.PlayMode
 
             // Just across the border: out of town and still within reach, so only the 구역 등급 can end the 침입.
             var toLow = (low - high).normalized;
-            var p = high + toLow * (HuntingGrounds.RadiusOf(30) + HuntingGrounds.PvpSpotMargin + 4f);
+            var p = high + toLow * (HuntingGrounds.ShapeOf(30).RadiusToward(new Vector2(toLow.x, toLow.z)) + HuntingGrounds.PvpSpotMargin + 4f);
             Assert.IsNull(SafeZone.At(p));
             Assert.Less(CombatantRegistry.FlatDistance(p, high), FieldPlayerSpawner.InvadeRange);
             player.Teleport(p);
@@ -373,7 +373,7 @@ namespace ProjectJ.Tests.PlayMode
             // Lv.29 and the lane between the two rows are safe; Lv.30 onwards allows PvP.
             Assert.IsFalse(HuntingGrounds.InPvpArea(low));
             Assert.IsFalse(HuntingGrounds.InPvpArea(Vector3.Lerp(low, high, 0.5f)), "경계 길");
-            Assert.IsTrue(HuntingGrounds.InPvpArea(high + toLow * HuntingGrounds.RadiusOf(30)));
+            Assert.IsTrue(HuntingGrounds.InPvpArea(high + toLow * HuntingGrounds.ShapeOf(30).RadiusToward(new Vector2(toLow.x, toLow.z))));
             Assert.IsTrue(HuntingGrounds.InPvpArea(high));
             // The whole of 1구역 before that row is safe (수정 협곡 Lv.20 included), 2구역 onwards is not.
             foreach (int level in new[] { 1, 10, 20, 29 }) Assert.IsFalse(HuntingGrounds.InPvpArea(HuntingGrounds.PositionOf(level)), $"Lv.{level}");
@@ -686,16 +686,17 @@ namespace ProjectJ.Tests.PlayMode
             int first = ProjectJ.Core.Combat.PvpRules.MinHostileLevel;
             Assert.AreEqual(HuntingGrounds.Zones[0].MaxLevel, first, "the first PvP level must be the last spot of 1구역");
             var spot = HuntingGrounds.PositionOf(first);
-            float reach = HuntingGrounds.RadiusOf(first) + HuntingGrounds.PvpSpotMargin;
+            float bounding = HuntingGrounds.RadiusOf(first) + HuntingGrounds.PvpSpotMargin;
             foreach (var dir in new[] { Vector3.forward, Vector3.back, Vector3.left, Vector3.right })
             {
+                float reach = HuntingGrounds.ShapeOf(first).RadiusToward(new Vector2(dir.x, dir.z)) + HuntingGrounds.PvpSpotMargin; // the outline, not a circle
                 Assert.IsTrue(HuntingGrounds.InPvpArea(spot + dir * (reach - 0.1f)), $"{dir} 안쪽");
                 Assert.IsFalse(HuntingGrounds.InPvpArea(spot + dir * (reach + 0.1f)), $"{dir} 바깥");
             }
 
             // Empty ground beside the Lv.30 spot.
-            Assert.IsFalse(HuntingGrounds.InPvpArea(spot + new Vector3(0f, 0f, reach + 60f)), "Lv.30 북쪽 빈 땅");
-            Assert.IsFalse(HuntingGrounds.InPvpArea(spot + new Vector3(-reach - 60f, 0f, 0f)), "Lv.30 서쪽 빈 땅");
+            Assert.IsFalse(HuntingGrounds.InPvpArea(spot + new Vector3(0f, 0f, bounding + 60f)), "Lv.30 북쪽 빈 땅");
+            Assert.IsFalse(HuntingGrounds.InPvpArea(spot + new Vector3(-bounding - 60f, 0f, 0f)), "Lv.30 서쪽 빈 땅");
 
             // The gap between 1구역 and 2구역: PvP starts at the middle of the gap's far side (the 2구역 square's west edge − half a gap).
             float z = HuntingGrounds.PositionOf(14).z;

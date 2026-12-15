@@ -68,17 +68,141 @@ namespace ProjectJ.Gameplay
         }
     }
 
+    /// <summary>
+    /// A hunting spot's ground: a lumpy star-shaped outline (radius sampled per angle, linear in between). Its area equals the
+    /// area of a circle of <see cref="AreaRadius"/>, so hunting density and EXP per spot stay what the old circle gave.
+    /// </summary>
+    public sealed class SpotShape
+    {
+        public const int Samples = 48;
+        /// <summary>Outline limits relative to <see cref="AreaRadius"/> (before the area is re-normalised).</summary>
+        public const float MinFactor = 0.78f, MaxFactor = 1.3f;
+
+        /// <summary>Radius of the circle with the same area.</summary>
+        public readonly float AreaRadius;
+        public readonly float MinRadius = float.MaxValue, MaxRadius;
+        private readonly float[] _radii;
+
+        private SpotShape(float areaRadius, float[] radii)
+        {
+            AreaRadius = areaRadius;
+            _radii = radii;
+            foreach (float r in radii)
+            {
+                MinRadius = Mathf.Min(MinRadius, r);
+                MaxRadius = Mathf.Max(MaxRadius, r);
+            }
+        }
+
+        public static SpotShape Circle(float radius)
+        {
+            var radii = new float[Samples];
+            for (int i = 0; i < radii.Length; i++) radii[i] = radius;
+            return new SpotShape(radius, radii);
+        }
+
+        /// <summary>Lumpy outline: a few low-frequency waves (2~6 lobes) around the circle, area kept equal to the circle's.</summary>
+        public static SpotShape Create(float areaRadius, System.Random rng)
+        {
+            var radii = new float[Samples];
+            var phase = new float[7];
+            var amp = new float[7];
+            for (int k = 2; k <= 6; k++)
+            {
+                phase[k] = (float)rng.NextDouble() * Mathf.PI * 2f;
+                amp[k] = (0.06f + 0.1f * (float)rng.NextDouble()) / Mathf.Pow(k - 1f, 0.55f);
+            }
+            for (int i = 0; i < Samples; i++)
+            {
+                float a = i * Mathf.PI * 2f / Samples, f = 1f;
+                for (int k = 2; k <= 6; k++) f += amp[k] * Mathf.Cos(k * a + phase[k]);
+                radii[i] = Mathf.Clamp(f, MinFactor, MaxFactor);
+            }
+            float scale = areaRadius * Mathf.Sqrt(Mathf.PI / PolygonArea(radii));
+            for (int i = 0; i < Samples; i++) radii[i] *= scale;
+            return new SpotShape(areaRadius, radii);
+        }
+
+        private static float PolygonArea(float[] radii)
+        {
+            float area = 0f, sin = Mathf.Sin(Mathf.PI * 2f / radii.Length);
+            for (int i = 0; i < radii.Length; i++) area += 0.5f * radii[i] * radii[(i + 1) % radii.Length] * sin;
+            return area;
+        }
+
+        /// <summary>Polygon area (m²).</summary>
+        public float Area => PolygonArea(_radii);
+
+        /// <summary>Outline radius towards <paramref name="angle"/> (radians; 0 = east, counter-clockwise).</summary>
+        public float RadiusAt(float angle)
+        {
+            float t = angle / (Mathf.PI * 2f);
+            t -= Mathf.Floor(t);
+            float f = t * _radii.Length;
+            int i = Mathf.FloorToInt(f) % _radii.Length, j = (i + 1) % _radii.Length;
+            return Mathf.Lerp(_radii[i], _radii[j], f - Mathf.Floor(f));
+        }
+
+        public float RadiusToward(Vector2 offset) => RadiusAt(Mathf.Atan2(offset.y, offset.x));
+
+        /// <summary>True if <paramref name="offset"/> (from the spot centre) lies inside the outline, <paramref name="margin"/> m in from the edge.</summary>
+        public bool Contains(Vector2 offset, float margin = 0f) => offset.magnitude <= RadiusToward(offset) - margin;
+
+        /// <summary>Radial overshoot past the edge in metres (negative inside): distance from the centre minus the outline radius that way.</summary>
+        public float Overshoot(Vector2 offset) => offset.magnitude - RadiusToward(offset);
+
+        /// <summary>Pulls <paramref name="offset"/> back inside the outline, <paramref name="margin"/> m from the edge.</summary>
+        public Vector2 Clamp(Vector2 offset, float margin)
+        {
+            float limit = Mathf.Max(0f, RadiusToward(offset) - margin), len = offset.magnitude;
+            return len > limit && len > 0.0001f ? offset * (limit / len) : offset;
+        }
+
+        /// <summary>Distance from <paramref name="offset"/> to the outline polygon: positive outside, negative inside.</summary>
+        public float SignedDistance(Vector2 offset)
+        {
+            float best = float.MaxValue;
+            Vector2 prev = Vertex(_radii.Length - 1);
+            for (int i = 0; i < _radii.Length; i++)
+            {
+                var cur = Vertex(i);
+                var ab = cur - prev;
+                float t = Mathf.Clamp01(Vector2.Dot(offset - prev, ab) / Mathf.Max(0.0001f, ab.sqrMagnitude));
+                best = Mathf.Min(best, (offset - (prev + ab * t)).magnitude);
+                prev = cur;
+            }
+            return Overshoot(offset) > 0f ? best : -best;
+        }
+
+        private Vector2 Vertex(int i)
+        {
+            float a = i * Mathf.PI * 2f / _radii.Length;
+            return new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * _radii[i];
+        }
+
+        /// <summary>Outline vertices relative to the centre, counter-clockwise (no repeated end point).</summary>
+        public Vector2[] Vertices()
+        {
+            var v = new Vector2[_radii.Length];
+            for (int i = 0; i < v.Length; i++) v[i] = Vertex(i);
+            return v;
+        }
+    }
+
     public readonly struct LayoutSpot
     {
         public readonly int Level;
         public readonly Vector2 Position;
+        /// <summary>Bounding radius: the farthest the outline reaches from <see cref="Position"/>.</summary>
         public readonly float Radius;
+        public readonly SpotShape Shape;
 
-        public LayoutSpot(int level, Vector2 position, float radius)
+        public LayoutSpot(int level, Vector2 position, SpotShape shape)
         {
             Level = level;
             Position = position;
-            Radius = radius;
+            Shape = shape;
+            Radius = shape.MaxRadius;
         }
     }
 
@@ -177,7 +301,12 @@ namespace ProjectJ.Gameplay
                 var points = grid ? GridPoints(zones[z], count) : ScatterPoints(zones[z], count, spec.MinSpacing, radii, rng);
                 var order = LevelOrder(points, grid);
                 var zoneSpots = new LayoutSpot[count];
-                for (int i = 0; i < count; i++) zoneSpots[i] = new LayoutSpot(spec.FirstLevel + i, points[order[i]], radii[i]);
+                for (int i = 0; i < count; i++)
+                {
+                    // Own random stream per spot: placement above and the level order stay as they were with circles.
+                    var shape = grid ? SpotShape.Circle(radii[i]) : SpotShape.Create(radii[i], new System.Random(seed + z * 7919 + 104729 + i * 31));
+                    zoneSpots[i] = new LayoutSpot(spec.FirstLevel + i, points[order[i]], shape);
+                }
                 spots.AddRange(zoneSpots);
 
                 var zoneTowns = new List<LayoutTown>();
@@ -404,7 +533,7 @@ namespace ProjectJ.Gameplay
                     if (!shape.Contains(c, townRadius + 30f)) continue;
                     bool free = true;
                     foreach (var s in zoneSpots)
-                        if ((s.Position - c).magnitude < s.Radius + townRadius + TownClearance) { free = false; break; }
+                        if (s.Shape.SignedDistance(c - s.Position) < townRadius + TownClearance) { free = false; break; }
                     if (!free) continue;
                     foreach (var t in placedInZone) if ((t.Position - c).magnitude < TownGap) { free = false; break; }
                     if (!free) continue;

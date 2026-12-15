@@ -62,6 +62,7 @@ namespace ProjectJ.Tests.PlayMode
                 {
                     Assert.AreEqual(level, unit.Data.Level);
                     Assert.LessOrEqual(Vector3.Distance(unit.transform.position, HuntingGrounds.PositionOf(level)), HuntingGrounds.RadiusOf(level) + 0.5f);
+                    Assert.LessOrEqual(HuntingGrounds.EdgeOvershoot(unit.transform.position, level), -1.5f, $"Lv.{level} monsters stand inside the irregular outline");
                 }
             }
             var lv5 = _boot.SpotSpawners[4].Units[0].unit;

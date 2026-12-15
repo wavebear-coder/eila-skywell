@@ -52,9 +52,8 @@ namespace ProjectJ.Gameplay
         {
             if (!HuntingGrounds.OnLand(p, 4f)) return false;
             var spot = HuntingGrounds.NearestSpot(p);
-            // The 휴식 ring outside the circle stays clear too.
-            float clear = HuntingGrounds.RadiusOf(spot.Level) + HuntingGrounds.RestMargin + 2f;
-            if (CombatantRegistry.FlatDistance(p, spot.Position) < clear) return false;
+            // The 휴식 ring outside the outline stays clear too.
+            if (HuntingGrounds.EdgeOvershoot(p, spot.Level) < HuntingGrounds.RestMargin + 2f) return false;
             var towns = HuntingGrounds.Towns;
             for (int i = 0; i < towns.Count; i++)
                 if (CombatantRegistry.FlatDistance(p, towns[i].Position) < HuntingGrounds.TownRadius + 5f) return false;

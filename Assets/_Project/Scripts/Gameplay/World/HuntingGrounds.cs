@@ -75,7 +75,7 @@ namespace ProjectJ.Gameplay
 
     /// <summary>
     /// GDD §6 사냥터: Lv.1–90, one spot per level, on one continent of four zones (1~30 / 31~50 / 51~70 / 71~90). Every zone is a
-    /// 1500 m wide area with an irregular outline; its spots (radius ~30 m, six packs of four monsters 18 m apart) are scattered
+    /// 1500 m wide area with an irregular outline; its spots (irregular lumpy outline, same area as a ~30 m circle, six packs of four monsters 18 m apart) are scattered
     /// by <see cref="HuntingLayout"/> (fixed seed), so no two zones look alike and nothing sits on a grid. Levels climb along a short
     /// walk from the zone's west to its east end; the zones follow each other west → east. There are no lanes: the way between two
     /// points is open ground, walked around every spot and town (<see cref="Route"/>).
@@ -282,7 +282,27 @@ namespace ProjectJ.Gameplay
             return new Vector3(p.x, 0f, p.y);
         }
 
+        /// <summary>Bounding radius of the spot: its outline never reaches farther from the centre (use <see cref="ShapeOf"/> for the real edge).</summary>
         public static float RadiusOf(int level) => Layout.Spots[Mathf.Clamp(level, MinLevel, MaxLevel) - 1].Radius;
+
+        /// <summary>The spot's irregular ground (area = a circle of <see cref="SpotShape.AreaRadius"/>).</summary>
+        public static SpotShape ShapeOf(int level) => Layout.Spots[Mathf.Clamp(level, MinLevel, MaxLevel) - 1].Shape;
+
+        /// <summary>Outline of the spot in world coordinates (x, z), counter-clockwise.</summary>
+        public static Vector2[] OutlineOf(int level)
+        {
+            var v = ShapeOf(level).Vertices();
+            var c = Layout.Spots[Mathf.Clamp(level, MinLevel, MaxLevel) - 1].Position;
+            for (int i = 0; i < v.Length; i++) v[i] += c;
+            return v;
+        }
+
+        /// <summary>Metres past the spot's edge as seen from its centre (negative = inside the outline).</summary>
+        public static float EdgeOvershoot(Vector3 p, int level)
+        {
+            var c = PositionOf(level);
+            return ShapeOf(level).Overshoot(new Vector2(p.x - c.x, p.z - c.z));
+        }
 
         /// <summary>A hunt that kills farther than this from the spot centre has wandered off the spot.</summary>
         public static float OffSpotDistance(int level) => RadiusOf(level);
@@ -314,10 +334,10 @@ namespace ProjectJ.Gameplay
         }
 
         /// <summary>A walking destination in a spot: half-way between its centre and its north edge.</summary>
-        public static Vector3 ArrivalOf(int level) => PositionOf(level) + new Vector3(0f, 0f, RadiusOf(level) * 0.5f);
+        public static Vector3 ArrivalOf(int level) => PositionOf(level) + new Vector3(0f, 0f, ShapeOf(level).RadiusAt(Mathf.PI * 0.5f) * 0.5f);
 
-        /// <summary>The way into a spot from the north: just outside its circle (a teleporter lands here, not among the monsters).</summary>
-        public static Vector3 EntranceOf(int level) => PositionOf(level) + new Vector3(0f, 0f, RadiusOf(level) + RestMargin + 4f);
+        /// <summary>The way into a spot from the north: just outside its outline (a teleporter lands here, not among the monsters).</summary>
+        public static Vector3 EntranceOf(int level) => PositionOf(level) + new Vector3(0f, 0f, ShapeOf(level).RadiusAt(Mathf.PI * 0.5f) + RestMargin + 4f);
 
         // ---- routes ----------------------------------------------------------------------------------------------
 
@@ -456,8 +476,7 @@ namespace ProjectJ.Gameplay
         /// </summary>
         public static bool InPvpArea(Vector3 p) =>
             p.x >= PvpZonesFromX ||
-            CombatantRegistry.FlatDistance(p, PositionOf(ProjectJ.Core.Combat.PvpRules.MinHostileLevel)) <=
-            RadiusOf(ProjectJ.Core.Combat.PvpRules.MinHostileLevel) + PvpSpotMargin;
+            EdgeOvershoot(p, ProjectJ.Core.Combat.PvpRules.MinHostileLevel) <= PvpSpotMargin;
 
         /// <summary>The spot whose centre is closest to <paramref name="p"/>.</summary>
         public static HuntingSpot NearestSpot(Vector3 p)
@@ -487,9 +506,10 @@ namespace ProjectJ.Gameplay
             var nearest = NearestSpot(p);
             Vector3 c = nearest.Position;
             var outward = new Vector3(p.x - c.x, 0f, p.z - c.z);
-            float ring = RadiusOf(nearest.Level) + RestMargin;
+            var dir = outward.sqrMagnitude > 0.01f ? outward.normalized : Vector3.forward;
+            float ring = ShapeOf(nearest.Level).RadiusToward(new Vector2(dir.x, dir.z)) + RestMargin;
             if (outward.magnitude >= ring) return p;
-            var at = c + (outward.sqrMagnitude > 0.01f ? outward.normalized : Vector3.forward) * ring;
+            var at = c + dir * ring;
             return new Vector3(at.x, p.y, at.z);
         }
 
@@ -528,14 +548,15 @@ namespace ProjectJ.Gameplay
 
         public static string ZoneLabel(int zone) => $"{zone + 1}구역 {Zones[zone].Name} (Lv.{Zones[zone].MinLevel}~{Zones[zone].MaxLevel})";
 
-        /// <summary>The spot whose circle (plus a small margin) contains <paramref name="p"/>, if any.</summary>
+        /// <summary>The spot whose outline (plus a small margin) contains <paramref name="p"/>, if any.</summary>
         public static bool TryFindSpot(Vector3 p, out HuntingSpot spot)
         {
             var spots = Spots;
             for (int i = 0; i < spots.Count; i++)
             {
                 var s = spots[i];
-                if (CombatantRegistry.FlatDistance(p, s.Position) > RadiusOf(s.Level) + 1.5f) continue;
+                if (CombatantRegistry.FlatDistance(p, s.Position) > RadiusOf(s.Level) + 1.5f) continue; // bounding circle: cheap reject
+                if (EdgeOvershoot(p, s.Level) > 1.5f) continue;
                 spot = s;
                 return true;
             }

@@ -15,8 +15,13 @@ namespace ProjectJ.Gameplay
         /// <summary>A zone's name label (world layout): wins a label overlap over region and spot names.</summary>
         public readonly bool IsZoneName;
 
-        public MapArea(string name, Vector3 center, float radius, float innerRadius, Color color, bool safe, string detail = null, bool isZoneName = false)
+        /// <summary>Irregular outline in world coordinates (x, z), counter-clockwise; null = a plain circle of <see cref="Radius"/> (then Radius is the bounding radius).</summary>
+        public readonly Vector2[] Outline;
+
+        public MapArea(string name, Vector3 center, float radius, float innerRadius, Color color, bool safe, string detail = null, bool isZoneName = false,
+            Vector2[] outline = null)
         {
+            Outline = outline;
             IsZoneName = isZoneName;
             Detail = detail;
             Name = name;
