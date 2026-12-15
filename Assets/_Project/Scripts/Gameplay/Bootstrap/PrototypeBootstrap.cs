@@ -964,15 +964,19 @@ namespace ProjectJ.Gameplay
         private Vector3 ZoneNamePoint(int zone)
         {
             float z = HuntingGrounds.ZoneBounds(zone).yMax - 30f, x0 = HuntingGrounds.Zones[zone].X;
-            foreach (float dx in new[] { 0f, -300f, 300f, -550f, 550f, -750f, 750f })
+            foreach (float dx in new[] { 0f, -300f, 300f, -550f, 550f, -700f, 700f })
             {
                 bool clear = true;
                 foreach (var t in _towns)
-                    if (Mathf.Abs(t.Center.x - (x0 + dx)) < 360f && Mathf.Abs(t.Center.z - z) < 80f) { clear = false; break; }
+                    if (Mathf.Abs(t.Center.x - (x0 + dx)) < ZoneNameClearX && Mathf.Abs(t.Center.z - z) < 80f) { clear = false; break; }
                 if (clear) return new Vector3(x0 + dx, 0f, z);
             }
+            Debug.LogWarning($"[Map] zone {zone} name label has no town-free position; falling back to the zone centre");
             return new Vector3(x0, 0f, z);
         }
+
+        // Zone-name half width (~250 m) + town-name half width (~155 m) at the minimum map zoom, plus margin.
+        public const float ZoneNameClearX = 450f;
 
         /// <summary>Named circles for the map: the town plus each active hunting ground (ring = inner radius > 0).</summary>
         public List<MapArea> MapAreas()

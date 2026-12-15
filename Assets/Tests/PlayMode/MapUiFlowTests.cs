@@ -54,7 +54,7 @@ namespace ProjectJ.Tests.PlayMode
                 if (!area.IsZoneName) continue;
                 zoneCount++;
                 foreach (var town in boot.Towns)
-                    Assert.IsFalse(Mathf.Abs(town.Center.x - area.Center.x) < 360f && Mathf.Abs(town.Center.z - area.Center.z) < 80f,
+                    Assert.IsFalse(Mathf.Abs(town.Center.x - area.Center.x) < PrototypeBootstrap.ZoneNameClearX && Mathf.Abs(town.Center.z - area.Center.z) < 80f,
                         $"zone name '{area.Name}' sits on the town '{town.DisplayName}'");
             }
             Assert.AreEqual(HuntingGrounds.Zones.Length, zoneCount);
