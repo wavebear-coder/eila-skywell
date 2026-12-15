@@ -81,6 +81,7 @@ namespace ProjectJ.Tests.EditMode
         {
             Assert.AreEqual("에일라: 하늘샘 순례", PlayerSettings.productName);
             Assert.AreEqual("com.wavebear.eilaskywell", PlayerSettings.GetApplicationIdentifier(NamedBuildTarget.Android));
+            Assert.AreEqual("com.wavebear.eilaskywell", PlayerSettings.GetApplicationIdentifier(NamedBuildTarget.iOS));
         }
     }
 }
