@@ -140,6 +140,25 @@ namespace ProjectJ.Tests.EditMode
         }
 
         [Test]
+        public void SaturatingAdd_Boundaries()
+        {
+            Assert.AreEqual(0, Inventory.SaturatingAdd(100, long.MinValue));
+            Assert.AreEqual(0, Inventory.SaturatingAdd(-5, long.MinValue + 1));
+            Assert.AreEqual(long.MaxValue, Inventory.SaturatingAdd(long.MaxValue, long.MaxValue));
+            Assert.AreEqual(7, Inventory.SaturatingAdd(10, -3));
+        }
+
+        [Test]
+        public void Spend_IgnoresNegativeAndZeroGold()
+        {
+            var bag = new Inventory { Gold = 100 };
+            bag.Spend(-5, 0, 0);
+            Assert.AreEqual(100, bag.Gold);
+            bag.Spend(long.MinValue, 0, 0);
+            Assert.AreEqual(100, bag.Gold);
+        }
+
+        [Test]
         public void Sell_NearLongMax_Saturates()
         {
             var bag = new Inventory { Gold = long.MaxValue - 1 };

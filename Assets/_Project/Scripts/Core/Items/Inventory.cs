@@ -85,7 +85,7 @@ namespace ProjectJ.Core.Items
         public static long SaturatingAdd(long a, long b)
         {
             if (b > 0 && a > long.MaxValue - b) return long.MaxValue;
-            if (b == long.MinValue) return 0L;
+            if (b < 0 && a < long.MinValue - b) return 0L;
             return Math.Max(0L, a + b);
         }
 
@@ -115,7 +115,7 @@ namespace ProjectJ.Core.Items
         /// <summary>Removes currencies (callers check affordability first). Clamped at zero.</summary>
         public void Spend(long gold, int shards, int cores)
         {
-            Gold = SaturatingAdd(Gold, gold == long.MinValue ? 0 : -gold);
+            if (gold > 0) Gold = SaturatingAdd(Gold, -gold);
             Shards = Math.Max(0, Shards - shards);
             RiftCores = Math.Max(0, RiftCores - cores);
             Changed?.Invoke();
