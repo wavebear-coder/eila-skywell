@@ -77,10 +77,10 @@ namespace ProjectJ.Tests.EditMode
         }
 
         [Test]
-        public void ProductNameIsTheGameName_BundleIdUnchanged()
+        public void ProductNameIsTheGameName_BundleIdIsWavebear()
         {
             Assert.AreEqual("에일라: 하늘샘 순례", PlayerSettings.productName);
-            Assert.AreEqual("com.kc.projectj", PlayerSettings.GetApplicationIdentifier(NamedBuildTarget.Android));
+            Assert.AreEqual("com.wavebear.eilaskywell", PlayerSettings.GetApplicationIdentifier(NamedBuildTarget.Android));
         }
     }
 }

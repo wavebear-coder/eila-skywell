@@ -170,10 +170,10 @@ PlayerSettings:
   androidMaxAspectRatio: 2.4
   androidMinAspectRatio: 1
   applicationIdentifier:
-    Android: com.kc.projectj
-    Standalone: com.Unity-Technologies.com.unity.template.urp-blank
-    iPhone: com.Unity-Technologies.com.unity.template.urp-blank
-    tvOS: com.Unity-Technologies.com.unity.template.urp-blank
+    Android: com.wavebear.eilaskywell
+    Standalone: com.wavebear.eilaskywell
+    iPhone: com.wavebear.eilaskywell
+    tvOS: com.wavebear.eilaskywell
   buildNumber:
     Standalone: 0
     VisionOS: 0
