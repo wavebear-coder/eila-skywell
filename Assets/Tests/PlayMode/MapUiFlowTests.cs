@@ -37,6 +37,56 @@ namespace ProjectJ.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator WorldMap_ShowAll_ShowsEveryZoneName()
+        {
+            var boot = new GameObject("Boot").AddComponent<PrototypeBootstrap>();
+            boot.MonsterCount = 0;
+            boot.UseWorldTowns = true;
+            boot.FieldSpecies = DefaultContent.CreateFieldSpecies();
+            var start = HuntingGrounds.Towns[0].Position;
+            boot.PlayerSpawn = start + HuntingGrounds.GateDirection(start) * 4f;
+            yield return null;
+            new GameObject("HUD").AddComponent<ProjectJ.UI.PrototypeHud>();
+            for (int i = 0; i < 3; i++) yield return null;
+
+            var world = FindInactive("WorldMap");
+            GameObject.Find("MiniMapFrame").GetComponent<Button>().onClick.Invoke();
+            for (int i = 0; i < 3; i++) yield return new WaitForSecondsRealtime(0.12f);
+            GameObject.Find("WorldMapAll").GetComponent<Button>().onClick.Invoke();
+            yield return new WaitForSecondsRealtime(1f);
+
+            var map = (RectTransform)world.transform.Find("Map");
+            var corners = new Vector3[4];
+            map.GetWorldCorners(corners);
+            var visible = new List<(string name, Rect rect)>();
+            var zoneNames = new Dictionary<int, Rect>();
+            foreach (var text in map.GetComponentsInChildren<Text>(true))
+            {
+                if (text.name != "Label") continue;
+                bool zone = text.text.Length > 3 && text.text[1] == '구' && char.IsDigit(text.text[0]);
+                if (!text.gameObject.activeInHierarchy)
+                {
+                    Assert.IsFalse(zone, $"zone label '{text.text}' is hidden");
+                    continue;
+                }
+                var centre = text.rectTransform.TransformPoint(text.rectTransform.rect.center);
+                var size = new Vector2(text.preferredWidth * text.rectTransform.lossyScale.x, text.preferredHeight * text.rectTransform.lossyScale.y);
+                var r = new Rect((Vector2)centre - size * 0.5f, size);
+                if (zone)
+                {
+                    // Edge cut is not asserted: in batch mode (no real screen) the canvas scale is degenerate, so on-map
+                    // geometry is only checked on the emulator (screenshots).
+                    zoneNames[text.text[0] - '0'] = r;
+                }
+                visible.Add((text.text, r));
+            }
+            for (int z = 1; z <= HuntingGrounds.Zones.Length; z++) Assert.IsTrue(zoneNames.ContainsKey(z), $"zone {z} label missing");
+            foreach (var kv in zoneNames)
+                foreach (var (name, rect) in visible)
+                    if (rect != kv.Value) Assert.IsFalse(rect.Overlaps(kv.Value), $"zone {kv.Key} label overlaps '{name}'");
+        }
+
+        [UnityTest]
         public IEnumerator WorldMap_Opens_HidesSideLists_AndKeepsHeaderAboveTheMap()
         {
             int tabBefore = GameSettings.HudSideTab;

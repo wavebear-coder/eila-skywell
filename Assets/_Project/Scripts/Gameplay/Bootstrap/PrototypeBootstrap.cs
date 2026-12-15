@@ -978,7 +978,7 @@ namespace ProjectJ.Gameplay
                 if (UseWorldTowns)
                     for (int z = 0; z < HuntingGrounds.Zones.Length; z++)
                         list.Add(new MapArea($"{z + 1}구역 {HuntingGrounds.Zones[z].Name}",
-                            new Vector3(HuntingGrounds.Zones[z].X, 0f, HuntingGrounds.ZoneBounds(z).yMax - 30f), 0f, 0f, new Color(1f, 0.95f, 0.8f), false));
+                            new Vector3(HuntingGrounds.Zones[z].X, 0f, HuntingGrounds.ZoneBounds(z).yMax - 30f), 0f, 0f, new Color(1f, 0.95f, 0.8f), false, null, true));
             }
             if (Spawner != null && MonsterCount > 0)
                 list.Add(new MapArea(AreaName(MonsterData, "이끼 들판"), FieldCenter, 15f, 0f, new Color(0.45f, 0.85f, 0.4f), false));

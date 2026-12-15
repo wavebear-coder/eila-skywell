@@ -218,21 +218,12 @@ namespace ProjectJ.UI
                 _labels.Add(label.rectTransform);
                 _labelPos.Add(label.rectTransform.anchoredPosition);
                 _labelBox.Add(new Vector2(a.Name.Length * size * 0.75f + 10f, size * 1.3f)); // on-screen size (the label is counter-scaled)
-                ranks.Add(a.Safe ? 0 : a.Radius <= 0f ? 1 : 2);
+                // 0 towns, 1 zone names, 2 region names, 3 hunting spots (explicit, independent of the order areas are added).
+                ranks.Add(a.Safe ? 0 : a.IsZoneName ? 1 : a.Radius <= 0f ? 2 : 3);
             }
-            // Name labels (rank 1) were added region names first, zone names last: zone names win an overlap, else a region
-            // name near a zone's top edge hid the zone name (2구역 missing on the whole map).
-            for (int rank = 0; rank <= 2; rank++)
-                if (rank == 1)
-                {
-                    for (int i = ranks.Count - 1; i >= 0; i--)
-                        if (ranks[i] == rank) _labelOrder.Add(i);
-                }
-                else
-                {
-                    for (int i = 0; i < ranks.Count; i++)
-                        if (ranks[i] == rank) _labelOrder.Add(i);
-                }
+            for (int rank = 0; rank <= 3; rank++)
+                for (int i = 0; i < ranks.Count; i++)
+                    if (ranks[i] == rank) _labelOrder.Add(i);
             _built = true;
         }
 
