@@ -67,9 +67,46 @@ namespace ProjectJ.Tests.EditMode
             for (int i = 0; i < a.Spots.Length; i++)
             {
                 Assert.AreEqual(a.Spots[i].Position, b.Spots[i].Position);
+                Assert.AreEqual(a.Spots[i].Shape.MinRadius, b.Spots[i].Shape.MinRadius);
+                Assert.AreEqual(a.Spots[i].Shape.MaxRadius, b.Spots[i].Shape.MaxRadius);
+                Assert.AreEqual(a.Spots[i].Shape.RadiusAt(1.234f), b.Spots[i].Shape.RadiusAt(1.234f));
                 if (a.Spots[i].Position != c.Spots[i].Position) differs = true;
             }
             Assert.IsTrue(differs);
+        }
+
+        [Test]
+        public void SpotOutlines_KeepGapAndStayInZones_ForOtherSeeds()
+        {
+            foreach (int seed in new[] { 7, 123, 2024 })
+            {
+                var l = Make(false, seed);
+                for (int i = 0; i < l.Spots.Length; i++)
+                {
+                    var a = l.Spots[i];
+                    var zone = l.Zones[i < 30 ? 0 : (i - 30) / 20 + 1];
+                    for (int j = i + 1; j < l.Spots.Length; j++)
+                    {
+                        var b = l.Spots[j];
+                        if ((a.Position - b.Position).magnitude > a.Radius + b.Radius + 60f) continue;
+                        float gap = float.MaxValue;
+                        for (int k = 0; k < 48; k++)
+                        {
+                            float ang = k * Mathf.PI * 2f / 48f;
+                            var dir = new Vector2(Mathf.Cos(ang), Mathf.Sin(ang));
+                            gap = Mathf.Min(gap, a.Shape.SignedDistance(b.Position + dir * b.Shape.RadiusAt(ang) - a.Position));
+                            gap = Mathf.Min(gap, b.Shape.SignedDistance(a.Position + dir * a.Shape.RadiusAt(ang) - b.Position));
+                        }
+                        Assert.Greater(gap, 0f, $"seed {seed}: Lv.{a.Level} and Lv.{b.Level} outlines overlap");
+                    }
+                    for (int k = 0; k < 48; k++)
+                    {
+                        float ang = k * Mathf.PI * 2f / 48f;
+                        var p = a.Position + new Vector2(Mathf.Cos(ang), Mathf.Sin(ang)) * a.Shape.RadiusAt(ang);
+                        Assert.IsTrue(zone.Contains(p), $"seed {seed}: Lv.{a.Level} outline outside its zone");
+                    }
+                }
+            }
         }
 
         [Test]
