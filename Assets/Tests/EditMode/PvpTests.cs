@@ -172,7 +172,7 @@ namespace ProjectJ.Tests.EditMode
             data.Bag.HonorLog = null; // a v4 file has no such field
             Assert.AreEqual(ProjectJ.Core.Save.SaveCheck.Ok, ProjectJ.Core.Save.SaveRules.Migrate(data));
             ProjectJ.Core.Save.SaveRules.Sanitize(data);
-            Assert.AreEqual(5, data.Version);
+            Assert.AreEqual(SaveData.CurrentVersion, data.Version);
             Assert.AreEqual(1234, data.Bag.Gold);
             Assert.AreEqual(0, data.Bag.Honor);
             Assert.IsNotNull(data.Bag.HonorLog);
